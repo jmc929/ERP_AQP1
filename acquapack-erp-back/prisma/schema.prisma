@@ -53,30 +53,34 @@ model ciudad {
 }
 
 model clientes {
-  id_cliente                Int                     @id @default(autoincrement())
-  id_tipo_entidad           Int?
-  id_tipo_identificacion    Int?
-  identificacion            String?                 @db.VarChar(70)
-  dv                        Int?
-  telefono                  String?                 @db.VarChar(70)
-  razon_social              String?                 @db.VarChar(300)
-  nombre_comercial          String?                 @db.VarChar(300)
-  id_ciudad                 Int?
-  direccion                 String?                 @db.VarChar(300)
-  nombre_contacto           String?                 @db.VarChar(300)
-  apellido_contacto         String?                 @db.VarChar(300)
-  correo_electronico        String?                 @db.VarChar(300)
-  id_tipo_regimen_iva       Int?
-  id_responsabilidad_fiscal Int?
-  id_estado                 Int?                    @default(1)
-  estado                    estado?                 @relation(fields: [id_estado], references: [id_estado], onDelete: NoAction, onUpdate: NoAction, map: "fk_clientes_estado")
-  ciudad                    ciudad?                 @relation(fields: [id_ciudad], references: [id_ciudad], onDelete: NoAction, onUpdate: NoAction, map: "id_ciudad")
-  responsabilidad_fiscal    responsabilidad_fiscal? @relation(fields: [id_responsabilidad_fiscal], references: [id_responsabilidad_fiscal], onDelete: NoAction, onUpdate: NoAction, map: "id_responsabilidad_fiscal")
-  tipo_entidad              tipo_entidad?           @relation(fields: [id_tipo_entidad], references: [id_tipo_entidad], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_entidad")
-  tipo_identificacion       tipo_identificacion?    @relation(fields: [id_tipo_identificacion], references: [id_tipo_identificacion], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_identificacion")
-  tipo_regimen_iva          tipo_regimen_iva?       @relation(fields: [id_tipo_regimen_iva], references: [id_regimen_iva], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_regimen_iva")
-  fecha_diligenciamiento    DateTime?               @default(now()) @db.Timestamp(6)
-  salidas                   salidas[]
+  id_cliente                    Int                          @id @default(autoincrement())
+  id_tipo_entidad               Int?
+  id_tipo_identificacion        Int?
+  identificacion                String?                      @db.VarChar(70)
+  dv                            Int?
+  telefono                      String?                      @db.VarChar(70)
+  razon_social                  String?                      @db.VarChar(300)
+  nombre_comercial              String?                      @db.VarChar(300)
+  id_ciudad                     Int?
+  direccion                     String?                      @db.VarChar(300)
+  nombre_contacto               String?                      @db.VarChar(300)
+  apellido_contacto             String?                      @db.VarChar(300)
+  correo_electronico            String?                      @db.VarChar(300)
+  id_tipo_regimen_iva           Int?
+  id_responsabilidad_fiscal     Int?
+  id_estado                     Int?                         @default(1)
+  telefono_contacto             String?                      @db.VarChar(70)
+  correo_electronico_contacto   String?                      @db.VarChar(300)
+  id_representante_legal        Int?
+  estado                        estado?                      @relation(fields: [id_estado], references: [id_estado], onDelete: NoAction, onUpdate: NoAction, map: "fk_clientes_estado")
+  ciudad                        ciudad?                      @relation(fields: [id_ciudad], references: [id_ciudad], onDelete: NoAction, onUpdate: NoAction, map: "id_ciudad")
+  responsabilidad_fiscal        responsabilidad_fiscal?      @relation(fields: [id_responsabilidad_fiscal], references: [id_responsabilidad_fiscal], onDelete: NoAction, onUpdate: NoAction, map: "id_responsabilidad_fiscal")
+  tipo_entidad                  tipo_entidad?                @relation(fields: [id_tipo_entidad], references: [id_tipo_entidad], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_entidad")
+  tipo_identificacion           tipo_identificacion?         @relation(fields: [id_tipo_identificacion], references: [id_tipo_identificacion], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_identificacion")
+  tipo_regimen_iva              tipo_regimen_iva?            @relation(fields: [id_tipo_regimen_iva], references: [id_regimen_iva], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_regimen_iva")
+  tbl_representantes_legales    tbl_representantes_legales?  @relation(fields: [id_representante_legal], references: [id_representante_legal], onDelete: NoAction, onUpdate: NoAction, map: "fk_clientes_representante_legal")
+  fecha_diligenciamiento        DateTime?                    @default(now()) @db.Timestamp(6)
+  salidas                       salidas[]
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -575,11 +579,12 @@ model tipo_hora {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tipo_identificacion {
-  id_tipo_identificacion Int         @id @default(autoincrement())
-  nombre                 String?     @db.VarChar(150)
-  clientes               clientes[]
-  proveedor              proveedor[]
-  usuarios               usuarios[]
+  id_tipo_identificacion     Int                          @id @default(autoincrement())
+  nombre                     String?                      @db.VarChar(150)
+  clientes                   clientes[]
+  proveedor                  proveedor[]
+  usuarios                   usuarios[]
+  tbl_representantes_legales tbl_representantes_legales[]
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -708,4 +713,22 @@ model valor_auxilio_transporte {
   id     Int     @id @default(autoincrement())
   nombre String? @db.VarChar(150)
   valor  Decimal @default(0) @db.Decimal(12, 2)
+}
+
+model tbl_paises {
+  id_pais                    Int                          @id @default(autoincrement())
+  nombre_pais                String?                      @db.VarChar(150)
+  tbl_representantes_legales tbl_representantes_legales[]
+}
+
+model tbl_representantes_legales {
+  id_representante_legal Int                 @id @default(autoincrement())
+  nombre_completo_representante String?      @db.VarChar(300)
+  id_tipo_documento             Int?
+  numero_documento              String?      @db.VarChar(70)
+  id_pais                       Int?
+  persona_politicamente_pep     Boolean?
+  clientes                      clientes[]
+  tipo_identificacion           tipo_identificacion? @relation(fields: [id_tipo_documento], references: [id_tipo_identificacion], onDelete: NoAction, onUpdate: NoAction, map: "fk_representante_tipo_documento")
+  tbl_paises                    tbl_paises?          @relation(fields: [id_pais], references: [id_pais], onDelete: NoAction, onUpdate: NoAction, map: "fk_representante_pais")
 }

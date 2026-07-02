@@ -212,7 +212,15 @@ class ClientesService {
 					rf.nombre as responsabilidad_fiscal_nombre,
 					rf.codigo as responsabilidad_fiscal_codigo,
 					e.nombre as estado_nombre,
-					e.color as estado_color
+					e.color as estado_color,
+					json_build_object(
+						'id_representante_legal', rl.id_representante_legal,
+						'nombre_completo_representante', rl.nombre_completo_representante,
+						'id_tipo_documento', rl.id_tipo_documento,
+						'numero_documento', rl.numero_documento,
+						'id_pais', rl.id_pais,
+						'persona_politicamente_pep', rl.persona_politicamente_pep
+					) FILTER (WHERE rl.id_representante_legal IS NOT NULL) as representante_legal
 				FROM public.clientes c
 				LEFT JOIN public.tipo_entidad te ON c.id_tipo_entidad = te.id_tipo_entidad
 				LEFT JOIN public.tipo_identificacion ti ON c.id_tipo_identificacion = ti.id_tipo_identificacion
@@ -220,6 +228,7 @@ class ClientesService {
 				LEFT JOIN public.tipo_regimen_iva tri ON c.id_tipo_regimen_iva = tri.id_regimen_iva
 				LEFT JOIN public.responsabilidad_fiscal rf ON c.id_responsabilidad_fiscal = rf.id_responsabilidad_fiscal
 				LEFT JOIN public.estado e ON c.id_estado = e.id_estado
+				LEFT JOIN public.tbl_representantes_legales rl ON c.id_representante_legal = rl.id_representante_legal
 				WHERE c.id_cliente = $1
 			`;
 
@@ -248,14 +257,16 @@ class ClientesService {
 				ciudades,
 				tiposRegimenIva,
 				responsabilidadesFiscales,
-				estados
+				estados,
+				paises
 			] = await Promise.all([
 				pool.query("SELECT id_tipo_entidad, nombre FROM public.tipo_entidad ORDER BY nombre"),
 				pool.query("SELECT id_tipo_identificacion, nombre FROM public.tipo_identificacion ORDER BY nombre"),
 				pool.query("SELECT id_ciudad, nombre FROM public.ciudad ORDER BY nombre"),
 				pool.query("SELECT id_regimen_iva, nombre FROM public.tipo_regimen_iva ORDER BY nombre"),
 				pool.query("SELECT id_responsabilidad_fiscal, nombre, codigo FROM public.responsabilidad_fiscal ORDER BY nombre"),
-				pool.query("SELECT id_estado, nombre, color FROM public.estado WHERE id_estado IN (1, 2, 3) ORDER BY id_estado")
+				pool.query("SELECT id_estado, nombre, color FROM public.estado WHERE id_estado IN (1, 2, 3) ORDER BY id_estado"),
+				pool.query("SELECT id_pais, nombre_pais FROM public.tbl_paises ORDER BY nombre_pais")
 			]);
 
 			return {
@@ -264,7 +275,8 @@ class ClientesService {
 				ciudades: ciudades.rows,
 				tiposRegimenIva: tiposRegimenIva.rows,
 				responsabilidadesFiscales: responsabilidadesFiscales.rows,
-				estados: estados.rows
+				estados: estados.rows,
+				paises: paises.rows
 			};
 		} catch (error) {
 			logger.error({ err: error }, "Error al obtener catálogos de clientes");
@@ -297,6 +309,26 @@ class ClientesService {
 				dv = this.calcularDV(datosCliente.identificacion);
 			}
 
+			// Crear representante legal si viene en los datos
+			let idRepresentanteLegal = datosCliente.id_representante_legal || null;
+			const rl = datosCliente.representante_legal;
+			if (rl && rl.nombre_completo_representante) {
+				const rlResult = await pool.query(
+					`INSERT INTO public.tbl_representantes_legales
+						(nombre_completo_representante, id_tipo_documento, numero_documento, id_pais, persona_politicamente_pep)
+					VALUES ($1, $2, $3, $4, $5)
+					RETURNING id_representante_legal`,
+					[
+						rl.nombre_completo_representante || null,
+						rl.id_tipo_documento || null,
+						rl.numero_documento || null,
+						rl.id_pais || null,
+						rl.persona_politicamente_pep === true ? true : false
+					]
+				);
+				idRepresentanteLegal = rlResult.rows[0].id_representante_legal;
+			}
+
 			const query = `
 				INSERT INTO public.clientes (
 					id_tipo_entidad,
@@ -313,11 +345,12 @@ class ClientesService {
 					correo_electronico,
 					id_tipo_regimen_iva,
 					id_responsabilidad_fiscal,
-					id_estado
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-				RETURNING id_cliente, id_tipo_entidad, id_tipo_identificacion, identificacion, dv, telefono, 
-					razon_social, nombre_comercial, id_ciudad, direccion, nombre_contacto, apellido_contacto, 
-					correo_electronico, id_tipo_regimen_iva, id_responsabilidad_fiscal, id_estado, fecha_diligenciamiento
+					id_estado,
+					telefono_contacto,
+					correo_electronico_contacto,
+					id_representante_legal
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+				RETURNING *
 			`;
 
 			const valores = [
@@ -335,7 +368,10 @@ class ClientesService {
 				datosCliente.correo_electronico || null,
 				datosCliente.id_tipo_regimen_iva || null,
 				datosCliente.id_responsabilidad_fiscal || null,
-				datosCliente.id_estado || null
+				datosCliente.id_estado || null,
+				datosCliente.telefono_contacto || null,
+				datosCliente.correo_electronico_contacto || null,
+				idRepresentanteLegal
 			];
 
 			const result = await pool.query(query, valores);
@@ -388,6 +424,55 @@ class ClientesService {
 			const valores = [];
 			let contador = 1;
 
+			// Crear o actualizar representante legal si viene en los datos
+			const rl = datosCliente.representante_legal;
+			if (rl && rl.nombre_completo_representante) {
+				// Ver si el cliente ya tenía representante legal
+				const clienteActual = await pool.query(
+					"SELECT id_representante_legal FROM public.clientes WHERE id_cliente = $1",
+					[idCliente]
+				);
+				const idRlExistente = clienteActual.rows[0]?.id_representante_legal;
+
+				if (idRlExistente) {
+					// Actualizar el representante existente
+					await pool.query(
+						`UPDATE public.tbl_representantes_legales SET
+							nombre_completo_representante = $1,
+							id_tipo_documento = $2,
+							numero_documento = $3,
+							id_pais = $4,
+							persona_politicamente_pep = $5
+						WHERE id_representante_legal = $6`,
+						[
+							rl.nombre_completo_representante || null,
+							rl.id_tipo_documento || null,
+							rl.numero_documento || null,
+							rl.id_pais || null,
+							rl.persona_politicamente_pep === true ? true : false,
+							idRlExistente
+						]
+					);
+					datosCliente.id_representante_legal = idRlExistente;
+				} else {
+					// Crear nuevo representante legal
+					const rlResult = await pool.query(
+						`INSERT INTO public.tbl_representantes_legales
+							(nombre_completo_representante, id_tipo_documento, numero_documento, id_pais, persona_politicamente_pep)
+						VALUES ($1, $2, $3, $4, $5)
+						RETURNING id_representante_legal`,
+						[
+							rl.nombre_completo_representante || null,
+							rl.id_tipo_documento || null,
+							rl.numero_documento || null,
+							rl.id_pais || null,
+							rl.persona_politicamente_pep === true ? true : false
+						]
+					);
+					datosCliente.id_representante_legal = rlResult.rows[0].id_representante_legal;
+				}
+			}
+
 			const camposPermitidos = {
 				id_tipo_entidad: datosCliente.id_tipo_entidad,
 				id_tipo_identificacion: datosCliente.id_tipo_identificacion,
@@ -403,7 +488,10 @@ class ClientesService {
 				correo_electronico: datosCliente.correo_electronico,
 				id_tipo_regimen_iva: datosCliente.id_tipo_regimen_iva,
 				id_responsabilidad_fiscal: datosCliente.id_responsabilidad_fiscal,
-				id_estado: datosCliente.id_estado
+				id_estado: datosCliente.id_estado,
+				telefono_contacto: datosCliente.telefono_contacto,
+				correo_electronico_contacto: datosCliente.correo_electronico_contacto,
+				id_representante_legal: datosCliente.id_representante_legal
 			};
 
 			for (const [campo, valor] of Object.entries(camposPermitidos)) {
@@ -423,9 +511,7 @@ class ClientesService {
 				UPDATE public.clientes 
 				SET ${campos.join(", ")}
 				WHERE id_cliente = $${contador}
-				RETURNING id_cliente, id_tipo_entidad, id_tipo_identificacion, identificacion, dv, telefono, 
-					razon_social, nombre_comercial, id_ciudad, direccion, nombre_contacto, apellido_contacto, 
-					correo_electronico, id_tipo_regimen_iva, id_responsabilidad_fiscal, id_estado, fecha_diligenciamiento
+				RETURNING *
 			`;
 
 			const result = await pool.query(query, valores);

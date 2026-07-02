@@ -53,6 +53,9 @@ interface Cliente {
   id_tipo_regimen_iva?: number;
   id_responsabilidad_fiscal?: number;
   id_estado?: number;
+  telefono_contacto?: string;
+  correo_electronico_contacto?: string;
+  id_representante_legal?: number;
   tipo_entidad_nombre?: string;
   tipo_identificacion_nombre?: string;
   ciudad_nombre?: string;
@@ -62,6 +65,14 @@ interface Cliente {
   estado_nombre?: string;
   estado_color?: string;
   fecha_diligenciamiento?: string;
+  representante_legal?: {
+    id_representante_legal?: number;
+    nombre_completo_representante?: string;
+    id_tipo_documento?: number;
+    numero_documento?: string;
+    id_pais?: number;
+    persona_politicamente_pep?: boolean;
+  };
 }
 
 interface Catalogos {
@@ -71,6 +82,7 @@ interface Catalogos {
   tiposRegimenIva: Array<{ id_regimen_iva: number; nombre: string }>;
   responsabilidadesFiscales: Array<{ id_responsabilidad_fiscal: number; nombre: string; codigo: string }>;
   estados: Array<{ id_estado: number; nombre: string; color: string }>;
+  paises: Array<{ id_pais: number; nombre_pais: string }>;
 }
 
 const GestionarClientes = () => {
@@ -113,6 +125,16 @@ const GestionarClientes = () => {
   const [mostrarModalEditar, setMostrarModalEditar] = useState(false);
   const [clienteEditando, setClienteEditando] = useState<Cliente | null>(null);
   const [cargandoCliente, setCargandoCliente] = useState(false);
+
+  // Estados Representante Legal
+  const [rlNombre, setRlNombre] = useState("");
+  const [rlIdTipoDocumento, setRlIdTipoDocumento] = useState("");
+  const [rlNumeroDocumento, setRlNumeroDocumento] = useState("");
+  const [rlIdPais, setRlIdPais] = useState("");
+  const [rlPep, setRlPep] = useState(false);
+  // Campos de contacto adicionales
+  const [telefonoContacto, setTelefonoContacto] = useState("");
+  const [correoElectronicoContacto, setCorreoElectronicoContacto] = useState("");
 
   // Cargar catálogos
   useEffect(() => {
@@ -232,6 +254,15 @@ const GestionarClientes = () => {
       setIdTipoRegimenIva(cliente.id_tipo_regimen_iva?.toString() || "");
       setIdResponsabilidadFiscal(cliente.id_responsabilidad_fiscal?.toString() || "");
       setIdEstado(cliente.id_estado?.toString() || "");
+      setTelefonoContacto(cliente.telefono_contacto || "");
+      setCorreoElectronicoContacto(cliente.correo_electronico_contacto || "");
+      // Representante legal
+      const rl = cliente.representante_legal;
+      setRlNombre(rl?.nombre_completo_representante || "");
+      setRlIdTipoDocumento(rl?.id_tipo_documento?.toString() || "");
+      setRlNumeroDocumento(rl?.numero_documento || "");
+      setRlIdPais(rl?.id_pais?.toString() || "");
+      setRlPep(rl?.persona_politicamente_pep || false);
       setMostrarFormulario(true);
       setMostrarModalEditar(true);
     }
@@ -271,6 +302,15 @@ const GestionarClientes = () => {
           id_tipo_regimen_iva: idTipoRegimenIva ? parseInt(idTipoRegimenIva) : null,
           id_responsabilidad_fiscal: idResponsabilidadFiscal ? parseInt(idResponsabilidadFiscal) : null,
           id_estado: idEstado ? parseInt(idEstado) : null,
+          telefono_contacto: telefonoContacto.trim() || null,
+          correo_electronico_contacto: correoElectronicoContacto.trim() || null,
+          representante_legal: rlNombre.trim() ? {
+            nombre_completo_representante: rlNombre.trim(),
+            id_tipo_documento: rlIdTipoDocumento ? parseInt(rlIdTipoDocumento) : null,
+            numero_documento: rlNumeroDocumento.trim() || null,
+            id_pais: rlIdPais ? parseInt(rlIdPais) : null,
+            persona_politicamente_pep: rlPep,
+          } : undefined,
         }),
       });
 
@@ -331,6 +371,13 @@ const GestionarClientes = () => {
     setIdTipoRegimenIva("");
     setIdResponsabilidadFiscal("");
     setIdEstado("");
+    setTelefonoContacto("");
+    setCorreoElectronicoContacto("");
+    setRlNombre("");
+    setRlIdTipoDocumento("");
+    setRlNumeroDocumento("");
+    setRlIdPais("");
+    setRlPep(false);
   };
 
   const handleAgregarCliente = async () => {
@@ -367,6 +414,15 @@ const GestionarClientes = () => {
           id_tipo_regimen_iva: idTipoRegimenIva ? parseInt(idTipoRegimenIva) : null,
           id_responsabilidad_fiscal: idResponsabilidadFiscal ? parseInt(idResponsabilidadFiscal) : null,
           id_estado: idEstado ? parseInt(idEstado) : null,
+          telefono_contacto: telefonoContacto.trim() || null,
+          correo_electronico_contacto: correoElectronicoContacto.trim() || null,
+          representante_legal: rlNombre.trim() ? {
+            nombre_completo_representante: rlNombre.trim(),
+            id_tipo_documento: rlIdTipoDocumento ? parseInt(rlIdTipoDocumento) : null,
+            numero_documento: rlNumeroDocumento.trim() || null,
+            id_pais: rlIdPais ? parseInt(rlIdPais) : null,
+            persona_politicamente_pep: rlPep,
+          } : undefined,
         }),
       });
 
@@ -628,7 +684,122 @@ const GestionarClientes = () => {
                 </div>
               </div>
 
-              {/* Sección 3: Información Fiscal y Estado */}
+              {/* Sección 2b: Contacto Adicional */}
+              <div className="p-6 border border-slate-100 dark:border-slate-800 rounded-2xl bg-slate-50/40 dark:bg-slate-900/40 space-y-6 shadow-sm">
+                <div className="flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+                  <div className="w-1.5 h-6 bg-indigo-500 rounded-full" />
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                    Contacto Adicional
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="telefonoContacto" className="text-slate-700 dark:text-slate-300 font-semibold">Teléfono de Contacto</Label>
+                    <Input
+                      id="telefonoContacto"
+                      value={telefonoContacto}
+                      onChange={(e) => setTelefonoContacto(e.target.value)}
+                      placeholder="Ingrese el teléfono de contacto"
+                      className="bg-white dark:bg-slate-950 border-slate-200"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="correoContacto" className="text-slate-700 dark:text-slate-300 font-semibold">Correo de Contacto</Label>
+                    <Input
+                      id="correoContacto"
+                      type="email"
+                      value={correoElectronicoContacto}
+                      onChange={(e) => setCorreoElectronicoContacto(e.target.value)}
+                      placeholder="contacto@ejemplo.com"
+                      className="bg-white dark:bg-slate-950 border-slate-200"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Sección 3: Representante Legal */}
+              <div className="p-6 border border-violet-100 dark:border-violet-900/40 rounded-2xl bg-violet-50/30 dark:bg-violet-950/20 space-y-6 shadow-sm">
+                <div className="flex items-center gap-3 border-b border-violet-200/80 dark:border-violet-800/50 pb-4">
+                  <div className="w-1.5 h-6 bg-violet-600 rounded-full" />
+                  <h3 className="text-sm font-bold text-violet-800 dark:text-violet-300 uppercase tracking-wider">
+                    Representante Legal
+                  </h3>
+
+                </div>
+
+                <div className="grid grid-cols-1 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="rlNombre" className="text-slate-700 dark:text-slate-300 font-semibold">Nombre Completo del Representante</Label>
+                    <Input
+                      id="rlNombre"
+                      value={rlNombre}
+                      onChange={(e) => setRlNombre(e.target.value)}
+                      placeholder="Ingrese el nombre completo"
+                      className="bg-white dark:bg-slate-950 border-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="rlTipoDoc" className="text-slate-700 dark:text-slate-300 font-semibold">Tipo de Documento</Label>
+                    <Select value={rlIdTipoDocumento} onValueChange={setRlIdTipoDocumento}>
+                      <SelectTrigger id="rlTipoDoc" className="bg-white dark:bg-slate-950 border-slate-200">
+                        <SelectValue placeholder="Seleccione tipo de documento" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {catalogos?.tiposIdentificacion.map((tipo) => (
+                          <SelectItem key={tipo.id_tipo_identificacion} value={tipo.id_tipo_identificacion.toString()}>
+                            {tipo.nombre}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="rlNumDoc" className="text-slate-700 dark:text-slate-300 font-semibold">Número de Documento</Label>
+                    <Input
+                      id="rlNumDoc"
+                      value={rlNumeroDocumento}
+                      onChange={(e) => setRlNumeroDocumento(e.target.value)}
+                      placeholder="Ingrese el número de documento"
+                      className="bg-white dark:bg-slate-950 border-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="rlPais" className="text-slate-700 dark:text-slate-300 font-semibold">País</Label>
+                    <Select value={rlIdPais} onValueChange={setRlIdPais}>
+                      <SelectTrigger id="rlPais" className="bg-white dark:bg-slate-950 border-slate-200">
+                        <SelectValue placeholder="Seleccione el país" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {catalogos?.paises?.map((pais) => (
+                          <SelectItem key={pais.id_pais} value={pais.id_pais.toString()}>
+                            {pais.nombre_pais}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center gap-3 pt-6">
+                    <Checkbox
+                      id="rlPep"
+                      checked={rlPep}
+                      onCheckedChange={(checked) => setRlPep(checked === true)}
+                      className="border-violet-400 data-[state=checked]:bg-violet-600 data-[state=checked]:border-violet-600"
+                    />
+                    <Label htmlFor="rlPep" className="text-slate-700 dark:text-slate-300 font-semibold cursor-pointer select-none">
+                      Persona Políticamente Expuesta (PEP)
+                    </Label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sección 4: Información Fiscal y Estado */}
               <div className="p-6 border border-slate-100 dark:border-slate-800 rounded-2xl bg-slate-50/40 dark:bg-slate-900/40 space-y-6 shadow-sm">
                 <div className="flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-4">
                   <div className="w-1.5 h-6 bg-blue-600 rounded-full" />
