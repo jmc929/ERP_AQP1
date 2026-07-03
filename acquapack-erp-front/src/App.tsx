@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -46,66 +47,77 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<Login />} />
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="productos/catalogo-general" element={<CatalogoGeneral />} />
-            <Route path="productos/crear-editar" element={<CrearEditarProductos />} />
-            <Route path="productos/archivados" element={<ProductosArchivados />} />
-            <Route path="productos/configuracion" element={<ConfiguracionProductos />} />
-            <Route path="productos/etiqueta-codigos" element={<EtiquetaCodigos />} />
-            <Route path="compras/ingresar-factura" element={<IngresarFactura />} />
-            <Route path="compras/ver-factura" element={<VerFactura />} />
-            <Route path="compras/gestionar-proveedores" element={<GestionarProveedores />} />
-            <Route path="compras/configuracion-proveedores" element={<ConfiguracionProveedores />} />
-            <Route path="compras/productos-x-proveedor" element={<ProductosXProveedor />} />
-            <Route path="ventas/venta-producto" element={<VentaProducto />} />
-            <Route path="ventas/ver-ventas" element={<VerVentas />} />
-            <Route path="clientes/gestionar-clientes" element={<GestionarClientes />} />
-            <Route path="clientes/configuracion-clientes" element={<ConfiguracionClientes />} />
-            <Route path="usuarios/crear-usuarios" element={<CrearUsuarios />} />
-            <Route path="usuarios/ver-usuarios" element={<VerUsuarios />} />
-            <Route path="usuarios/editar-usuarios/:id" element={<EditarUsuarios />} />
-            <Route path="usuarios/configuracion" element={<ConfiguracionUsuarios />} />
-            <Route path="gestion-tareas" element={<GestionTareas />} />
-            <Route path="inventario/gestionar-bodegas" element={<GestionarBodegas />} />
-            <Route path="inventario/traslados-bodegas" element={<TrasladosBodegas />} />
-            <Route path="inventario/ver-inventario" element={<VerInventarioBodegas />} />
-            <Route path="inventario/ajuste-inventario" element={<AjusteInventario />} />
-            <Route path="costos/ver-costos" element={<VerCostosProductos />} />
-            <Route path="cajas/ver-cajas" element={<VerCajas />} />
-            <Route path="cajas/hacer-movimientos" element={<HacerMovimientosCaja />} />
-            <Route path="cajas/configuracion" element={<ConfiguracionCajas />} />
-            <Route path="nomina/hacer-nomina" element={<HacerNomina />} />
-            <Route path="nomina/ver-nominas" element={<VerNominas />} />
-            <Route path="nomina/configuracion" element={<ConfiguracionNomina />} />
-            <Route path="produccion/agregar" element={<AgregarProduccion />} />
-            <Route path="produccion/ver" element={<VerProduccion />} />
-            <Route path="produccion/corregir" element={<CorregirProduccion />} />
-            <Route path="produccion/configuracion" element={<ConfiguracionProduccion />} />
-            <Route path="documentos/gestionar" element={<GestionarDocumentos />} />
-            <Route path="notas" element={<GestionarNotas />} />
-          </Route>
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+const App = () => {
+  useEffect(() => {
+    const theme = localStorage.getItem("theme");
+    if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/login" element={<Login />} />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="productos/catalogo-general" element={<CatalogoGeneral />} />
+              <Route path="productos/crear-editar" element={<CrearEditarProductos />} />
+              <Route path="productos/archivados" element={<ProductosArchivados />} />
+              <Route path="productos/configuracion" element={<ConfiguracionProductos />} />
+              <Route path="productos/etiqueta-codigos" element={<EtiquetaCodigos />} />
+              <Route path="compras/ingresar-factura" element={<IngresarFactura />} />
+              <Route path="compras/ver-factura" element={<VerFactura />} />
+              <Route path="compras/gestionar-proveedores" element={<GestionarProveedores />} />
+              <Route path="compras/configuracion-proveedores" element={<ConfiguracionProveedores />} />
+              <Route path="compras/productos-x-proveedor" element={<ProductosXProveedor />} />
+              <Route path="ventas/venta-producto" element={<VentaProducto />} />
+              <Route path="ventas/ver-ventas" element={<VerVentas />} />
+              <Route path="clientes/gestionar-clientes" element={<GestionarClientes />} />
+              <Route path="clientes/configuracion-clientes" element={<ConfiguracionClientes />} />
+              <Route path="usuarios/crear-usuarios" element={<CrearUsuarios />} />
+              <Route path="usuarios/ver-usuarios" element={<VerUsuarios />} />
+              <Route path="usuarios/editar-usuarios/:id" element={<EditarUsuarios />} />
+              <Route path="usuarios/configuracion" element={<ConfiguracionUsuarios />} />
+              <Route path="gestion-tareas" element={<GestionTareas />} />
+              <Route path="inventario/gestionar-bodegas" element={<GestionarBodegas />} />
+              <Route path="inventario/traslados-bodegas" element={<TrasladosBodegas />} />
+              <Route path="inventario/ver-inventario" element={<VerInventarioBodegas />} />
+              <Route path="inventario/ajuste-inventario" element={<AjusteInventario />} />
+              <Route path="costos/ver-costos" element={<VerCostosProductos />} />
+              <Route path="cajas/ver-cajas" element={<VerCajas />} />
+              <Route path="cajas/hacer-movimientos" element={<HacerMovimientosCaja />} />
+              <Route path="cajas/configuracion" element={<ConfiguracionCajas />} />
+              <Route path="nomina/hacer-nomina" element={<HacerNomina />} />
+              <Route path="nomina/ver-nominas" element={<VerNominas />} />
+              <Route path="nomina/configuracion" element={<ConfiguracionNomina />} />
+              <Route path="produccion/agregar" element={<AgregarProduccion />} />
+              <Route path="produccion/ver" element={<VerProduccion />} />
+              <Route path="produccion/corregir" element={<CorregirProduccion />} />
+              <Route path="produccion/configuracion" element={<ConfiguracionProduccion />} />
+              <Route path="documentos/gestionar" element={<GestionarDocumentos />} />
+              <Route path="notas" element={<GestionarNotas />} />
+            </Route>
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;
