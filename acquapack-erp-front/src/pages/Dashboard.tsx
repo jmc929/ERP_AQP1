@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon } from "lucide-react";
+import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -122,8 +122,10 @@ const Dashboard = () => {
   const [selectedModule, setSelectedModule] = useState<Module>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("sidebar-collapsed") === "true");
   const searchRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
+  const isCollapsed = isSidebarCollapsed && !isMobile;
   const [userRoles, setUserRoles] = useState<number[]>([]);
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -338,50 +340,90 @@ const Dashboard = () => {
   }, []);
 
   const SidebarContent = () => (
-    <div className="p-4 space-y-2 h-full">
-      {/* Opci?n Inicio (ocultar si es rol especial) */}
-      {!isSpecialProductionRole && (
+    <div className={`space-y-2 h-full flex flex-col justify-between ${isCollapsed ? "p-2" : "p-4"}`}>
+      <div className="space-y-2">
+        {/* Opción Inicio (ocultar si es rol especial) */}
+        {!isSpecialProductionRole && (
+          <button
+            onClick={() => {
+              setSelectedModule(null);
+              navigate("/dashboard");
+              if (isMobile) setSidebarOpen(false);
+            }}
+            className={`w-full flex items-center transition-all duration-200 ${
+              isCollapsed 
+                ? "justify-center p-3 rounded-lg" 
+                : "gap-3 px-4 py-3 rounded-lg"
+            } ${
+              selectedModule === null && location.pathname === "/dashboard"
+                ? "bg-sidebar-active text-white shadow-md"
+                : "text-sidebar-text hover:bg-sidebar-hover"
+            }`}
+            title={isCollapsed ? "Inicio" : undefined}
+          >
+            <Home className="h-5 w-5 flex-shrink-0" />
+            {!isCollapsed && <span className="font-medium">Inicio</span>}
+          </button>
+        )}
+        
+        {(() => {
+          const allowedModules = isSpecialProductionRole
+            ? modules.filter((m) => m.id === "produccion")
+            : modules;
+          return allowedModules.map((module) => {
+            return (
+              <button
+                key={module.id}
+                onClick={() => {
+                  selectModule(module.id);
+                  if (isMobile) setSidebarOpen(false);
+                }}
+                className={`w-full flex items-center transition-all duration-200 ${
+                  isCollapsed 
+                    ? "justify-center p-3 rounded-lg" 
+                    : "gap-3 px-4 py-3 rounded-lg"
+                } ${
+                  selectedModule === module.id
+                    ? "bg-sidebar-active text-white shadow-md"
+                    : "text-sidebar-text hover:bg-sidebar-hover"
+                }`}
+                title={isCollapsed ? module.name : undefined}
+              >
+                <module.icon className="h-5 w-5 flex-shrink-0" />
+                {!isCollapsed && (
+                  <span className="font-medium flex-1 text-left">{module.name}</span>
+                )}
+              </button>
+            );
+          });
+        })()}
+      </div>
+
+      {/* Botón para contraer/expandir en desktop */}
+      {!isMobile && (
         <button
           onClick={() => {
-            setSelectedModule(null);
-            navigate("/dashboard");
-            if (isMobile) setSidebarOpen(false);
+            const newVal = !isSidebarCollapsed;
+            setIsSidebarCollapsed(newVal);
+            localStorage.setItem("sidebar-collapsed", String(newVal));
           }}
-          className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
-            selectedModule === null && location.pathname === "/dashboard"
-              ? "bg-sidebar-active text-white shadow-md"
-              : "text-sidebar-text hover:bg-sidebar-hover"
+          className={`w-full flex items-center transition-all duration-200 text-sidebar-text hover:bg-sidebar-hover ${
+            isCollapsed 
+              ? "justify-center p-3 rounded-lg" 
+              : "gap-3 px-4 py-3 rounded-lg"
           }`}
+          title={isCollapsed ? "Expandir menú" : "Contraer menú"}
         >
-          <Home className="h-5 w-5" />
-          <span className="font-medium">Inicio</span>
+          {isCollapsed ? (
+            <ChevronRight className="h-5 w-5 flex-shrink-0" />
+          ) : (
+            <>
+              <ChevronLeft className="h-5 w-5 flex-shrink-0" />
+              <span className="font-medium">Contraer menú</span>
+            </>
+          )}
         </button>
       )}
-      
-      {(() => {
-        const allowedModules = isSpecialProductionRole
-          ? modules.filter((m) => m.id === "produccion")
-          : modules;
-        return allowedModules.map((module) => {
-          return (
-            <button
-              key={module.id}
-              onClick={() => {
-                selectModule(module.id);
-                if (isMobile) setSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
-                selectedModule === module.id
-                  ? "bg-sidebar-active text-white shadow-md"
-                  : "text-sidebar-text hover:bg-sidebar-hover"
-              }`}
-            >
-              <module.icon className="h-5 w-5" />
-              <span className="font-medium flex-1 text-left">{module.name}</span>
-            </button>
-          );
-        });
-      })()}
     </div>
   );
 
@@ -555,7 +597,7 @@ const Dashboard = () => {
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar - M?dulos - Solo visible en desktop */}
         {!isMobile && (
-          <aside className="w-64 bg-sidebar-bg border-r border-border overflow-y-auto">
+          <aside className={`bg-sidebar-bg border-r border-border overflow-y-auto transition-all duration-300 flex-shrink-0 ${isCollapsed ? "w-16" : "w-64"}`}>
             <SidebarContent />
           </aside>
         )}
