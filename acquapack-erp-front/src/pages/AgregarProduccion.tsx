@@ -82,6 +82,40 @@ const AgregarProduccion = () => {
   const [ultimoRegistroProduccion, setUltimoRegistroProduccion] = useState<any | null>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
 
+  // Estados para instalación de acceso directo (PWA)
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isInstallable, setIsInstallable] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setIsInstallable(true);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+
+    // Si ya está en modo standalone (instalada y abierta como app), no mostrar botón
+    if (window.matchMedia("(display-mode: standalone)").matches) {
+      setIsInstallable(false);
+    }
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === "accepted") {
+      console.log("PWA instalada con éxito por el usuario");
+    }
+    setDeferredPrompt(null);
+    setIsInstallable(false);
+  };
+
   // Catálogos
   const [tiposMaquina, setTiposMaquina] = useState<TipoMaquina[]>([]);
   const [maquinas, setMaquinas] = useState<Maquina[]>([]);
@@ -643,6 +677,22 @@ const AgregarProduccion = () => {
   return (
     <PageContainer>
       <PageTitle title="Agregar Producción" />
+      
+      {isInstallable && (
+        <div className="max-w-4xl mx-auto mb-6 p-4 border border-sky-200 bg-sky-50 dark:bg-sky-950/20 dark:border-sky-900 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="text-center sm:text-left">
+            <h4 className="font-semibold text-sky-800 dark:text-sky-400">¿Quieres instalar el acceso directo en tu PC?</h4>
+            <p className="text-xs text-sky-600 dark:text-sky-500">Crea un ícono en el escritorio para que los operarios entren directamente a registrar producción.</p>
+          </div>
+          <Button 
+            onClick={handleInstallApp} 
+            className="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white font-semibold flex items-center justify-center gap-2"
+          >
+            🖥️ Instalar Acceso Directo
+          </Button>
+        </div>
+      )}
+
       <div className="space-y-6 pb-32">
         {/* Indicador de pasos */}
         <div className="flex justify-center gap-2">
