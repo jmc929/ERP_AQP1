@@ -191,6 +191,7 @@ const CorregirProduccion = () => {
     if (nombreLower.includes("peletizadora")) return 20;
     if (nombreLower.includes("aglutinadora")) return 21;
     if (nombreLower.includes("extrusora")) return 15;
+    if (nombreLower.includes("lavadora")) return 24;
     return null;
   };
 

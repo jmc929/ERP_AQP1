@@ -175,6 +175,8 @@ const VerProduccion = () => {
       return 21; // Grupo para Aglutinadora
     } else if (nombreLower.includes("extrusora")) {
       return 15; // Grupo para Extrusora
+    } else if (nombreLower.includes("lavadora")) {
+      return 24; // Grupo para Lavadora
     }
     return null;
   };

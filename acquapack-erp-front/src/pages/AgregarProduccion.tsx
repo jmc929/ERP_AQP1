@@ -148,6 +148,7 @@ const AgregarProduccion = () => {
     if (nombreLower.includes("peletizadora")) return 20;
     if (nombreLower.includes("aglutinadora")) return 21;
     if (nombreLower.includes("extrusora")) return 15;
+    if (nombreLower.includes("lavadora")) return 24;
     return null;
   };
 
@@ -400,8 +401,12 @@ const AgregarProduccion = () => {
     if (nombreLower.includes("extrusora")) {
       // Extrusora: kilos (5) y metros (2)
       return [5, 2];
-    } else if (nombreLower.includes("peletizadora") || nombreLower.includes("aglutinadora")) {
-      // Peletizadora o Aglutinadora: solo kilos (5)
+    } else if (
+      nombreLower.includes("peletizadora") ||
+      nombreLower.includes("aglutinadora") ||
+      nombreLower.includes("lavadora")
+    ) {
+      // Peletizadora, Aglutinadora o Lavadora: solo kilos (5)
       return [5];
     }
     return [];
