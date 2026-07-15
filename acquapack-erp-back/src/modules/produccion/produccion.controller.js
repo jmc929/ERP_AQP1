@@ -406,6 +406,37 @@ async function crearParo(req, res) {
 	}
 }
 
+/**
+ * Obtiene paros de máquina paginados y filtrados
+ */
+async function obtenerParosFiltrados(req, res) {
+	try {
+		const filtros = {
+			id_tipo_maquina: req.query.id_tipo_maquina ? parseInt(req.query.id_tipo_maquina, 10) : null,
+			id_maquina: req.query.id_maquina ? parseInt(req.query.id_maquina, 10) : null,
+			fecha_desde: req.query.fecha_desde || null,
+			fecha_hasta: req.query.fecha_hasta || null
+		};
+
+		const pagina = parseInt(req.query.pagina, 10) || 1;
+		const limite = parseInt(req.query.limite, 10) || 50;
+
+		const resultado = await produccionService.obtenerParosFiltrados(filtros, pagina, limite);
+		res.json({
+			success: true,
+			paros: resultado.paros,
+			paginacion: resultado.paginacion
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en obtenerParosFiltrados controller");
+		res.status(500).json({
+			success: false,
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
 module.exports = {
 	obtenerTurnos,
 	obtenerMedidas,
@@ -419,6 +450,7 @@ module.exports = {
 	obtenerProduccionesFiltradas,
 	obtenerProduccionPorId,
 	actualizarProduccion,
-	crearParo
+	crearParo,
+	obtenerParosFiltrados
 };
 

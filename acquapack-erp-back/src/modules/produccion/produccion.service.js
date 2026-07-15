@@ -933,12 +933,20 @@ class ProduccionService {
 				colTime.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
 			}
 
+			let colTimeFin = null;
+			if (datosParo.hora_fin_paro) {
+				colTimeFin = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bogota" }));
+				const [hoursFin, minutesFin] = datosParo.hora_fin_paro.split(":");
+				colTimeFin.setHours(parseInt(hoursFin, 10), parseInt(minutesFin, 10), 0, 0);
+			}
+
 			const nuevoParo = await prisma.tbl_paros.create({
 				data: {
 					id_maquina: parseInt(datosParo.id_maquina, 10),
 					motivo: datosParo.motivo || null,
 					fecha_paro: colTime,
-					hora_paro: colTime
+					hora_paro: colTime,
+					hora_fin_paro: colTimeFin
 				},
 				include: {
 					maquinas: true
@@ -949,6 +957,76 @@ class ProduccionService {
 			return nuevoParo;
 		} catch (error) {
 			logger.error({ err: error, datosParo }, "Error al crear paro de máquina en servicio");
+			throw error;
+		}
+	}
+
+	/**
+	 * Obtiene paros de máquina paginados y filtrados
+	 * @param {Object} filtros - Filtros (id_tipo_maquina, id_maquina, fecha_desde, fecha_hasta)
+	 * @param {number} pagina - Número de página
+	 * @param {number} limite - Límite por página
+	 * @returns {Promise<Object>} Paros y paginación
+	 */
+	async obtenerParosFiltrados(filtros, pagina = 1, limite = 50) {
+		try {
+			const offset = (pagina - 1) * limite;
+			const where = {};
+
+			if (filtros.id_maquina) {
+				where.id_maquina = parseInt(filtros.id_maquina, 10);
+			} else if (filtros.id_tipo_maquina) {
+				where.maquinas = {
+					id_tipo_maquina: parseInt(filtros.id_tipo_maquina, 10)
+				};
+			}
+
+			if (filtros.fecha_desde || filtros.fecha_hasta) {
+				where.fecha_paro = {};
+				if (filtros.fecha_desde) {
+					where.fecha_paro.gte = new Date(filtros.fecha_desde + "T00:00:00.000Z");
+				}
+				if (filtros.fecha_hasta) {
+					where.fecha_paro.lte = new Date(filtros.fecha_hasta + "T23:59:59.999Z");
+				}
+			}
+
+			const [paros, total] = await Promise.all([
+				prisma.tbl_paros.findMany({
+					where,
+					include: {
+						maquinas: {
+							include: {
+								tipo_maquina: true
+							}
+						}
+					},
+					orderBy: {
+						id_paro: "desc"
+					},
+					skip: offset,
+					take: limite
+				}),
+				prisma.tbl_paros.count({ where })
+			]);
+
+			const totalPaginas = Math.ceil(total / limite);
+
+			logger.info({ count: paros.length, total }, "Paros de máquina filtrados obtenidos exitosamente con Prisma");
+
+			return {
+				paros,
+				paginacion: {
+					paginaActual: pagina,
+					totalPaginas,
+					totalRegistros: total,
+					limite,
+					hasNextPage: pagina < totalPaginas,
+					hasPrevPage: pagina > 1
+				}
+			};
+		} catch (error) {
+			logger.error({ err: error, filtros }, "Error al obtener paros de máquina filtrados");
 			throw error;
 		}
 	}

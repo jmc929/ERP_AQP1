@@ -53,6 +53,11 @@ const AgregarParo = () => {
   const [hora, setHora] = useState("12");
   const [minuto, setMinuto] = useState("00");
   const [periodo, setPeriodo] = useState("AM");
+
+  // Hora de fin
+  const [horaFin, setHoraFin] = useState("12");
+  const [minutoFin, setMinutoFin] = useState("00");
+  const [periodoFin, setPeriodoFin] = useState("AM");
   
   // Teclado
   const [showKeyboard, setShowKeyboard] = useState(false);
@@ -108,6 +113,11 @@ const AgregarParo = () => {
     setHora(hours);
     setMinuto(minutes);
     setPeriodo(period);
+
+    // Inicializar hora de fin al mismo valor
+    setHoraFin(hours);
+    setMinutoFin(minutes);
+    setPeriodoFin(period);
   }, []);
 
   // Cargar máquinas cuando cambia el tipo
@@ -211,6 +221,8 @@ const AgregarParo = () => {
     try {
       setLoading(true);
       const hora24 = convertTo24Hour(hora, minuto, periodo);
+      const horaFin24 = convertTo24Hour(horaFin, minutoFin, periodoFin);
+
       const response = await fetch(`${API_BASE_URL}/api/produccion/paros`, {
         method: "POST",
         headers: {
@@ -220,6 +232,7 @@ const AgregarParo = () => {
           id_maquina: idMaquina,
           motivo: motivo.trim(),
           hora_paro: hora24,
+          hora_fin_paro: horaFin24
         }),
       });
 
@@ -247,6 +260,10 @@ const AgregarParo = () => {
         setHora(hours);
         setMinuto(minutes);
         setPeriodo(period);
+
+        setHoraFin(hours);
+        setMinutoFin(minutes);
+        setPeriodoFin(period);
 
         setStep(1);
       }
@@ -345,7 +362,7 @@ const AgregarParo = () => {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-sm font-semibold">Hora del Paro</Label>
+                <Label className="text-sm font-semibold">Hora de Inicio del Paro</Label>
                 <div className="flex gap-3 items-end">
                   <div className="flex-1 space-y-1">
                     <Label className="text-xs text-muted-foreground">Hora</Label>
@@ -390,6 +407,64 @@ const AgregarParo = () => {
                   <div className="w-24 space-y-1">
                     <Label className="text-xs text-muted-foreground">Formato</Label>
                     <Select value={periodo} onValueChange={setPeriodo}>
+                      <SelectTrigger className="h-12">
+                        <SelectValue placeholder="AM/PM" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="AM">AM</SelectItem>
+                        <SelectItem value="PM">PM</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t">
+                <Label className="text-sm font-semibold text-primary">Hora de Fin del Paro</Label>
+                <div className="flex gap-3 items-end">
+                  <div className="flex-1 space-y-1">
+                    <Label className="text-xs text-muted-foreground">Hora</Label>
+                    <Select value={horaFin} onValueChange={setHoraFin}>
+                      <SelectTrigger className="h-12">
+                        <SelectValue placeholder="HH" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 12 }).map((_, i) => {
+                          const val = String(i + 1).padStart(2, "0");
+                          return (
+                            <SelectItem key={val} value={val}>
+                              {val}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="text-xl font-bold pb-2.5">:</div>
+
+                  <div className="flex-1 space-y-1">
+                    <Label className="text-xs text-muted-foreground">Minuto</Label>
+                    <Select value={minutoFin} onValueChange={setMinutoFin}>
+                      <SelectTrigger className="h-12">
+                        <SelectValue placeholder="MM" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 60 }).map((_, i) => {
+                          const val = String(i).padStart(2, "0");
+                          return (
+                            <SelectItem key={val} value={val}>
+                              {val}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="w-24 space-y-1">
+                    <Label className="text-xs text-muted-foreground">Formato</Label>
+                    <Select value={periodoFin} onValueChange={setPeriodoFin}>
                       <SelectTrigger className="h-12">
                         <SelectValue placeholder="AM/PM" />
                       </SelectTrigger>

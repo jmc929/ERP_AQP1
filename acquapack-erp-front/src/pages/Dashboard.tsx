@@ -94,6 +94,7 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
     { title: "Agregar Producción", icon: Plus, path: "/dashboard/produccion/agregar" },
     { title: "Agregar Paro de Máquina", icon: Timer, path: "/dashboard/produccion/paro-maquina" },
     { title: "Ver Producción", icon: Factory, path: "/dashboard/produccion/ver" },
+    { title: "Ver Paros", icon: Timer, path: "/dashboard/produccion/ver-paros" },
     { title: "Corregir Producción", icon: Factory, path: "/dashboard/produccion/corregir" },
     { title: "Configuración de Producción", icon: Cog, path: "/dashboard/produccion/configuracion" },
   ],

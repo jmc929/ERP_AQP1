@@ -734,11 +734,12 @@ model tbl_representantes_legales {
 }
 
 model tbl_paros {
-  id_paro    Int      @id @default(autoincrement())
-  id_maquina Int
-  motivo     String?  @db.Text
-  fecha_paro DateTime @db.Date
-  hora_paro  DateTime @db.Time(6)
-  maquinas   maquinas @relation(fields: [id_maquina], references: [id_maquina], onDelete: NoAction, onUpdate: NoAction, map: "fk_paro_maquina")
+  id_paro       Int       @id @default(autoincrement())
+  id_maquina    Int
+  motivo        String?   @db.Text
+  fecha_paro    DateTime  @db.Date
+  hora_paro     DateTime  @db.Time(6)
+  hora_fin_paro DateTime? @db.Time(6)
+  maquinas      maquinas  @relation(fields: [id_maquina], references: [id_maquina], onDelete: NoAction, onUpdate: NoAction, map: "fk_paro_maquina")
 }
 
