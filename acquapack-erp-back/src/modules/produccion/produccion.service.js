@@ -1,4 +1,5 @@
 const { pool } = require("../../config/db");
+const { prisma } = require("../../config/prisma");
 const { logger } = require("../../common/logger");
 
 /**
@@ -915,6 +916,39 @@ class ProduccionService {
 				params: params,
 				paramsTypes: params ? params.map(p => typeof p) : []
 			}, "Error al obtener producciones filtradas");
+			throw error;
+		}
+	}
+
+	/**
+	 * Crea un nuevo registro de paro de máquina
+	 * @param {Object} datosParo - Datos del paro (id_maquina, motivo, hora_paro)
+	 * @returns {Promise<Object>} Paro creado
+	 */
+	async crearParo(datosParo) {
+		try {
+			const colTime = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bogota" }));
+			if (datosParo.hora_paro) {
+				const [hours, minutes] = datosParo.hora_paro.split(":");
+				colTime.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
+			}
+
+			const nuevoParo = await prisma.tbl_paros.create({
+				data: {
+					id_maquina: parseInt(datosParo.id_maquina, 10),
+					motivo: datosParo.motivo || null,
+					fecha_paro: colTime,
+					hora_paro: colTime
+				},
+				include: {
+					maquinas: true
+				}
+			});
+
+			logger.info({ id_paro: nuevoParo.id_paro }, "Paro de máquina registrado con éxito usando Prisma");
+			return nuevoParo;
+		} catch (error) {
+			logger.error({ err: error, datosParo }, "Error al crear paro de máquina en servicio");
 			throw error;
 		}
 	}

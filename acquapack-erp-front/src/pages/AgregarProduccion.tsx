@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
@@ -72,6 +73,7 @@ interface MedidaProduccion {
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const AgregarProduccion = () => {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [step, setStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
@@ -353,6 +355,8 @@ const AgregarProduccion = () => {
   const handlePrev = () => {
     if (step > 1) {
       setStep((prev) => (prev - 1) as Step);
+    } else {
+      navigate("/dashboard");
     }
   };
 
@@ -735,7 +739,6 @@ const AgregarProduccion = () => {
             variant="outline"
             size="lg"
             onClick={handlePrev}
-            disabled={step === 1}
             className="h-12 px-6"
           >
             <ChevronLeft className="h-5 w-5 mr-2" />

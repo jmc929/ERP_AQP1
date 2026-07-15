@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
+import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, Timer } from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -92,6 +92,7 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
   ],
   produccion: [
     { title: "Agregar Producción", icon: Plus, path: "/dashboard/produccion/agregar" },
+    { title: "Agregar Paro de Máquina", icon: Timer, path: "/dashboard/produccion/paro-maquina" },
     { title: "Ver Producción", icon: Factory, path: "/dashboard/produccion/ver" },
     { title: "Corregir Producción", icon: Factory, path: "/dashboard/produccion/corregir" },
     { title: "Configuración de Producción", icon: Cog, path: "/dashboard/produccion/configuracion" },
@@ -159,7 +160,12 @@ const Dashboard = () => {
 
   // Redirigir si intenta acceder a rutas no permitidas en rol de produccion especial
   useEffect(() => {
-    if (isSpecialProductionRole && location.pathname !== "/dashboard" && location.pathname !== "/dashboard/produccion/agregar") {
+    const allowedPaths = [
+      "/dashboard",
+      "/dashboard/produccion/agregar",
+      "/dashboard/produccion/paro-maquina"
+    ];
+    if (isSpecialProductionRole && !allowedPaths.includes(location.pathname)) {
       navigate("/dashboard", { replace: true });
     }
   }, [isSpecialProductionRole, location.pathname, navigate]);

@@ -38,6 +38,7 @@ import HacerNomina from "./pages/HacerNomina";
 import VerNominas from "./pages/VerNominas";
 import ConfiguracionProduccion from "./pages/ConfiguracionProduccion";
 import AgregarProduccion from "./pages/AgregarProduccion";
+import AgregarParo from "./pages/AgregarParo";
 import VerProduccion from "./pages/VerProduccion";
 import CorregirProduccion from "./pages/CorregirProduccion";
 import VerCajas from "./pages/VerCajas";
@@ -105,6 +106,7 @@ const App = () => {
               <Route path="nomina/ver-nominas" element={<VerNominas />} />
               <Route path="nomina/configuracion" element={<ConfiguracionNomina />} />
               <Route path="produccion/agregar" element={<AgregarProduccion />} />
+              <Route path="produccion/paro-maquina" element={<AgregarParo />} />
               <Route path="produccion/ver" element={<VerProduccion />} />
               <Route path="produccion/corregir" element={<CorregirProduccion />} />
               <Route path="produccion/configuracion" element={<ConfiguracionProduccion />} />

@@ -1,6 +1,5 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -289,6 +288,7 @@ model maquinas {
   observaciones   String?
   tipo_maquina    tipo_maquina? @relation(fields: [id_tipo_maquina], references: [id_tipo_maquina], onDelete: NoAction, onUpdate: NoAction, map: "fk_maquinas_tipo_maquina")
   produccion      produccion[]
+  tbl_paros       tbl_paros[]
 
   @@index([id_tipo_maquina], map: "idx_maquinas_tipo_maquina")
 }
@@ -732,3 +732,13 @@ model tbl_representantes_legales {
   tipo_identificacion           tipo_identificacion? @relation(fields: [id_tipo_documento], references: [id_tipo_identificacion], onDelete: NoAction, onUpdate: NoAction, map: "fk_representante_tipo_documento")
   tbl_paises                    tbl_paises?          @relation(fields: [id_pais], references: [id_pais], onDelete: NoAction, onUpdate: NoAction, map: "fk_representante_pais")
 }
+
+model tbl_paros {
+  id_paro    Int      @id @default(autoincrement())
+  id_maquina Int
+  motivo     String?  @db.Text
+  fecha_paro DateTime @db.Date
+  hora_paro  DateTime @db.Time(6)
+  maquinas   maquinas @relation(fields: [id_maquina], references: [id_maquina], onDelete: NoAction, onUpdate: NoAction, map: "fk_paro_maquina")
+}
+

@@ -11,7 +11,8 @@ const {
 	obtenerProducciones,
 	obtenerProduccionesFiltradas,
 	obtenerProduccionPorId,
-	actualizarProduccion
+	actualizarProduccion,
+	crearParo
 } = require("./produccion.controller");
 
 const produccionRoutes = express.Router();
@@ -27,6 +28,7 @@ produccionRoutes.get("/catalogos", obtenerCatalogos);
 
 // Producciones
 produccionRoutes.post("/", crearProduccion);
+produccionRoutes.post("/paros", crearParo);
 produccionRoutes.get("/filtradas", obtenerProduccionesFiltradas);
 produccionRoutes.get("/", obtenerProducciones);
 produccionRoutes.get("/:id", obtenerProduccionPorId);

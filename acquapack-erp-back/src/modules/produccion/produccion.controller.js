@@ -368,6 +368,44 @@ async function actualizarProduccion(req, res) {
 	}
 }
 
+/**
+ * Crea un nuevo registro de paro de máquina
+ */
+async function crearParo(req, res) {
+	try {
+		const datosParo = req.body;
+
+		// Validaciones básicas
+		if (!datosParo.id_maquina) {
+			return res.status(400).json({
+				success: false,
+				error: "La máquina es requerida"
+			});
+		}
+
+		if (!datosParo.hora_paro) {
+			return res.status(400).json({
+				success: false,
+				error: "La hora de paro es requerida"
+			});
+		}
+
+		const paro = await produccionService.crearParo(datosParo);
+
+		res.status(201).json({
+			success: true,
+			paro
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en crearParo controller");
+		res.status(500).json({
+			success: false,
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
 module.exports = {
 	obtenerTurnos,
 	obtenerMedidas,
@@ -380,6 +418,7 @@ module.exports = {
 	obtenerProducciones,
 	obtenerProduccionesFiltradas,
 	obtenerProduccionPorId,
-	actualizarProduccion
+	actualizarProduccion,
+	crearParo
 };
 
