@@ -300,7 +300,8 @@ async function obtenerProduccionesFiltradas(req, res) {
 		res.json({
 			success: true,
 			producciones: resultado.producciones,
-			paginacion: resultado.paginacion
+			paginacion: resultado.paginacion,
+			totales: resultado.totales
 		});
 	} catch (error) {
 		logger.error({ err: error, stack: error.stack, filtros: req.query }, "Error en obtenerProduccionesFiltradas controller");

@@ -763,12 +763,16 @@ class ProduccionService {
 			query += ` ORDER BY p.fecha_hora DESC, p.id_produccion DESC LIMIT $${paramCounter} OFFSET $${paramCounter + 1}`;
 			params.push(limite, offset);
 
-			// Crear consulta COUNT para obtener el total de registros (sin GROUP BY, LIMIT, OFFSET)
+			// Crear consulta COUNT y TOTALES para obtener el total de registros y acumulados globales (sin LIMIT u OFFSET)
 			let countQuery = `
-				SELECT COUNT(DISTINCT p.id_produccion) as total
+				SELECT 
+					COUNT(DISTINCT p.id_produccion) as total,
+					COALESCE(SUM(CASE WHEN pm.id_medida = 5 THEN pm.cantidad ELSE 0 END), 0) as total_kilos,
+					COALESCE(SUM(CASE WHEN pm.id_medida = 2 THEN pm.cantidad ELSE 0 END), 0) as total_metros
 				FROM public.produccion p
 				INNER JOIN public.maquinas m ON p.id_maquina = m.id_maquina
 				INNER JOIN public.tipo_maquina tm ON m.id_tipo_maquina = tm.id_tipo_maquina
+				LEFT JOIN public.produccion_medida pm ON p.id_produccion = pm.id_produccion
 				WHERE tm.id_tipo_maquina = $1
 			`;
 			
@@ -883,12 +887,16 @@ class ProduccionService {
 				return produccion;
 			});
 			
-			const total = parseInt(countResult.rows[0].total, 10);
+			const total = parseInt(countResult.rows[0].total, 10) || 0;
+			const totalKilos = parseFloat(countResult.rows[0].total_kilos || 0);
+			const totalMetros = parseFloat(countResult.rows[0].total_metros || 0);
 			const totalPaginas = Math.ceil(total / limite);
 			
 			logger.info({ 
 				count: producciones.length,
 				total,
+				totalKilos,
+				totalMetros,
 				totalPaginas,
 				pagina,
 				limite,
@@ -904,6 +912,10 @@ class ProduccionService {
 					limite,
 					hasNextPage: pagina < totalPaginas,
 					hasPrevPage: pagina > 1
+				},
+				totales: {
+					totalKilos,
+					totalMetros
 				}
 			};
 		} catch (error) {

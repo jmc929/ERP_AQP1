@@ -157,6 +157,11 @@ const CorregirProduccion = () => {
     hasPrevPage: false
   });
 
+  const [totalesGlobales, setTotalesGlobales] = useState({
+    totalKilos: 0,
+    totalMetros: 0
+  });
+
   const [loading, setLoading] = useState(true);
   const [loadingProducciones, setLoadingProducciones] = useState(false);
 
@@ -326,11 +331,18 @@ const CorregirProduccion = () => {
       if (data.success) {
         setProducciones(data.producciones || []);
         if (data.paginacion) setPaginacion(data.paginacion);
+        if (data.totales) {
+          setTotalesGlobales({
+            totalKilos: parseFloat(data.totales.totalKilos?.toString() || "0"),
+            totalMetros: parseFloat(data.totales.totalMetros?.toString() || "0")
+          });
+        }
         toast({ title: "Éxito", description: `Se encontraron ${data.paginacion?.totalRegistros || 0} registros` });
       } else throw new Error(data.message || "Error al obtener producciones");
     } catch (error) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudieron obtener las producciones", variant: "destructive" });
       setProducciones([]);
+      setTotalesGlobales({ totalKilos: 0, totalMetros: 0 });
       setPaginacion({ paginaActual: 1, totalPaginas: 1, totalRegistros: 0, limite: 50, hasNextPage: false, hasPrevPage: false });
     } finally {
       setLoadingProducciones(false);
@@ -351,6 +363,7 @@ const CorregirProduccion = () => {
     setBusquedaProducto("");
     setBusquedaProductoDebounced("");
     setProducciones([]);
+    setTotalesGlobales({ totalKilos: 0, totalMetros: 0 });
   };
 
   const tieneFiltrosActivos = filtroFechaDesde || filtroFechaHasta || filtroTurno || filtroUsuario || filtroProducto || filtroMaquina || filtroKilos || filtroMetros;
@@ -375,13 +388,7 @@ const CorregirProduccion = () => {
     return medida ? parseFloat(medida.cantidad.toString()) : 0;
   };
 
-  const calcularTotales = () => {
-    const totalKilos = producciones.reduce((sum, p) => sum + obtenerValorMedida(p, 5), 0);
-    const totalMetros = esExtrusora() ? producciones.reduce((sum, p) => sum + obtenerValorMedida(p, 2), 0) : 0;
-    return { totalKilos, totalMetros };
-  };
-
-  const totales = calcularTotales();
+  const totales = totalesGlobales;
 
   const obtenerHeaders = () => {
     const base = ["ID", "Fecha y Hora", "Producto", "Máquina", "Usuario", "Turno"];
@@ -566,6 +573,7 @@ const CorregirProduccion = () => {
                 onClick={() => {
                   setTipoMaquinaSeleccionado(tipo.id_tipo_maquina);
                   setProducciones([]);
+                  setTotalesGlobales({ totalKilos: 0, totalMetros: 0 });
                   setPagina(1);
                   setPaginacion({ paginaActual: 1, totalPaginas: 1, totalRegistros: 0, limite: 50, hasNextPage: false, hasPrevPage: false });
                 }}

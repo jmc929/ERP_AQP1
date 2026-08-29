@@ -122,6 +122,12 @@ const VerProduccion = () => {
     hasPrevPage: false
   });
   
+  // Estado para los totales globales de la producción filtrada
+  const [totalesGlobales, setTotalesGlobales] = useState({
+    totalKilos: 0,
+    totalMetros: 0
+  });
+  
   const [loading, setLoading] = useState(true);
   const [loadingProducciones, setLoadingProducciones] = useState(false);
 
@@ -309,6 +315,12 @@ const VerProduccion = () => {
         if (data.paginacion) {
           setPaginacion(data.paginacion);
         }
+        if (data.totales) {
+          setTotalesGlobales({
+            totalKilos: parseFloat(data.totales.totalKilos?.toString() || "0"),
+            totalMetros: parseFloat(data.totales.totalMetros?.toString() || "0")
+          });
+        }
         toast({
           title: "Éxito",
           description: `Se encontraron ${data.paginacion?.totalRegistros || 0} registros de producción`,
@@ -324,6 +336,7 @@ const VerProduccion = () => {
         variant: "destructive",
       });
       setProducciones([]);
+      setTotalesGlobales({ totalKilos: 0, totalMetros: 0 });
       setPaginacion({
         paginaActual: 1,
         totalPaginas: 1,
@@ -354,6 +367,7 @@ const VerProduccion = () => {
     setFiltroMetros("");
     setBusquedaProducto("");
     setProducciones([]);
+    setTotalesGlobales({ totalKilos: 0, totalMetros: 0 });
   };
 
   const tieneFiltrosActivos = filtroFechaDesde || filtroFechaHasta || filtroTurno || filtroUsuario || filtroProducto || filtroMaquina || filtroKilos || filtroMetros;
@@ -388,16 +402,8 @@ const VerProduccion = () => {
     return medida ? parseFloat(medida.cantidad.toString()) : 0;
   };
 
-  // Calcular totales
-  const calcularTotales = () => {
-    const totalKilos = producciones.reduce((sum, p) => sum + obtenerValorMedida(p, 5), 0);
-    const totalMetros = esExtrusora() 
-      ? producciones.reduce((sum, p) => sum + obtenerValorMedida(p, 2), 0)
-      : 0;
-    return { totalKilos, totalMetros };
-  };
-
-  const totales = calcularTotales();
+  // Usar los totales globales calculados por el backend
+  const totales = totalesGlobales;
 
   // Obtener headers dinámicos según el tipo de máquina
   const obtenerHeaders = () => {
@@ -528,6 +534,7 @@ const VerProduccion = () => {
                 onClick={() => {
                   setTipoMaquinaSeleccionado(tipo.id_tipo_maquina);
                   setProducciones([]); // Limpiar resultados al cambiar tipo
+                  setTotalesGlobales({ totalKilos: 0, totalMetros: 0 });
                   setPagina(1); // Resetear a página 1
                   setPaginacion({
                     paginaActual: 1,
