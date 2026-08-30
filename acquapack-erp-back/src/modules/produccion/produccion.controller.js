@@ -438,6 +438,32 @@ async function obtenerParosFiltrados(req, res) {
 	}
 }
 
+/**
+ * Obtiene el informe de producción agrupado por referencia/producto y filtrado por rango de fechas
+ */
+async function obtenerInformeProduccion(req, res) {
+	try {
+		const { id_tipo_maquina, fecha_desde, fecha_hasta } = req.query;
+		const resultado = await produccionService.obtenerInformeProduccionPorReferencia({
+			id_tipo_maquina,
+			fecha_desde,
+			fecha_hasta
+		});
+		res.json({
+			success: true,
+			informe: resultado.informe,
+			totales: resultado.totales
+		});
+	} catch (error) {
+		logger.error({ err: error, stack: error.stack, query: req.query }, "Error en obtenerInformeProduccion controller");
+		res.status(500).json({
+			success: false,
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
 module.exports = {
 	obtenerTurnos,
 	obtenerMedidas,
@@ -452,6 +478,7 @@ module.exports = {
 	obtenerProduccionPorId,
 	actualizarProduccion,
 	crearParo,
-	obtenerParosFiltrados
+	obtenerParosFiltrados,
+	obtenerInformeProduccion
 };
 

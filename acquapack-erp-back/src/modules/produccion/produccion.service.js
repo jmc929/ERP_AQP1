@@ -1042,6 +1042,88 @@ class ProduccionService {
 			throw error;
 		}
 	}
+
+	/**
+	 * Obtiene el informe de producción agrupado por producto / referencia
+	 * @param {Object} filtros - { id_tipo_maquina, fecha_desde, fecha_hasta }
+	 */
+	async obtenerInformeProduccionPorReferencia(filtros = {}) {
+		const idTipoMaquina = parseInt(filtros.id_tipo_maquina, 10);
+		if (!idTipoMaquina || isNaN(idTipoMaquina)) {
+			throw new Error("El tipo de máquina es requerido para generar el informe");
+		}
+
+		let query = `
+			SELECT 
+				p.id_producto,
+				COALESCE(pr.nombre, 'Sin Producto') as producto_nombre,
+				COALESCE(pr.codigo, '') as producto_codigo,
+				COUNT(DISTINCT p.id_produccion)::integer as total_registros,
+				COALESCE(SUM(CASE WHEN pm.id_medida = 5 THEN pm.cantidad ELSE 0 END), 0)::numeric as total_kilos,
+				COALESCE(SUM(CASE WHEN pm.id_medida = 2 THEN pm.cantidad ELSE 0 END), 0)::numeric as total_metros
+			FROM public.produccion p
+			INNER JOIN public.maquinas m ON p.id_maquina = m.id_maquina
+			INNER JOIN public.tipo_maquina tm ON m.id_tipo_maquina = tm.id_tipo_maquina
+			LEFT JOIN public.producto pr ON p.id_producto = pr.id_producto
+			LEFT JOIN public.produccion_medida pm ON p.id_produccion = pm.id_produccion
+			WHERE tm.id_tipo_maquina = $1
+		`;
+
+		const params = [idTipoMaquina];
+		let paramCounter = 2;
+
+		if (filtros.fecha_desde && filtros.fecha_desde.trim() !== '') {
+			query += ` AND DATE(p.fecha_hora) >= $${paramCounter}`;
+			params.push(filtros.fecha_desde);
+			paramCounter++;
+		}
+
+		if (filtros.fecha_hasta && filtros.fecha_hasta.trim() !== '') {
+			query += ` AND DATE(p.fecha_hora) <= $${paramCounter}`;
+			params.push(filtros.fecha_hasta);
+			paramCounter++;
+		}
+
+		query += `
+			GROUP BY p.id_producto, pr.nombre, pr.codigo
+			ORDER BY pr.nombre ASC
+		`;
+
+		logger.info({ query, params, filtros }, "Ejecutando consulta de informe de producción por referencia");
+		const result = await pool.query(query, params);
+
+		let grandTotalKilos = 0;
+		let grandTotalMetros = 0;
+		let grandTotalRegistros = 0;
+
+		const informe = result.rows.map(row => {
+			const kilos = parseFloat(row.total_kilos || 0);
+			const metros = parseFloat(row.total_metros || 0);
+			const registros = parseInt(row.total_registros, 10) || 0;
+
+			grandTotalKilos += kilos;
+			grandTotalMetros += metros;
+			grandTotalRegistros += registros;
+
+			return {
+				id_producto: row.id_producto,
+				producto_nombre: row.producto_nombre,
+				producto_codigo: row.producto_codigo,
+				total_registros: registros,
+				total_kilos: kilos,
+				total_metros: metros
+			};
+		});
+
+		return {
+			informe,
+			totales: {
+				totalKilos: grandTotalKilos,
+				totalMetros: grandTotalMetros,
+				totalRegistros: grandTotalRegistros
+			}
+		};
+	}
 }
 
 module.exports = new ProduccionService();

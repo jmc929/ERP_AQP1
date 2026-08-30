@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, Timer } from "lucide-react";
+import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, Timer, BarChart3 } from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -94,6 +94,7 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
     { title: "Agregar Producción", icon: Plus, path: "/dashboard/produccion/agregar" },
     { title: "Agregar Paro de Máquina", icon: Timer, path: "/dashboard/produccion/paro-maquina" },
     { title: "Ver Producción", icon: Factory, path: "/dashboard/produccion/ver" },
+    { title: "Informes de Producción", icon: BarChart3, path: "/dashboard/produccion/informes" },
     { title: "Ver Paros", icon: Timer, path: "/dashboard/produccion/ver-paros" },
     { title: "Corregir Producción", icon: Factory, path: "/dashboard/produccion/corregir" },
     { title: "Configuración de Producción", icon: Cog, path: "/dashboard/produccion/configuracion" },
