@@ -5,6 +5,11 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
+    "start:docker": "node scripts/migrate.js && node src/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "node scripts/migrate.js",
+    "prisma:status": "prisma migrate status",
     "lint": "echo \"No linter configured yet\""
   },
   "dependencies": {

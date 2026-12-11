@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertTriangle, CheckCircle2, Clock, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Clock, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -26,6 +26,7 @@ interface UsuarioAlertasCardProps {
 
 const UsuarioAlertasCard = ({ alertas }: UsuarioAlertasCardProps) => {
   const [alertasOcultas, setAlertasOcultas] = useState<Set<number>>(new Set());
+  const [desplegado, setDesplegado] = useState(false);
 
   if (!alertas || alertas.length === 0) {
     return (
@@ -84,34 +85,71 @@ const UsuarioAlertasCard = ({ alertas }: UsuarioAlertasCardProps) => {
 
   return (
     <div className="space-y-4">
-      {/* Resumen */}
+      {/* Cabecera colapsable y resumen */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-orange-500" />
-            Alertas de Usuarios
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
-              <div className="text-2xl font-bold text-red-600">{alertasAlta.length}</div>
-              <div className="text-sm text-red-700 mt-1">Usuarios con alertas altas</div>
-            </div>
-            <div className="text-center p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-              <div className="text-2xl font-bold text-yellow-600">{alertasMedia.length}</div>
-              <div className="text-sm text-yellow-700 mt-1">Usuarios con alertas medias</div>
-            </div>
-            <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <div className="text-2xl font-bold text-blue-600">{alertas.length}</div>
-              <div className="text-sm text-blue-700 mt-1">Total usuarios con pendientes</div>
+        <CardHeader
+          role="button"
+          tabIndex={0}
+          aria-expanded={desplegado}
+          onClick={() => setDesplegado((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setDesplegado((prev) => !prev);
+            }
+          }}
+          className="cursor-pointer select-none transition-colors hover:bg-muted/50 rounded-t-lg"
+        >
+          <div className="flex items-center justify-between gap-4">
+            <CardTitle className="flex items-center gap-2 flex-wrap">
+              <AlertTriangle className="h-5 w-5 text-orange-500" />
+              <span>Alertas de Usuarios</span>
+              {alertasAlta.length > 0 && (
+                <Badge variant="destructive" className="text-xs">
+                  {alertasAlta.length} alta{alertasAlta.length > 1 ? "s" : ""}
+                </Badge>
+              )}
+              {alertasMedia.length > 0 && (
+                <Badge variant="outline" className="text-xs border-yellow-500 text-yellow-700 bg-yellow-50">
+                  {alertasMedia.length} media{alertasMedia.length > 1 ? "s" : ""}
+                </Badge>
+              )}
+              <Badge variant="secondary" className="text-xs">
+                {alertasVisibles.length} total
+              </Badge>
+            </CardTitle>
+            <div className="flex items-center gap-1 text-sm text-muted-foreground shrink-0">
+              <span>{desplegado ? "Ocultar" : "Ver alertas"}</span>
+              {desplegado ? (
+                <ChevronUp className="h-5 w-5" />
+              ) : (
+                <ChevronDown className="h-5 w-5" />
+              )}
             </div>
           </div>
-        </CardContent>
+        </CardHeader>
+        {desplegado && (
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
+                <div className="text-2xl font-bold text-red-600">{alertasAlta.length}</div>
+                <div className="text-sm text-red-700 mt-1">Usuarios con alertas altas</div>
+              </div>
+              <div className="text-center p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                <div className="text-2xl font-bold text-yellow-600">{alertasMedia.length}</div>
+                <div className="text-sm text-yellow-700 mt-1">Usuarios con alertas medias</div>
+              </div>
+              <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="text-2xl font-bold text-blue-600">{alertas.length}</div>
+                <div className="text-sm text-blue-700 mt-1">Total usuarios con pendientes</div>
+              </div>
+            </div>
+          </CardContent>
+        )}
       </Card>
 
       {/* Alertas de prioridad alta */}
-      {alertasAlta.length > 0 && (
+      {desplegado && alertasAlta.length > 0 && (
         <Card className="border-red-300">
           <CardHeader className="bg-red-50">
             <CardTitle className="flex items-center gap-2 text-red-700">
@@ -169,7 +207,7 @@ const UsuarioAlertasCard = ({ alertas }: UsuarioAlertasCardProps) => {
       )}
 
       {/* Alertas de prioridad media */}
-      {alertasMedia.length > 0 && (
+      {desplegado && alertasMedia.length > 0 && (
         <Card className="border-yellow-300">
           <CardHeader className="bg-yellow-50">
             <CardTitle className="flex items-center gap-2 text-yellow-700">

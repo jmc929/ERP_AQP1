@@ -12,10 +12,10 @@ COPY . .
 # Generar el cliente Prisma dentro del contenedor
 RUN npx prisma generate
 
-# Eliminar devDependencies para imagen más liviana
-RUN npm prune --omit=dev
+# Nota: No ejecutamos npm prune --omit=dev para conservar el CLI de Prisma
+# disponible en runtime y aplicar migraciones automaticamente al iniciar.
 
 ENV NODE_ENV=production
 EXPOSE 4000
 
-CMD ["npm", "start"]
+CMD ["npm", "run", "start:docker"]
