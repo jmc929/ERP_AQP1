@@ -3,8 +3,9 @@ node_modules/
 /.pnp
 .pnp.js
 
-# Testing
-/coverage
+# Testing & Sonar
+coverage/
+.scannerwork/
 
 # Production
 /build
