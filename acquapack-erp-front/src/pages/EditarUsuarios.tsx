@@ -16,6 +16,7 @@ import PageTitle from "@/components/PageTitle";
 import FormCard from "@/components/FormCard";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/api";
+import { getStoredUser, isSuperAdminUser } from "@/lib/auth";
 
 interface Catalogos {
   tiposIdentificacion: Array<{ id_tipo_identificacion: number; nombre: string }>;
@@ -82,8 +83,23 @@ const EditarUsuarios = () => {
   const [rolesSeleccionados, setRolesSeleccionados] = useState<string[]>([]);
   const [idEstado, setIdEstado] = useState("");
 
+  // Guard de rol: solo Super Administrador puede editar usuarios
+  useEffect(() => {
+    if (!isSuperAdminUser(getStoredUser())) {
+      toast({
+        title: "Acceso denegado",
+        description: "Solo un Super Administrador puede editar usuarios",
+        variant: "destructive",
+      });
+      navigate("/dashboard/usuarios/ver-usuarios", { replace: true });
+    }
+  }, [navigate, toast]);
+
   // Cargar catálogos y usuario
   useEffect(() => {
+    if (!isSuperAdminUser(getStoredUser())) {
+      return;
+    }
     const cargarDatos = async () => {
       try {
         const [catalogosRes, usuarioRes] = await Promise.all([

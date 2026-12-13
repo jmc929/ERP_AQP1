@@ -1,19 +1,17 @@
 import { Navigate } from "react-router-dom";
+import { clearAuthSession, hasValidSession } from "@/lib/auth";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
 const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  // Verificar si hay un usuario autenticado en localStorage
-  const usuario = localStorage.getItem("usuario");
-
-  // Si no hay usuario, redirigir al login
-  if (!usuario) {
+  // Verificar que existan token JWT y usuario válido en localStorage
+  if (!hasValidSession()) {
+    clearAuthSession();
     return <Navigate to="/login" replace />;
   }
 
-  // Si hay usuario, permitir el acceso
   return <>{children}</>;
 };
 

@@ -118,7 +118,8 @@ async function obtenerTiposMovimiento(req, res) {
 
 async function crearMovimientoCaja(req, res) {
 	try {
-		const { id_caja, id_tipo_movimiento, monto, descripcion, observaciones, id_usuario } = req.body;
+		const { id_caja, id_tipo_movimiento, monto, descripcion, observaciones, id_usuario: bodyIdUsuario } = req.body;
+		const id_usuario = req.user?.id ?? bodyIdUsuario;
 
 		// Validaciones
 		if (!id_caja) {

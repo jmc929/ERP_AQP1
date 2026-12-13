@@ -394,14 +394,17 @@ class NominaService {
 	}
 
 	/**
-	 * Obtiene el correo electrónico del trabajador de una nómina
+	 * Obtiene los datos confiables desde BD para el envío del desprendible por correo
 	 * @param {number} idNomina - ID de la nómina
-	 * @returns {Promise<string|null>} Correo electrónico del trabajador
+	 * @returns {Promise<{ email: string|null, nombre_trabajador: string, total_pagar: number }>}
 	 */
-	async obtenerEmailTrabajador(idNomina) {
+	async obtenerDatosEmailNomina(idNomina) {
 		try {
 			const result = await pool.query(`
-				SELECT u.correo_electronico
+				SELECT
+					u.correo_electronico,
+					TRIM(COALESCE(u.nombre, '') || ' ' || COALESCE(u.apellido, '')) AS nombre_trabajador,
+					n.total_pagar
 				FROM public.nomina n
 				LEFT JOIN public.usuarios u ON n.id_usuario_trabajador = u.id_usuarios
 				WHERE n.id_nomina = $1
@@ -411,11 +414,26 @@ class NominaService {
 				throw new Error("Nómina no encontrada");
 			}
 
-			return result.rows[0].correo_electronico || null;
+			const fila = result.rows[0];
+			return {
+				email: fila.correo_electronico || null,
+				nombre_trabajador: fila.nombre_trabajador || "Trabajador",
+				total_pagar: parseFloat(fila.total_pagar) || 0,
+			};
 		} catch (error) {
-			logger.error({ err: error, idNomina }, "Error al obtener email del trabajador");
+			logger.error({ err: error, idNomina }, "Error al obtener datos de email de la nómina");
 			throw error;
 		}
+	}
+
+	/**
+	 * Obtiene el correo electrónico del trabajador de una nómina
+	 * @param {number} idNomina - ID de la nómina
+	 * @returns {Promise<string|null>} Correo electrónico del trabajador
+	 */
+	async obtenerEmailTrabajador(idNomina) {
+		const datos = await this.obtenerDatosEmailNomina(idNomina);
+		return datos.email;
 	}
 }
 

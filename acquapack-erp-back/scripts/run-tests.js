@@ -1,6 +1,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const rootDir = path.resolve(__dirname, "..");
 const repoRootDir = path.resolve(rootDir, "..");
@@ -128,7 +129,7 @@ if (mode === "coverage") {
 		"--test-reporter-destination=stdout",
 		"--test-reporter=lcov",
 		`--test-reporter-destination=${rawLcovPath}`,
-		`--test-reporter=${path.join(__dirname, "sonar-reporter.js")}`,
+		`--test-reporter=${pathToFileURL(path.join(__dirname, "sonar-reporter.js")).href}`,
 		`--test-reporter-destination=${sonarXmlPath}`
 	);
 }

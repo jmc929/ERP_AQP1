@@ -217,7 +217,8 @@ async function obtenerProductosPorBodega(req, res) {
 
 async function realizarTraslado(req, res) {
 	try {
-		const { id_bodega_origen, id_bodega_destino, id_usuario, observacion, traslados } = req.body;
+		const { id_bodega_origen, id_bodega_destino, id_usuario: bodyIdUsuario, observacion, traslados } = req.body;
+		const id_usuario = req.user?.id ?? bodyIdUsuario;
 
 		// Validaciones
 		if (!id_bodega_origen || !id_bodega_destino) {

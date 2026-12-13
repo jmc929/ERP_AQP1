@@ -17,9 +17,11 @@ const {
 	obtenerInformeProduccion
 } = require("./produccion.controller");
 
+const { denyOperarioOnly } = require("../../common/middlewares/auth");
+
 const produccionRoutes = express.Router();
 
-// Catálogos
+// Catálogos y registro operativo (permitidos también para operarios de planta)
 produccionRoutes.get("/turnos", obtenerTurnos);
 produccionRoutes.get("/turno-actual", determinarTurno);
 produccionRoutes.get("/medidas", obtenerMedidas);
@@ -27,16 +29,16 @@ produccionRoutes.get("/maquinas", obtenerMaquinas);
 produccionRoutes.get("/productos", obtenerProductos);
 produccionRoutes.get("/usuarios", obtenerUsuarios);
 produccionRoutes.get("/catalogos", obtenerCatalogos);
-
-// Producciones
 produccionRoutes.post("/", crearProduccion);
 produccionRoutes.post("/paros", crearParo);
-produccionRoutes.get("/paros", obtenerParosFiltrados);
-produccionRoutes.get("/informes", obtenerInformeProduccion);
-produccionRoutes.get("/filtradas", obtenerProduccionesFiltradas);
-produccionRoutes.get("/", obtenerProducciones);
-produccionRoutes.get("/:id", obtenerProduccionPorId);
-produccionRoutes.put("/:id", actualizarProduccion);
+
+// Supervisión, informes y corrección (solo roles administrativos)
+produccionRoutes.get("/paros", denyOperarioOnly, obtenerParosFiltrados);
+produccionRoutes.get("/informes", denyOperarioOnly, obtenerInformeProduccion);
+produccionRoutes.get("/filtradas", denyOperarioOnly, obtenerProduccionesFiltradas);
+produccionRoutes.get("/", denyOperarioOnly, obtenerProducciones);
+produccionRoutes.get("/:id", denyOperarioOnly, obtenerProduccionPorId);
+produccionRoutes.put("/:id", denyOperarioOnly, actualizarProduccion);
 
 module.exports = { produccionRoutes };
 

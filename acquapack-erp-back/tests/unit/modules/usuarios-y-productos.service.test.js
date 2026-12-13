@@ -3,8 +3,90 @@ const assert = require("node:assert/strict");
 
 const usuariosService = require("../../../src/modules/usuarios/usuarios.service");
 const productosService = require("../../../src/modules/productos/productos.service");
-const { mockPoolQuery } = require("../../helpers/db.mock");
+const { isPasswordHashed } = require("../../../src/common/security/password");
+const { mockPoolQuery, mockPoolTransaction } = require("../../helpers/db.mock");
 const { buildUsuarioAlertasRow } = require("../../helpers/fixtures");
+
+describe("UsuariosService - hashing de contraseñas", () => {
+	it("crearUsuario guarda la contraseña hasheada con scrypt dentro de transacción", async (t) => {
+		// Arrange
+		const { client } = mockPoolTransaction(t, async (sql) => {
+			if (sql.includes("SELECT id_usuarios FROM usuarios WHERE documento")) {
+				return { rows: [] };
+			}
+			if (sql.includes("INSERT INTO usuarios")) {
+				return {
+					rows: [
+						{
+							id_usuarios: 50,
+							documento: "10908070",
+							nombre: "Pedro",
+							apellido: "Ruiz",
+							correo_electronico: "pedro@example.com",
+						},
+					],
+				};
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		const creado = await usuariosService.crearUsuario({
+			id_tipo_identificacion: 1,
+			documento: "10908070",
+			nombre: "Pedro",
+			apellido: "Ruiz",
+			password: "ClaveTemporal#1",
+			id_estado: 1,
+			roles: [2],
+		});
+
+		// Assert
+		assert.equal(creado.id_usuarios, 50);
+		const insertCall = client.calls.find((c) => c.sql.includes("INSERT INTO usuarios ("));
+		const storedPassword = insertCall.params[25];
+		assert.equal(isPasswordHashed(storedPassword), true);
+		assert.notEqual(storedPassword, "ClaveTemporal#1");
+		assert.equal(client.hasTransactionCommand("COMMIT"), true);
+		assert.equal(client.released, 1);
+	});
+
+	it("actualizarUsuario hashea la nueva contraseña con scrypt cuando se envía", async (t) => {
+		// Arrange
+		const { client } = mockPoolTransaction(t, async (sql) => {
+			if (sql.includes("SELECT id_usuarios FROM usuarios WHERE id_usuarios")) {
+				return { rows: [{ id_usuarios: 50 }] };
+			}
+			if (sql.includes("UPDATE public.usuarios")) {
+				return {
+					rows: [
+						{
+							id_usuarios: 50,
+							documento: "10908070",
+							nombre: "Pedro",
+							apellido: "Ruiz",
+							correo_electronico: "pedro@example.com",
+						},
+					],
+				};
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		await usuariosService.actualizarUsuario(50, {
+			nombre: "Pedro",
+			password: "NuevaClave#2",
+		});
+
+		// Assert
+		const updateCall = client.calls.find((c) => c.sql.includes("UPDATE public.usuarios"));
+		assert.equal(isPasswordHashed(updateCall.params[1]), true);
+		assert.notEqual(updateCall.params[1], "NuevaClave#2");
+		assert.equal(client.hasTransactionCommand("COMMIT"), true);
+		assert.equal(client.released, 1);
+	});
+});
 
 describe("UsuariosService - obtenerAlertasUsuarios (SST y RRHH)", () => {
 	it("clasifica pendientes con prioridad alta/media y excluye usuarios al día", async (t) => {

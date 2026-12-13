@@ -88,6 +88,32 @@ describe("CajasController", () => {
 		assert.equal(res.body.error, "Error de validación");
 	});
 
+	it("crearMovimientoCaja prioriza req.user.id sobre id_usuario del body para impedir suplantación", async (t) => {
+		// Arrange
+		let capturedInput = null;
+		t.mock.method(cajasService, "crearMovimientoCaja", async (input) => {
+			capturedInput = input;
+			return { id_movimiento_caja: 11, saldo_nuevo: 25000 };
+		});
+		const req = createMockReq({
+			user: { id: 99 },
+			body: {
+				id_caja: 1,
+				id_tipo_movimiento: 2,
+				monto: 5000,
+				id_usuario: 4,
+			},
+		});
+		const res = createMockRes();
+
+		// Act
+		await cajasController.crearMovimientoCaja(req, res);
+
+		// Assert
+		assert.equal(res.statusCode, 201);
+		assert.equal(capturedInput.id_usuario, 99);
+	});
+
 	it("obtenerCajaPorId retorna 404 cuando el servicio lanza 'Caja no encontrada'", async (t) => {
 		// Arrange
 		t.mock.method(cajasService, "obtenerCajaPorId", async () => {

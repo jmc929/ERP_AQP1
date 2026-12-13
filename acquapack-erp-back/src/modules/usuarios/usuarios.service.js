@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const { hashPassword } = require("../../common/security/password");
 
 /**
  * Servicio para operaciones relacionadas con usuarios
@@ -81,6 +82,8 @@ class UsuariosService {
 				) RETURNING id_usuarios, documento, nombre, apellido, correo_electronico
 			`;
 
+			const passwordHasheado = await hashPassword(String(datosUsuario.password));
+
 			const valores = [
 				datosUsuario.id_tipo_identificacion,
 				datosUsuario.documento,
@@ -107,7 +110,7 @@ class UsuariosService {
 				datosUsuario.firma_reglamento_interno_trabajo || false,
 				datosUsuario.firma_elementos_proteccion || false,
 				datosUsuario.firma_contrato || false,
-				datosUsuario.password,
+				passwordHasheado,
 				datosUsuario.id_estado || 1 // Por defecto "Activo"
 			];
 
@@ -417,9 +420,9 @@ class UsuariosService {
 				id_estado: datosUsuario.id_estado
 			};
 
-			// Si se proporciona password, agregarlo
+			// Si se proporciona password, hashearlo antes de guardar
 			if (datosUsuario.password) {
-				camposPermitidos.password = datosUsuario.password;
+				camposPermitidos.password = await hashPassword(String(datosUsuario.password));
 			}
 
 			for (const [campo, valor] of Object.entries(camposPermitidos)) {

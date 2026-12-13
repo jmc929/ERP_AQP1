@@ -216,7 +216,7 @@ async function obtenerRetenciones(req, res) {
 async function crearFactura(req, res) {
   try {
     const {
-      id_usuarios,
+      id_usuarios: bodyIdUsuarios,
       fecha_creacion,
       id_proveedor,
       numeroFacturaLetras,
@@ -225,6 +225,9 @@ async function crearFactura(req, res) {
       descuentoEnPorcentaje,
       detalles
     } = req.body;
+
+    // Priorizar el usuario autenticado (JWT) para evitar suplantación de identidad
+    const id_usuarios = req.user?.id ?? bodyIdUsuarios;
 
     // Validaciones básicas
     if (!id_usuarios) {

@@ -3,8 +3,29 @@ const emailService = require("../../common/email.service");
 const multer = require("multer");
 const { logger } = require("../../common/logger");
 
-// Configurar multer para manejar archivos en memoria
-const upload = multer({ storage: multer.memoryStorage() });
+// Configurar multer con límite de tamaño (5MB) y filtro estricto para PDFs
+const upload = multer({
+	storage: multer.memoryStorage(),
+	limits: { fileSize: 5 * 1024 * 1024 },
+	fileFilter: (req, file, cb) => {
+		const esPdf =
+			file.mimetype === "application/pdf" ||
+			String(file.originalname || "").toLowerCase().endsWith(".pdf");
+		if (!esPdf) {
+			return cb(new Error("Solo se permiten archivos PDF"));
+		}
+		return cb(null, true);
+	},
+});
+
+function escapeHtml(value) {
+	return String(value ?? "")
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+}
 
 /**
  * Obtiene todas las nóminas
@@ -61,13 +82,11 @@ async function obtenerNominaPorId(req, res) {
  */
 async function crearNomina(req, res) {
 	try {
-		// Obtener id_usuario_creador del header o del body
-		const idUsuarioCreador = req.headers['x-user-id'] 
-			? parseInt(req.headers['x-user-id']) 
-			: (req.body.id_usuario_creador ? parseInt(req.body.id_usuario_creador) : null);
+		// Derivar id_usuario_creador exclusivamente del usuario autenticado (JWT)
+		const idUsuarioCreador = req.user?.id ? Number(req.user.id) : null;
 
-		if (!idUsuarioCreador) {
-			return res.status(400).json({
+		if (!idUsuarioCreador || Number.isNaN(idUsuarioCreador)) {
+			return res.status(401).json({
 				success: false,
 				error: "No se pudo identificar al usuario creador"
 			});
@@ -186,19 +205,23 @@ async function enviarNominaPorEmail(req, res) {
 			});
 		}
 
-		const { id_nomina, nombre_trabajador, total_pagar } = req.body;
+		const idNominaNum = parseInt(req.body.id_nomina, 10);
 
-		if (!id_nomina) {
+		if (!idNominaNum || Number.isNaN(idNominaNum)) {
 			return res.status(400).json({
 				success: false,
 				error: "Campo requerido faltante",
-				message: "Debe proporcionar el ID de la nómina"
+				message: "Debe proporcionar un ID de nómina válido"
 			});
 		}
 
 		// Validar que el archivo sea un PDF
-		if (req.file.mimetype !== "application/pdf" && !req.file.originalname.endsWith(".pdf")) {
-			logger.warn({ mimetype: req.file.mimetype, originalname: req.file.originalname }, "Archivo no es PDF");
+		if (req.file.mimetype !== "application/pdf" && !String(req.file.originalname || "").toLowerCase().endsWith(".pdf")) {
+			return res.status(400).json({
+				success: false,
+				error: "Archivo inválido",
+				message: "Solo se permiten archivos PDF"
+			});
 		}
 
 		// Validar que el buffer tenga contenido
@@ -214,11 +237,14 @@ async function enviarNominaPorEmail(req, res) {
 			fileSize: req.file.buffer.length, 
 			mimetype: req.file.mimetype,
 			originalname: req.file.originalname,
-			id_nomina 
+			id_nomina: idNominaNum 
 		}, "Procesando envío de nómina por email");
 
-		// Obtener el email del trabajador
-		const emailTrabajador = await nominaService.obtenerEmailTrabajador(parseInt(id_nomina));
+		// Obtener email, nombre del trabajador y total real desde la BD (evita suplantación/inyección HTML)
+		const datosNominaDb = await nominaService.obtenerDatosEmailNomina(idNominaNum);
+		const emailTrabajador = datosNominaDb.email;
+		const nombreTrabajador = datosNominaDb.nombre_trabajador || "Trabajador";
+		const totalPagarReal = datosNominaDb.total_pagar;
 
 		if (!emailTrabajador) {
 			return res.status(400).json({
@@ -228,7 +254,7 @@ async function enviarNominaPorEmail(req, res) {
 			});
 		}
 
-		logger.info({ email: emailTrabajador, id_nomina }, "Email del trabajador obtenido");
+		logger.info({ email: emailTrabajador, id_nomina: idNominaNum }, "Datos del trabajador obtenidos desde BD");
 
 		// Formatear el total a pagar
 		const formatearMoneda = (valor) => {
@@ -240,7 +266,9 @@ async function enviarNominaPorEmail(req, res) {
 			}).format(num || 0);
 		};
 
-		const totalFormateado = formatearMoneda(parseFloat(total_pagar || 0));
+		const totalFormateado = formatearMoneda(totalPagarReal);
+		const nombreTrabajadorSeguro = escapeHtml(nombreTrabajador);
+		const totalFormateadoSeguro = escapeHtml(totalFormateado);
 
 		// Crear el contenido del email
 		const html = `
@@ -300,18 +328,18 @@ async function enviarNominaPorEmail(req, res) {
 						<h1>Nómina de Pago</h1>
 					</div>
 					<div class="content">
-						<p>Estimado/a <strong>${nombre_trabajador || "Trabajador"}</strong>,</p>
+						<p>Estimado/a <strong>${nombreTrabajadorSeguro}</strong>,</p>
 						
 						<p>Le informamos que su nómina de pago ha sido generada y está disponible para su revisión.</p>
 						
 						<div class="info-box">
-							<p><strong>Nómina N°:</strong> ${id_nomina}</p>
-							<p><strong>Total a Pagar:</strong> ${totalFormateado}</p>
+							<p><strong>Nómina N°:</strong> ${idNominaNum}</p>
+							<p><strong>Total a Pagar:</strong> ${totalFormateadoSeguro}</p>
 						</div>
 						
 						<p>Puede encontrar el detalle completo de su nómina en el archivo PDF adjunto.</p>
 						
-						<p class="total">Total a Pagar: ${totalFormateado}</p>
+						<p class="total">Total a Pagar: ${totalFormateadoSeguro}</p>
 						
 						<p>Si tiene alguna pregunta o necesita aclaración, por favor no dude en contactarnos.</p>
 						
@@ -332,23 +360,23 @@ async function enviarNominaPorEmail(req, res) {
 		}
 
 		// Limpiar nombre del trabajador para el nombre del archivo
-		const nombreArchivo = nombre_trabajador 
-			? nombre_trabajador.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_]/g, "")
+		const nombreArchivo = nombreTrabajador
+			? nombreTrabajador.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_]/g, "")
 			: "N/A";
 
 		// Enviar el email
 		logger.info({ 
 			to: emailTrabajador, 
 			bufferSize: pdfBuffer.length,
-			fileName: `Nomina_${id_nomina}_${nombreArchivo}.pdf`
+			fileName: `Nomina_${idNominaNum}_${nombreArchivo}.pdf`
 		}, "Enviando email con PDF adjunto");
 
 		const resultado = await emailService.enviarEmailConPDF({
 			to: emailTrabajador,
-			subject: `Nómina de Pago #${id_nomina} - ${nombre_trabajador || "Trabajador"}`,
+			subject: `Nómina de Pago #${idNominaNum} - ${nombreTrabajador}`,
 			html: html,
 			pdfBuffer: pdfBuffer,
-			pdfFileName: `Nomina_${id_nomina}_${nombreArchivo}.pdf`
+			pdfFileName: `Nomina_${idNominaNum}_${nombreArchivo}.pdf`
 		});
 
 		res.json({

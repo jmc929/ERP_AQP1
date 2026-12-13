@@ -224,12 +224,15 @@ async function obtenerRetenciones(req, res) {
 async function crearSalida(req, res) {
   try {
     const {
-      id_usuario,
+      id_usuario: bodyIdUsuario,
       fecha_creacion,
       id_cliente,
       observaciones,
       detalles
     } = req.body;
+
+    // Priorizar el usuario autenticado (JWT) para evitar suplantación de identidad
+    const id_usuario = req.user?.id ?? bodyIdUsuario;
 
     // Validaciones básicas
     if (!id_usuario) {

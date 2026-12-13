@@ -14,6 +14,7 @@ import ModuleCard from "@/components/ModuleCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { clearAuthSession } from "@/lib/auth";
 
 type Module = "productos" | "compras" | "ventas" | "clientes" | "inventario" | "costos" | "cajas" | "nomina" | "produccion" | "gestion-tareas" | "usuarios" | "documentos" | "notas" | null;
 
@@ -209,8 +210,8 @@ const Dashboard = () => {
   }, [location.pathname]);
 
   const handleLogout = () => {
-    // Limpiar la sesi?n del usuario
-    localStorage.removeItem("usuario");
+    // Limpiar la sesión completa (token JWT y usuario)
+    clearAuthSession();
     // Redirigir al login
     navigate("/login", { replace: true });
   };

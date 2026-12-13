@@ -87,38 +87,15 @@ async function crearNota(req, res) {
 			});
 		}
 
-		// Obtener el ID del usuario logueado desde el header o body
-		// Express normaliza los headers a minúsculas, así que 'x-user-id' puede venir como 'x-user-id'
-		// También intentamos diferentes variantes del nombre del header
-		const headerUserId = req.headers['x-user-id'] || 
-			req.headers['X-User-Id'] || 
-			req.headers['X-USER-ID'] ||
-			req.headers['x-userid'] ||
-			req.headers['xuserid'];
-		
-		const idUsuarioCreador = headerUserId 
-			? parseInt(headerUserId) 
-			: (req.body.id_usuario_creador ? parseInt(req.body.id_usuario_creador) : null);
+		const idUsuarioCreador = req.user?.id ? Number(req.user.id) : null;
 
-		// Log para debugging
-		logger.info({ 
-			headers: req.headers,
-			headerUserId,
-			idUsuarioCreador,
-			bodyIdUsuarioCreador: req.body.id_usuario_creador
-		}, "Intentando obtener usuario creador para nota");
-
-		if (!idUsuarioCreador || isNaN(idUsuarioCreador)) {
-			logger.warn({ 
-				headerUserId,
-				bodyIdUsuarioCreador: req.body.id_usuario_creador,
-				headers: Object.keys(req.headers)
-			}, "No se pudo obtener el ID del usuario creador para nota");
+		if (!idUsuarioCreador || Number.isNaN(idUsuarioCreador)) {
+			logger.warn("No se pudo obtener el ID del usuario autenticado para crear nota");
 			
-			return res.status(400).json({
+			return res.status(401).json({
 				success: false,
 				error: "Usuario no identificado",
-				message: "No se pudo identificar al usuario logueado. Por favor, asegúrate de estar autenticado."
+				message: "No se pudo identificar al usuario autenticado. Por favor, inicie sesión nuevamente."
 			});
 		}
 

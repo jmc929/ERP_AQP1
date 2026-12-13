@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Building2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/api";
+import { hasValidSession, setAuthSession } from "@/lib/auth";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -15,10 +16,9 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Si ya está autenticado, redirigir al dashboard
+  // Si ya está autenticado (usuario y token JWT), redirigir al dashboard
   useEffect(() => {
-    const usuario = localStorage.getItem("usuario");
-    if (usuario) {
+    if (hasValidSession()) {
       navigate("/dashboard", { replace: true });
     }
   }, [navigate]);
@@ -55,9 +55,11 @@ const Login = () => {
         throw new Error(data.message || data.error || "Error al iniciar sesión");
       }
 
-      // Guardar información del usuario en localStorage
-      if (data.usuario) {
-        localStorage.setItem("usuario", JSON.stringify(data.usuario));
+      // Guardar token JWT e información del usuario
+      if (data.token && data.usuario) {
+        setAuthSession(data.token, data.usuario);
+      } else {
+        throw new Error("Respuesta de autenticación incompleta del servidor");
       }
 
       toast({

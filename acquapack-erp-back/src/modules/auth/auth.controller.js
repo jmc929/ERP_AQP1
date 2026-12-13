@@ -1,110 +1,29 @@
 const { pool } = require("../../config/db");
+const { env } = require("../../config/env");
 const { logger } = require("../../common/logger");
+const { hashPassword, verifyPassword } = require("../../common/security/password");
+const { signToken } = require("../../common/security/jwt");
 
-// Endpoint de prueba para verificar la conexión y estructura de la tabla
-async function testConnection(req, res) {
-	try {
-		// Probar conexión básica
-		const testQuery = await pool.query("SELECT NOW() as current_time");
-		
-		// Intentar obtener la estructura de la tabla usuarios
-		let tableStructure = null;
-		let sampleData = null;
-		
-		try {
-			// Obtener estructura de la tabla usuarios
-			const structureQuery = `
-				SELECT column_name, data_type, character_maximum_length
-				FROM information_schema.columns
-				WHERE table_name = 'usuarios'
-				ORDER BY ordinal_position;
-			`;
-			const structureResult = await pool.query(structureQuery);
-			tableStructure = structureResult.rows;
-			
-			// Obtener algunos datos de ejemplo (sin contraseñas)
-			// Excluir password y campos sensibles
-			const excludedColumns = ['password'];
-			const availableColumns = structureResult.rows
-				.map(col => col.column_name)
-				.filter(col => !excludedColumns.includes(col.toLowerCase()));
-			
-			// Construir la consulta dinámicamente con las columnas disponibles
-			if (availableColumns.length > 0) {
-				const columnsList = availableColumns.map(col => `"${col}"`).join(', ');
-				const sampleQuery = `SELECT ${columnsList} FROM usuarios LIMIT 5`;
-				const sampleResult = await pool.query(sampleQuery);
-				sampleData = sampleResult.rows;
-			}
-			
-			// También obtener información sobre la tabla de roles
-			const rolesQuery = `
-				SELECT 
-					u.id_usuarios,
-					u.documento,
-					u.nombre,
-					COALESCE(
-						json_agg(
-							json_build_object(
-								'id_rol', r.id_rol,
-								'nombre_rol', r.nombre
-							)
-						) FILTER (WHERE r.id_rol IS NOT NULL),
-						'[]'::json
-					) as roles
-				FROM usuarios u
-				LEFT JOIN usuarios_x_rol uxr ON u.id_usuarios = uxr.id_usuarios
-				LEFT JOIN rol r ON uxr.id_rol = r.id_rol
-				GROUP BY u.id_usuarios, u.documento, u.nombre
-				LIMIT 3
-			`;
-			const rolesResult = await pool.query(rolesQuery);
-			if (rolesResult.rows.length > 0) {
-				sampleData = rolesResult.rows;
-			}
-		} catch (tableError) {
-			logger.warn({ err: tableError }, "Error al consultar tabla usuarios");
-		}
-		
-		res.json({
-			success: true,
-			database: {
-				connected: true,
-				currentTime: testQuery.rows[0].current_time
-			},
-			table: {
-				exists: tableStructure !== null,
-				structure: tableStructure,
-				sampleData: sampleData
-			}
-		});
-	} catch (error) {
-		logger.error({ err: error }, "Error al probar conexión");
-		res.status(500).json({
-			success: false,
-			error: error.message,
-			database: {
-				connected: false
-			}
-		});
+function esUsuarioActivo(usuario) {
+	if (usuario.estado_nombre !== undefined && usuario.estado_nombre !== null) {
+		return String(usuario.estado_nombre).trim().toLowerCase() === "activo";
 	}
+	return Number(usuario.id_estado) === 1;
 }
 
 async function login(req, res) {
 	try {
 		const { documento, password } = req.body;
 
-		// Validar que se envíen los campos requeridos
 		if (!documento || !password) {
 			return res.status(400).json({
 				error: "Campos requeridos faltantes",
-				message: "El documento y la contraseña son obligatorios"
+				message: "El documento y la contraseña son obligatorios",
 			});
 		}
 
-		// Consultar el usuario en la base de datos con sus roles
 		logger.info({ documento }, "Intentando autenticar usuario");
-		
+
 		const query = `
 			SELECT 
 				u.id_usuarios,
@@ -113,6 +32,8 @@ async function login(req, res) {
 				u.apellido,
 				u.correo_electronico,
 				u.id_estado,
+				u.password,
+				e.nombre as estado_nombre,
 				COALESCE(
 					json_agg(
 						json_build_object(
@@ -123,51 +44,103 @@ async function login(req, res) {
 					'[]'::json
 				) as roles
 			FROM usuarios u
+			LEFT JOIN public.estado e ON u.id_estado = e.id_estado
 			LEFT JOIN usuarios_x_rol uxr ON u.id_usuarios = uxr.id_usuarios
 			LEFT JOIN rol r ON uxr.id_rol = r.id_rol
-			WHERE u.documento = $1 AND u.password = $2
-			GROUP BY u.id_usuarios, u.documento, u.nombre, u.apellido, u.correo_electronico, u.id_estado
+			WHERE u.documento = $1
+			GROUP BY u.id_usuarios, u.documento, u.nombre, u.apellido, u.correo_electronico, u.id_estado, u.password, e.nombre
 		`;
-		
-		const result = await pool.query(query, [documento, password]);
 
-		logger.info({ 
-			documento, 
-			rowsFound: result.rows.length 
-		}, "Resultado de consulta de login");
+		const result = await pool.query(query, [documento]);
 
-		// Verificar si se encontró el usuario
 		if (result.rows.length === 0) {
-			logger.warn({ documento }, "Intento de login fallido - credenciales inválidas");
+			logger.warn({ documento }, "Intento de login fallido - usuario no encontrado");
 			return res.status(401).json({
 				error: "Credenciales inválidas",
-				message: "El documento o la contraseña son incorrectos"
+				message: "El documento o la contraseña son incorrectos",
 			});
 		}
 
-		const usuario = result.rows[0];
+		const fila = result.rows[0];
+		const { valid, needsRehash } = await verifyPassword(String(password), fila.password);
 
-		// Convertir roles de JSON a array si es necesario
-		if (typeof usuario.roles === 'string') {
-			usuario.roles = JSON.parse(usuario.roles);
+		if (!valid) {
+			logger.warn({ documento }, "Intento de login fallido - contraseña incorrecta");
+			return res.status(401).json({
+				error: "Credenciales inválidas",
+				message: "El documento o la contraseña son incorrectos",
+			});
 		}
+
+		if (!esUsuarioActivo(fila)) {
+			logger.warn({ documento, idEstado: fila.id_estado }, "Intento de login bloqueado - usuario inactivo");
+			return res.status(403).json({
+				error: "Usuario inactivo",
+				message: "Su cuenta no se encuentra activa. Contacte al administrador.",
+			});
+		}
+
+		// Migración transparente de contraseñas heredadas en texto plano a hash scrypt
+		if (needsRehash) {
+			try {
+				const nuevoHash = await hashPassword(String(password));
+				await pool.query("UPDATE usuarios SET password = $1 WHERE id_usuarios = $2", [
+					nuevoHash,
+					fila.id_usuarios,
+				]);
+				logger.info({ usuarioId: fila.id_usuarios }, "Contraseña migrada automáticamente a hash scrypt");
+			} catch (rehashError) {
+				logger.warn({ err: rehashError, usuarioId: fila.id_usuarios }, "No se pudo migrar contraseña a hash");
+			}
+		}
+
+		const roles = typeof fila.roles === "string" ? JSON.parse(fila.roles) : (fila.roles || []);
+
+		const usuario = {
+			id_usuarios: fila.id_usuarios,
+			documento: fila.documento,
+			nombre: fila.nombre,
+			apellido: fila.apellido,
+			correo_electronico: fila.correo_electronico,
+			id_estado: fila.id_estado,
+			roles,
+		};
+
+		const token = signToken(
+			{
+				sub: usuario.id_usuarios,
+				id_usuarios: usuario.id_usuarios,
+				documento: usuario.documento,
+				roles: usuario.roles,
+			},
+			{
+				secret: env.JWT_SECRET,
+				expiresIn: env.JWT_EXPIRES_IN,
+			}
+		);
 
 		logger.info({ documento, usuarioId: usuario.id_usuarios }, "Usuario autenticado exitosamente");
 
-		res.json({
+		return res.json({
 			success: true,
 			message: "Login exitoso",
-			usuario: usuario
+			token,
+			usuario,
 		});
-
 	} catch (error) {
 		logger.error({ err: error }, "Error al realizar login");
-		res.status(500).json({
+		return res.status(500).json({
 			error: "Error interno del servidor",
-			message: error.message
+			message: error.message,
 		});
 	}
 }
 
-module.exports = { login, testConnection };
+function obtenerPerfilActual(req, res) {
+	return res.json({
+		success: true,
+		usuario: req.user,
+	});
+}
 
+module.exports = { login, obtenerPerfilActual };
