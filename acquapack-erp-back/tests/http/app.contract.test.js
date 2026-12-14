@@ -1,5 +1,8 @@
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 // Instalar mock de Prisma antes de importar Express app (que monta produccion)
 const { installPrismaMock } = require("../helpers/prisma.mock");
@@ -209,5 +212,148 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 		assert.equal(response.status, 400);
 		assert.equal(response.body.success, false);
 		assert.match(response.body.message, /tipo debe ser/);
+	});
+
+	it("GET y POST /api/configuracion-usuarios/tipo-documento-usuario gestionan catálogo dinámico", async (t) => {
+		// Arrange
+		const headers = buildBearerHeader();
+		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("WHERE codigo = $1")) return { rows: [] };
+			return {
+				rows: [
+					{
+						id_tipo_documento: 55,
+						codigo: "certificado_alturas",
+						nombre: "Certificado Alturas",
+						etapa: "VIGENCIA",
+						obligatorio: true,
+						permite_multiples: true,
+						requiere_fecha: true,
+						vigencia_meses: 12,
+						prioridad_alerta: "alta",
+						activo: true,
+						orden: 100,
+					},
+				],
+			};
+		});
+
+		// Act
+		const listRes = await client.request("GET", "/api/configuracion-usuarios/tipo-documento-usuario", {
+			headers,
+		});
+		const createRes = await client.request("POST", "/api/configuracion-usuarios/tipo-documento-usuario", {
+			headers,
+			body: { nombre: "Certificado Alturas", etapa: "VIGENCIA", vigencia_meses: 12 },
+		});
+
+		// Assert
+		assert.equal(listRes.status, 200);
+		assert.equal(listRes.body.success, true);
+		assert.equal(listRes.body.tiposDocumento.length, 1);
+		assert.equal(createRes.status, 201);
+		assert.equal(createRes.body.tipoDocumento.codigo, "certificado_alturas");
+	});
+
+	it("POST /api/usuarios/:id/documentos sube PDF vía multipart y GET /:docId/archivo lo descarga autenticado", async (t) => {
+		// Arrange
+		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "acq-http-docs-"));
+		const prevDir = process.env.DOCUMENTOS_DIR;
+		process.env.DOCUMENTOS_DIR = tmpDir;
+
+		try {
+			const headers = buildBearerHeader({ id: 1 });
+			let savedRow = null;
+
+			mockPoolTransaction(t, async (sql, params) => {
+				if (sql.includes("SELECT id_usuarios FROM public.usuarios")) return { rows: [{ id_usuarios: 7 }] };
+				if (sql.includes("FROM public.tbl_tipo_documento_usuario")) {
+					return {
+						rows: [
+							{
+								id_tipo_documento: 2,
+								nombre: "Cesantías",
+								permite_multiples: true,
+								vigencia_meses: 12,
+								activo: true,
+							},
+						],
+					};
+				}
+				if (sql.includes("INSERT INTO public.tbl_usuario_documentos")) {
+					savedRow = {
+						id_documento: 301,
+						id_usuarios: params[0],
+						id_tipo_documento: params[1],
+						nombre_original: params[2],
+						ruta_archivo: params[3],
+						mime_type: params[4],
+						tamano_bytes: params[5],
+						fecha_documento: params[6],
+						fecha_vencimiento: params[7],
+						periodo: params[8],
+					};
+					return { rows: [savedRow] };
+				}
+				return { rows: [] };
+			});
+
+			mockPoolQuery(t, async () => ({ rows: savedRow ? [savedRow] : [] }));
+
+			const pdfBytes = "%PDF-1.4 contenido de prueba acquapack";
+			const form = new FormData();
+			form.append("id_tipo_documento", "2");
+			form.append("fecha_documento", "2026-02-14");
+			form.append("periodo", "2026");
+			form.append("archivo", new Blob([pdfBytes], { type: "application/pdf" }), "cesantias_2026.pdf");
+
+			// Act
+			const uploadRes = await fetch(`${client.baseUrl}/api/usuarios/7/documentos`, {
+				method: "POST",
+				headers,
+				body: form,
+			});
+			const uploadJson = await uploadRes.json();
+
+			const downloadRes = await fetch(`${client.baseUrl}/api/usuarios/7/documentos/301/archivo?download=1`, {
+				headers,
+			});
+			const downloadedText = await downloadRes.text();
+
+			// Assert
+			assert.equal(uploadRes.status, 201);
+			assert.equal(uploadJson.success, true);
+			assert.equal(uploadJson.documento.fecha_vencimiento, "2027-02-14");
+
+			assert.equal(downloadRes.status, 200);
+			assert.equal(downloadRes.headers.get("content-type"), "application/pdf");
+			assert.match(downloadRes.headers.get("content-disposition") || "", /attachment; filename="cesantias_2026\.pdf"/);
+			assert.equal(downloadedText, pdfBytes);
+		} finally {
+			if (prevDir === undefined) delete process.env.DOCUMENTOS_DIR;
+			else process.env.DOCUMENTOS_DIR = prevDir;
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+		}
+	});
+
+	it("POST /api/usuarios/:id/documentos rechaza con HTTP 400 archivos no permitidos (ej. HTML/ejecutable)", async () => {
+		// Arrange
+		const headers = buildBearerHeader({ id: 1 });
+		const form = new FormData();
+		form.append("id_tipo_documento", "1");
+		form.append("archivo", new Blob(["<script>alert(1)</script>"], { type: "text/html" }), "exploit.html");
+
+		// Act
+		const res = await fetch(`${client.baseUrl}/api/usuarios/7/documentos`, {
+			method: "POST",
+			headers,
+			body: form,
+		});
+		const json = await res.json();
+
+		// Assert
+		assert.equal(res.status, 400);
+		assert.equal(json.success, false);
+		assert.match(json.message, /Solo se permiten archivos PDF o imágenes/);
 	});
 });
