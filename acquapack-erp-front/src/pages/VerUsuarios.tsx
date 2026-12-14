@@ -6,7 +6,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Eye, Archive, Edit, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { Eye, FolderOpen, Edit, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 import SearchBar from "@/components/SearchBar";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
@@ -44,6 +44,7 @@ interface Usuario {
   nombre: string;
   apellido: string;
   correo_electronico?: string;
+  fecha_egreso?: string | null;
   id_estado: number;
   estado_nombre?: string;
   roles: Rol[];
@@ -52,6 +53,7 @@ interface Usuario {
 interface UsuarioCompleto extends Usuario {
   fecha_nacimiento?: string;
   dia_ingreso?: string;
+  fecha_egreso?: string | null;
   celular?: string;
   direccion?: string;
   nombre_contacto?: string;
@@ -60,17 +62,9 @@ interface UsuarioCompleto extends Usuario {
   tipo_contrato_nombre?: string;
   estado_civil_nombre?: string;
   arl_nombre?: string;
-  arl_fecha_ingreso?: string;
   eps_nombre?: string;
-  eps_fecha_ingreso?: string;
   caja_compensacion_nombre?: string;
   fondo_pensiones_nombre?: string;
-  induccion_sst?: boolean;
-  induccion_puesto_trabajo?: boolean;
-  afiliacion_a_beneficiarios?: boolean;
-  firma_reglamento_interno_trabajo?: boolean;
-  firma_elementos_proteccion?: boolean;
-  firma_contrato?: boolean;
 }
 
 interface Estado {
@@ -94,23 +88,25 @@ const VerUsuarios = () => {
   const [esSuperAdministrador, setEsSuperAdministrador] = useState(false);
   const [alertas, setAlertas] = useState<any[]>([]);
   const [cargandoAlertas, setCargandoAlertas] = useState(false);
+  const [filtroVista, setFiltroVista] = useState<"todos" | "activos" | "egreso" | "con_alertas">("todos");
+
+  const cargarAlertas = async () => {
+    setCargandoAlertas(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/usuarios/alertas`);
+      if (response.ok) {
+        const data = await response.json();
+        setAlertas(data.alertas || []);
+      }
+    } catch (error) {
+      console.error("Error al cargar alertas:", error);
+    } finally {
+      setCargandoAlertas(false);
+    }
+  };
 
   // Cargar alertas de usuarios
   useEffect(() => {
-    const cargarAlertas = async () => {
-      setCargandoAlertas(true);
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/usuarios/alertas`);
-        if (response.ok) {
-          const data = await response.json();
-          setAlertas(data.alertas || []);
-        }
-      } catch (error) {
-        console.error("Error al cargar alertas:", error);
-      } finally {
-        setCargandoAlertas(false);
-      }
-    };
     cargarAlertas();
   }, []);
 
@@ -134,25 +130,6 @@ const VerUsuarios = () => {
         console.error("Error al parsear usuario:", error);
       }
     }
-  }, []);
-
-  // Cargar alertas de usuarios
-  useEffect(() => {
-    const cargarAlertas = async () => {
-      setCargandoAlertas(true);
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/usuarios/alertas`);
-        if (response.ok) {
-          const data = await response.json();
-          setAlertas(data.alertas || []);
-        }
-      } catch (error) {
-        console.error("Error al cargar alertas:", error);
-      } finally {
-        setCargandoAlertas(false);
-      }
-    };
-    cargarAlertas();
   }, []);
 
   // Cargar usuarios y estados
@@ -246,7 +223,7 @@ const VerUsuarios = () => {
           setUsuarios(usuariosData.usuarios);
         }
 
-        // Actualizar el usuario en el modal
+        // Actualizar el usuario en el modal y recargar alertas (ej. activar/desactivar etapa de Egreso)
         if (usuarioSeleccionado) {
           const usuarioRes = await fetch(
             `${API_BASE_URL}/api/usuarios/${usuarioSeleccionado.id_usuarios}`
@@ -256,6 +233,7 @@ const VerUsuarios = () => {
             setUsuarioSeleccionado(usuarioData.usuario);
           }
         }
+        await cargarAlertas();
       }
     } catch (error) {
       toast({
@@ -268,8 +246,24 @@ const VerUsuarios = () => {
     }
   };
 
-  // Filtrar usuarios según búsqueda
+  const alertasPorUsuario = new Map<number, any>(
+    alertas.map((a) => [a.id_usuarios, a])
+  );
+
+  const esInactivo = (u: Usuario) => {
+    const est = (u.estado_nombre || "").toLowerCase();
+    return u.id_estado === 2 || est.includes("inactivo") || Boolean(u.fecha_egreso);
+  };
+
+  const totalActivos = usuarios.filter((u) => !esInactivo(u)).length;
+  const totalEgreso = usuarios.filter((u) => esInactivo(u)).length;
+
+  // Filtrar usuarios según búsqueda y filtro rápido
   const usuariosFiltrados = usuarios.filter((usuario) => {
+    if (filtroVista === "activos" && esInactivo(usuario)) return false;
+    if (filtroVista === "egreso" && !esInactivo(usuario)) return false;
+    if (filtroVista === "con_alertas" && !alertasPorUsuario.has(usuario.id_usuarios)) return false;
+
     const nombreCompleto = `${usuario.nombre} ${usuario.apellido}`.toLowerCase();
     const documento = usuario.documento?.toLowerCase() || "";
     const roles = usuario.roles?.map((r) => r.nombre_rol).join(" ").toLowerCase() || "";
@@ -302,7 +296,44 @@ const VerUsuarios = () => {
         </div>
       )}
 
-      {/* Barra de búsqueda */}
+      {/* Filtros rápidos + Barra de búsqueda */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant={filtroVista === "todos" ? "default" : "outline"}
+            onClick={() => setFiltroVista("todos")}
+          >
+            Todos ({usuarios.length})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filtroVista === "activos" ? "default" : "outline"}
+            onClick={() => setFiltroVista("activos")}
+          >
+            Activos ({totalActivos})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filtroVista === "egreso" ? "default" : "outline"}
+            onClick={() => setFiltroVista("egreso")}
+          >
+            Inactivos / Egreso ({totalEgreso})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filtroVista === "con_alertas" ? "default" : "outline"}
+            onClick={() => setFiltroVista("con_alertas")}
+          >
+            Con pendientes ({alertas.length})
+          </Button>
+        </div>
+      </div>
+
       <SearchBar
         placeholder="Buscar por nombre, documento o rol..."
         value={busqueda}
@@ -311,56 +342,88 @@ const VerUsuarios = () => {
 
       {/* Tabla de usuarios */}
       <TableCard
-        headers={["", "Nombre", "Documento", "Roles", "Estado"]}
+        headers={["Detalle", "Nombre", "Documento", "Roles", "Estado", "Expediente Documental"]}
         emptyMessage={
           loading
             ? "Cargando usuarios..."
             : usuariosFiltrados.length === 0
             ? usuarios.length === 0
               ? "No hay usuarios registrados"
-              : "No se encontraron usuarios"
+              : "No se encontraron usuarios para este filtro"
             : undefined
         }
-        colSpan={5}
+        colSpan={6}
       >
-        {usuariosFiltrados.map((usuario) => (
-          <TableRow key={usuario.id_usuarios}>
-            <TableCell className="border-r border-border w-12">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleVerDetalles(usuario.id_usuarios)}
-                disabled={cargandoUsuario}
-              >
-                <Eye className="h-4 w-4" />
-              </Button>
-            </TableCell>
-            <TableCell className="border-r border-border font-medium">
-              {usuario.nombre} {usuario.apellido}
-            </TableCell>
-            <TableCell className="border-r border-border">
-              {usuario.documento}
-            </TableCell>
-            <TableCell className="border-r border-border">
-              {usuario.roles && usuario.roles.length > 0
-                ? usuario.roles.map((r) => r.nombre_rol).join(", ")
-                : "Sin roles"}
-            </TableCell>
-            <TableCell>
-              <span
-                className={`px-2 py-1 rounded text-xs ${
-                  usuario.id_estado === 1
-                    ? "bg-green-100 text-green-800"
-                    : usuario.id_estado === 2
-                    ? "bg-red-100 text-red-800"
-                    : "bg-gray-100 text-gray-800"
-                }`}
-              >
-                {usuario.estado_nombre || "Sin estado"}
-              </span>
-            </TableCell>
-          </TableRow>
-        ))}
+        {usuariosFiltrados.map((usuario) => {
+          const alertaUsuario = alertasPorUsuario.get(usuario.id_usuarios);
+          const totalPend = alertaUsuario?.total_pendientes || 0;
+          const tieneAlta = alertaUsuario?.pendientes?.some((p: any) => p.prioridad === "alta");
+
+          return (
+            <TableRow key={usuario.id_usuarios}>
+              <TableCell className="border-r border-border w-14">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleVerDetalles(usuario.id_usuarios)}
+                  disabled={cargandoUsuario}
+                  title="Ver detalles del usuario"
+                >
+                  <Eye className="h-4 w-4" />
+                </Button>
+              </TableCell>
+              <TableCell className="border-r border-border font-medium">
+                {usuario.nombre} {usuario.apellido}
+              </TableCell>
+              <TableCell className="border-r border-border">
+                {usuario.documento}
+              </TableCell>
+              <TableCell className="border-r border-border">
+                {usuario.roles && usuario.roles.length > 0
+                  ? usuario.roles.map((r) => r.nombre_rol).join(", ")
+                  : "Sin roles"}
+              </TableCell>
+              <TableCell className="border-r border-border">
+                <Badge
+                  variant="outline"
+                  className={
+                    !esInactivo(usuario)
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                      : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30"
+                  }
+                >
+                  {usuario.estado_nombre || "Sin estado"}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(`/dashboard/usuarios/expediente/${usuario.id_usuarios}`)}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-primary" />
+                  <span>Expediente</span>
+                  {totalPend > 0 ? (
+                    <Badge
+                      variant={tieneAlta ? "destructive" : "secondary"}
+                      className="text-[11px] px-1.5 py-0 ml-0.5"
+                    >
+                      {totalPend} pend.
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-[11px] px-1.5 py-0 ml-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                    >
+                      Al día
+                    </Badge>
+                  )}
+                </Button>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableCard>
 
       {/* Modal de detalles del usuario */}
@@ -452,6 +515,12 @@ const VerUsuarios = () => {
                     <Label className="text-sm font-semibold">Tipo de Contrato</Label>
                     <p>{usuarioSeleccionado.tipo_contrato_nombre || "N/A"}</p>
                   </div>
+                  {usuarioSeleccionado.fecha_egreso && (
+                    <div>
+                      <Label className="text-sm font-semibold">Fecha de Egreso</Label>
+                      <p>{formatearFecha(usuarioSeleccionado.fecha_egreso)}</p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -466,16 +535,8 @@ const VerUsuarios = () => {
                     <p>{usuarioSeleccionado.eps_nombre || "N/A"}</p>
                   </div>
                   <div>
-                    <Label className="text-sm font-semibold">Fecha Afiliación EPS</Label>
-                    <p>{formatearFecha(usuarioSeleccionado.eps_fecha_ingreso)}</p>
-                  </div>
-                  <div>
                     <Label className="text-sm font-semibold">ARL</Label>
                     <p>{usuarioSeleccionado.arl_nombre || "N/A"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold">Fecha Afiliación ARL</Label>
-                    <p>{formatearFecha(usuarioSeleccionado.arl_fecha_ingreso)}</p>
                   </div>
                   <div>
                     <Label className="text-sm font-semibold">Fondo de Pensiones</Label>
@@ -501,39 +562,6 @@ const VerUsuarios = () => {
                   <div>
                     <Label className="text-sm font-semibold">Teléfono del Contacto</Label>
                     <p>{usuarioSeleccionado.telefono_contacto || "N/A"}</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Lista de Chequeo */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Lista de Chequeo</CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-semibold">Inducción SST</Label>
-                    <p>{usuarioSeleccionado.induccion_sst ? "✓ Sí" : "✗ No"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold">Inducción Puesto de Trabajo</Label>
-                    <p>{usuarioSeleccionado.induccion_puesto_trabajo ? "✓ Sí" : "✗ No"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold">Afiliación a Beneficiarios</Label>
-                    <p>{usuarioSeleccionado.afiliacion_a_beneficiarios ? "✓ Sí" : "✗ No"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold">Firmó Reglamento Interno</Label>
-                    <p>{usuarioSeleccionado.firma_reglamento_interno_trabajo ? "✓ Sí" : "✗ No"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold">Firmó Elementos de Protección</Label>
-                    <p>{usuarioSeleccionado.firma_elementos_proteccion ? "✓ Sí" : "✗ No"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold">Firmó Contrato</Label>
-                    <p>{usuarioSeleccionado.firma_contrato ? "✓ Sí" : "✗ No"}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -654,24 +682,32 @@ const VerUsuarios = () => {
                 </CardContent>
               </Card>
 
-              {/* Botón Editar (solo para super administradores) */}
-              {esSuperAdministrador && (
-                <>
-                  <Separator />
-                  <div className="flex justify-end">
-                    <Button
-                      onClick={() => {
-                        setMostrarModal(false);
-                        navigate(`/dashboard/usuarios/editar-usuarios/${usuarioSeleccionado.id_usuarios}`);
-                      }}
-                      variant="default"
-                    >
-                      <Edit className="h-4 w-4 mr-2" />
-                      Editar Usuario
-                    </Button>
-                  </div>
-                </>
-              )}
+              {/* Botones de acción: Expediente + Editar (solo super admin) */}
+              <Separator />
+              <div className="flex flex-wrap justify-end gap-3">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setMostrarModal(false);
+                    navigate(`/dashboard/usuarios/expediente/${usuarioSeleccionado.id_usuarios}`);
+                  }}
+                >
+                  <FolderOpen className="h-4 w-4 mr-2" />
+                  Abrir Expediente Documental
+                </Button>
+                {esSuperAdministrador && (
+                  <Button
+                    onClick={() => {
+                      setMostrarModal(false);
+                      navigate(`/dashboard/usuarios/editar-usuarios/${usuarioSeleccionado.id_usuarios}`);
+                    }}
+                    variant="default"
+                  >
+                    <Edit className="h-4 w-4 mr-2" />
+                    Editar Usuario
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </DialogContent>

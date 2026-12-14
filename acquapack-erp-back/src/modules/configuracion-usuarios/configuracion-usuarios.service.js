@@ -748,6 +748,227 @@ class ConfiguracionUsuariosService {
 			throw error;
 		}
 	}
+
+	// ========== TIPOS DE DOCUMENTO DE USUARIO ==========
+
+	_normalizarCodigoDocumento(texto) {
+		return String(texto || "")
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "_")
+			.replace(/^_+|_+$/g, "")
+			.slice(0, 80);
+	}
+
+	_validarDatosTipoDocumento(datos, esActualizacion = false) {
+		const etapasValidas = new Set(["INGRESO", "VIGENCIA", "EGRESO"]);
+		const prioridadesValidas = new Set(["alta", "media", "baja"]);
+
+		if (!esActualizacion || datos.nombre !== undefined) {
+			if (!datos.nombre || !String(datos.nombre).trim()) {
+				throw new Error("El nombre es obligatorio");
+			}
+		}
+
+		const etapa = datos.etapa !== undefined ? String(datos.etapa).trim().toUpperCase() : undefined;
+		if (etapa !== undefined && !etapasValidas.has(etapa)) {
+			throw new Error("La etapa debe ser INGRESO, VIGENCIA o EGRESO");
+		}
+
+		const prioridad =
+			datos.prioridad_alerta !== undefined ? String(datos.prioridad_alerta).trim().toLowerCase() : undefined;
+		if (prioridad !== undefined && !prioridadesValidas.has(prioridad)) {
+			throw new Error("La prioridad de alerta debe ser alta, media o baja");
+		}
+
+		let vigenciaMeses = datos.vigencia_meses;
+		if (vigenciaMeses === "" || vigenciaMeses === null) {
+			vigenciaMeses = null;
+		} else if (vigenciaMeses !== undefined) {
+			const num = Number(vigenciaMeses);
+			if (!Number.isInteger(num) || num <= 0) {
+				throw new Error("La vigencia en meses debe ser un entero positivo");
+			}
+			vigenciaMeses = num;
+		}
+
+		return { etapa, prioridad, vigenciaMeses };
+	}
+
+	async obtenerTiposDocumentoUsuario(incluirInactivos = true) {
+		try {
+			const query = incluirInactivos
+				? `SELECT id_tipo_documento, codigo, nombre, etapa, obligatorio,
+						permite_multiples, requiere_fecha, vigencia_meses,
+						prioridad_alerta, activo, orden
+					FROM public.tbl_tipo_documento_usuario
+					ORDER BY orden ASC, nombre ASC`
+				: `SELECT id_tipo_documento, codigo, nombre, etapa, obligatorio,
+						permite_multiples, requiere_fecha, vigencia_meses,
+						prioridad_alerta, activo, orden
+					FROM public.tbl_tipo_documento_usuario
+					WHERE activo = true
+					ORDER BY orden ASC, nombre ASC`;
+			const result = await pool.query(query);
+			return result.rows;
+		} catch (error) {
+			logger.error({ err: error }, "Error al obtener tipos de documento de usuario");
+			throw error;
+		}
+	}
+
+	async crearTipoDocumentoUsuario(datos) {
+		try {
+			const { etapa, prioridad, vigenciaMeses } = this._validarDatosTipoDocumento(datos, false);
+			const nombre = String(datos.nombre).trim();
+			const codigo = this._normalizarCodigoDocumento(datos.codigo || nombre);
+			if (!codigo) {
+				throw new Error("No se pudo generar un código válido para el tipo de documento");
+			}
+
+			const existente = await pool.query(
+				"SELECT id_tipo_documento FROM public.tbl_tipo_documento_usuario WHERE codigo = $1 OR LOWER(nombre) = LOWER($2)",
+				[codigo, nombre]
+			);
+			if (existente.rows.length > 0) {
+				throw new Error("Ya existe un tipo de documento con este nombre o código");
+			}
+
+			const orden = datos.orden !== undefined && datos.orden !== "" ? Number(datos.orden) || 0 : 0;
+
+			const result = await pool.query(
+				`INSERT INTO public.tbl_tipo_documento_usuario (
+					codigo, nombre, etapa, obligatorio, permite_multiples,
+					requiere_fecha, vigencia_meses, prioridad_alerta, activo, orden
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				RETURNING id_tipo_documento, codigo, nombre, etapa, obligatorio,
+					permite_multiples, requiere_fecha, vigencia_meses,
+					prioridad_alerta, activo, orden`,
+				[
+					codigo,
+					nombre,
+					etapa || "INGRESO",
+					datos.obligatorio !== undefined ? Boolean(datos.obligatorio) : true,
+					datos.permite_multiples !== undefined ? Boolean(datos.permite_multiples) : false,
+					datos.requiere_fecha !== undefined ? Boolean(datos.requiere_fecha) : false,
+					vigenciaMeses ?? null,
+					prioridad || "alta",
+					datos.activo !== undefined ? Boolean(datos.activo) : true,
+					orden,
+				]
+			);
+
+			logger.info({ tipoDocId: result.rows[0].id_tipo_documento }, "Tipo de documento de usuario creado");
+			return result.rows[0];
+		} catch (error) {
+			logger.error({ err: error }, "Error al crear tipo de documento de usuario");
+			throw error;
+		}
+	}
+
+	async actualizarTipoDocumentoUsuario(id, datos) {
+		try {
+			const actualRes = await pool.query(
+				`SELECT id_tipo_documento, codigo, nombre, etapa, obligatorio,
+					permite_multiples, requiere_fecha, vigencia_meses,
+					prioridad_alerta, activo, orden
+				FROM public.tbl_tipo_documento_usuario
+				WHERE id_tipo_documento = $1`,
+				[id]
+			);
+
+			if (actualRes.rows.length === 0) {
+				throw new Error("Tipo de documento no encontrado");
+			}
+
+			const actual = actualRes.rows[0];
+			const { etapa, prioridad, vigenciaMeses } = this._validarDatosTipoDocumento(datos, true);
+
+			const nombre = datos.nombre !== undefined ? String(datos.nombre).trim() : actual.nombre;
+			const codigo =
+				datos.codigo !== undefined && String(datos.codigo).trim() !== ""
+					? this._normalizarCodigoDocumento(datos.codigo)
+					: actual.codigo;
+
+			const duplicado = await pool.query(
+				`SELECT id_tipo_documento FROM public.tbl_tipo_documento_usuario
+				WHERE (codigo = $1 OR LOWER(nombre) = LOWER($2)) AND id_tipo_documento != $3`,
+				[codigo, nombre, id]
+			);
+			if (duplicado.rows.length > 0) {
+				throw new Error("Ya existe otro tipo de documento con este nombre o código");
+			}
+
+			const result = await pool.query(
+				`UPDATE public.tbl_tipo_documento_usuario
+				SET
+					codigo = $1,
+					nombre = $2,
+					etapa = $3,
+					obligatorio = $4,
+					permite_multiples = $5,
+					requiere_fecha = $6,
+					vigencia_meses = $7,
+					prioridad_alerta = $8,
+					activo = $9,
+					orden = $10,
+					updated_at = CURRENT_TIMESTAMP
+				WHERE id_tipo_documento = $11
+				RETURNING id_tipo_documento, codigo, nombre, etapa, obligatorio,
+					permite_multiples, requiere_fecha, vigencia_meses,
+					prioridad_alerta, activo, orden`,
+				[
+					codigo,
+					nombre,
+					etapa || actual.etapa,
+					datos.obligatorio !== undefined ? Boolean(datos.obligatorio) : actual.obligatorio,
+					datos.permite_multiples !== undefined ? Boolean(datos.permite_multiples) : actual.permite_multiples,
+					datos.requiere_fecha !== undefined ? Boolean(datos.requiere_fecha) : actual.requiere_fecha,
+					vigenciaMeses !== undefined ? vigenciaMeses : actual.vigencia_meses,
+					prioridad || actual.prioridad_alerta,
+					datos.activo !== undefined ? Boolean(datos.activo) : actual.activo,
+					datos.orden !== undefined && datos.orden !== "" ? Number(datos.orden) || 0 : actual.orden,
+					id,
+				]
+			);
+
+			logger.info({ tipoDocId: id }, "Tipo de documento de usuario actualizado");
+			return result.rows[0];
+		} catch (error) {
+			logger.error({ err: error }, "Error al actualizar tipo de documento de usuario");
+			throw error;
+		}
+	}
+
+	async eliminarTipoDocumentoUsuario(id) {
+		try {
+			const enUso = await pool.query(
+				"SELECT COUNT(*)::int AS total FROM public.tbl_usuario_documentos WHERE id_tipo_documento = $1",
+				[id]
+			);
+			if ((enUso.rows[0]?.total || 0) > 0) {
+				throw new Error(
+					"Este tipo de documento tiene archivos o registros asociados. Desactívelo en lugar de eliminarlo"
+				);
+			}
+
+			const result = await pool.query(
+				"DELETE FROM public.tbl_tipo_documento_usuario WHERE id_tipo_documento = $1 RETURNING id_tipo_documento",
+				[id]
+			);
+
+			if (result.rows.length === 0) {
+				throw new Error("Tipo de documento no encontrado");
+			}
+
+			logger.info({ tipoDocId: id }, "Tipo de documento de usuario eliminado");
+			return true;
+		} catch (error) {
+			logger.error({ err: error }, "Error al eliminar tipo de documento de usuario");
+			throw error;
+		}
+	}
 }
 
 module.exports = new ConfiguracionUsuariosService();

@@ -31,7 +31,11 @@ const {
 	obtenerRoles,
 	crearRol,
 	actualizarRol,
-	eliminarRol
+	eliminarRol,
+	obtenerTiposDocumentoUsuario,
+	crearTipoDocumentoUsuario,
+	actualizarTipoDocumentoUsuario,
+	eliminarTipoDocumentoUsuario
 } = require("./configuracion-usuarios.controller");
 
 const configuracionUsuariosRoutes = express.Router();
@@ -83,6 +87,12 @@ configuracionUsuariosRoutes.get("/rol", obtenerRoles);
 configuracionUsuariosRoutes.post("/rol", crearRol);
 configuracionUsuariosRoutes.put("/rol/:id", actualizarRol);
 configuracionUsuariosRoutes.delete("/rol/:id", eliminarRol);
+
+// Rutas para Tipos de Documento de Usuario
+configuracionUsuariosRoutes.get("/tipo-documento-usuario", obtenerTiposDocumentoUsuario);
+configuracionUsuariosRoutes.post("/tipo-documento-usuario", crearTipoDocumentoUsuario);
+configuracionUsuariosRoutes.put("/tipo-documento-usuario/:id", actualizarTipoDocumentoUsuario);
+configuracionUsuariosRoutes.delete("/tipo-documento-usuario/:id", eliminarTipoDocumentoUsuario);
 
 module.exports = { configuracionUsuariosRoutes };
 

@@ -44,7 +44,7 @@ describe("UsuariosService - hashing de contraseñas", () => {
 		// Assert
 		assert.equal(creado.id_usuarios, 50);
 		const insertCall = client.calls.find((c) => c.sql.includes("INSERT INTO usuarios ("));
-		const storedPassword = insertCall.params[25];
+		const storedPassword = insertCall.params[18];
 		assert.equal(isPasswordHashed(storedPassword), true);
 		assert.notEqual(storedPassword, "ClaveTemporal#1");
 		assert.equal(client.hasTransactionCommand("COMMIT"), true);
@@ -88,19 +88,62 @@ describe("UsuariosService - hashing de contraseñas", () => {
 	});
 });
 
-describe("UsuariosService - obtenerAlertasUsuarios (SST y RRHH)", () => {
-	it("clasifica pendientes con prioridad alta/media y excluye usuarios al día", async (t) => {
+describe("UsuariosService - obtenerAlertasUsuarios (Expediente dinámico)", () => {
+	it("clasifica pendientes documentales con prioridad alta/media y excluye usuarios al día", async (t) => {
 		// Arrange
 		const usuarioAlDia = buildUsuarioAlertasRow({ id_usuarios: 1, nombre: "Ana", apellido: "Pérez" });
 		const usuarioConPendientes = buildUsuarioAlertasRow({
 			id_usuarios: 2,
 			nombre: "Luis",
 			apellido: "Ríos",
-			firma_contrato: false,
-			induccion_sst: false,
-			afiliacion_a_beneficiarios: false,
 		});
-		mockPoolQuery(t, async () => ({ rows: [usuarioAlDia, usuarioConPendientes] }));
+		const tipos = [
+			{
+				id_tipo_documento: 1,
+				codigo: "contrato_firmado",
+				nombre: "Contrato firmado",
+				etapa: "INGRESO",
+				obligatorio: true,
+				permite_multiples: false,
+				vigencia_meses: null,
+				prioridad_alerta: "alta",
+				activo: true,
+			},
+			{
+				id_tipo_documento: 2,
+				codigo: "induccion_sst",
+				nombre: "Inducción SST",
+				etapa: "INGRESO",
+				obligatorio: true,
+				permite_multiples: false,
+				vigencia_meses: null,
+				prioridad_alerta: "alta",
+				activo: true,
+			},
+			{
+				id_tipo_documento: 3,
+				codigo: "carnet",
+				nombre: "Carnet",
+				etapa: "INGRESO",
+				obligatorio: true,
+				permite_multiples: false,
+				vigencia_meses: null,
+				prioridad_alerta: "media",
+				activo: true,
+			},
+		];
+		const documentos = [
+			{ id_documento: 1, id_usuarios: 1, id_tipo_documento: 1, ruta_archivo: "usuarios/1/a.pdf", es_vigente: true },
+			{ id_documento: 2, id_usuarios: 1, id_tipo_documento: 2, ruta_archivo: "usuarios/1/b.pdf", es_vigente: true },
+			{ id_documento: 3, id_usuarios: 1, id_tipo_documento: 3, ruta_archivo: "usuarios/1/c.pdf", es_vigente: true },
+		];
+
+		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("FROM public.usuarios u")) return { rows: [usuarioAlDia, usuarioConPendientes] };
+			if (sql.includes("FROM public.tbl_tipo_documento_usuario")) return { rows: tipos };
+			if (sql.includes("FROM public.tbl_usuario_documentos")) return { rows: documentos };
+			return { rows: [] };
+		});
 
 		// Act
 		const alertas = await usuariosService.obtenerAlertasUsuarios();
@@ -113,9 +156,9 @@ describe("UsuariosService - obtenerAlertasUsuarios (SST y RRHH)", () => {
 		assert.deepEqual(
 			alertas[0].pendientes.map((p) => ({ tipo: p.tipo, prioridad: p.prioridad })),
 			[
-				{ tipo: "firma_contrato", prioridad: "alta" },
+				{ tipo: "contrato_firmado", prioridad: "alta" },
 				{ tipo: "induccion_sst", prioridad: "alta" },
-				{ tipo: "afiliacion_beneficiarios", prioridad: "media" },
+				{ tipo: "carnet", prioridad: "media" },
 			]
 		);
 	});

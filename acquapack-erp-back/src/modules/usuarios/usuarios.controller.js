@@ -1,4 +1,5 @@
 const usuariosService = require("./usuarios.service");
+const usuariosDocumentosService = require("./usuarios-documentos.service");
 const { logger } = require("../../common/logger");
 
 /**
@@ -206,6 +207,158 @@ async function obtenerAlertasUsuarios(req, res) {
 	}
 }
 
+/**
+ * Obtiene el expediente documental completo de un usuario
+ */
+async function obtenerExpedienteUsuario(req, res) {
+	try {
+		const idUsuario = parseInt(req.params.id, 10);
+		if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
+			return res.status(400).json({ error: "ID inválido", message: "El ID de usuario es inválido" });
+		}
+
+		const expediente = await usuariosDocumentosService.obtenerExpedienteUsuario(idUsuario);
+		res.json({
+			success: true,
+			...expediente
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en obtenerExpedienteUsuario controller");
+		if (error.message === "Usuario no encontrado") {
+			return res.status(404).json({ error: "Usuario no encontrado", message: error.message });
+		}
+		res.status(500).json({ error: "Error interno del servidor", message: error.message });
+	}
+}
+
+/**
+ * Registra un nuevo documento/fecha/archivo en el expediente de un usuario
+ */
+async function registrarDocumentoUsuario(req, res) {
+	try {
+		const idUsuario = parseInt(req.params.id, 10);
+		if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
+			return res.status(400).json({ error: "ID inválido", message: "El ID de usuario es inválido" });
+		}
+
+		const idUsuarioSubio = req.user?.id || null;
+		const documento = await usuariosDocumentosService.registrarDocumentoUsuario(
+			idUsuario,
+			req.body || {},
+			req.file || null,
+			idUsuarioSubio
+		);
+
+		res.status(201).json({
+			success: true,
+			message: "Documento registrado exitosamente",
+			documento
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en registrarDocumentoUsuario controller");
+		if (error.message === "Usuario no encontrado" || error.message === "Tipo de documento no encontrado") {
+			return res.status(404).json({ error: "No encontrado", message: error.message });
+		}
+		if (
+			error.message.includes("obligatorio") ||
+			error.message.includes("Debe adjuntar")
+		) {
+			return res.status(400).json({ error: "Error de validación", message: error.message });
+		}
+		res.status(500).json({ error: "Error interno del servidor", message: error.message });
+	}
+}
+
+/**
+ * Actualiza metadatos o adjunta/reemplaza archivo en un documento existente del expediente
+ */
+async function actualizarDocumentoUsuario(req, res) {
+	try {
+		const idUsuario = parseInt(req.params.id, 10);
+		const idDocumento = parseInt(req.params.docId, 10);
+		if (!Number.isInteger(idUsuario) || idUsuario <= 0 || !Number.isInteger(idDocumento) || idDocumento <= 0) {
+			return res.status(400).json({ error: "ID inválido", message: "Los parámetros de ruta son inválidos" });
+		}
+
+		const idUsuarioSubio = req.user?.id || null;
+		const documento = await usuariosDocumentosService.actualizarDocumentoUsuario(
+			idUsuario,
+			idDocumento,
+			req.body || {},
+			req.file || null,
+			idUsuarioSubio
+		);
+
+		res.json({
+			success: true,
+			message: "Documento actualizado exitosamente",
+			documento
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en actualizarDocumentoUsuario controller");
+		if (error.message === "Documento no encontrado") {
+			return res.status(404).json({ error: "No encontrado", message: error.message });
+		}
+		res.status(500).json({ error: "Error interno del servidor", message: error.message });
+	}
+}
+
+/**
+ * Descarga o previsualiza un archivo del expediente (protegido por JWT)
+ */
+async function descargarArchivoDocumento(req, res) {
+	try {
+		const idUsuario = parseInt(req.params.id, 10);
+		const idDocumento = parseInt(req.params.docId, 10);
+		if (!Number.isInteger(idUsuario) || idUsuario <= 0 || !Number.isInteger(idDocumento) || idDocumento <= 0) {
+			return res.status(400).json({ error: "ID inválido", message: "Los parámetros de ruta son inválidos" });
+		}
+
+		const archivo = await usuariosDocumentosService.obtenerArchivoDocumento(idUsuario, idDocumento);
+		const disposition = req.query.download === "1" ? "attachment" : "inline";
+		const safeName = String(archivo.nombre_original).replace(/["\r\n]/g, "_");
+
+		res.setHeader("Content-Type", archivo.mime_type);
+		res.setHeader("Content-Disposition", `${disposition}; filename="${safeName}"`);
+		return res.sendFile(archivo.absolutePath);
+	} catch (error) {
+		logger.error({ err: error }, "Error en descargarArchivoDocumento controller");
+		if (
+			error.message === "Documento no encontrado" ||
+			error.message === "Este registro aún no tiene un archivo adjunto" ||
+			error.message === "El archivo físico no existe en el servidor"
+		) {
+			return res.status(404).json({ error: "Archivo no encontrado", message: error.message });
+		}
+		res.status(500).json({ error: "Error interno del servidor", message: error.message });
+	}
+}
+
+/**
+ * Elimina un registro documental del expediente
+ */
+async function eliminarDocumentoUsuario(req, res) {
+	try {
+		const idUsuario = parseInt(req.params.id, 10);
+		const idDocumento = parseInt(req.params.docId, 10);
+		if (!Number.isInteger(idUsuario) || idUsuario <= 0 || !Number.isInteger(idDocumento) || idDocumento <= 0) {
+			return res.status(400).json({ error: "ID inválido", message: "Los parámetros de ruta son inválidos" });
+		}
+
+		await usuariosDocumentosService.eliminarDocumentoUsuario(idUsuario, idDocumento);
+		res.json({
+			success: true,
+			message: "Documento eliminado exitosamente"
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en eliminarDocumentoUsuario controller");
+		if (error.message === "Documento no encontrado") {
+			return res.status(404).json({ error: "No encontrado", message: error.message });
+		}
+		res.status(500).json({ error: "Error interno del servidor", message: error.message });
+	}
+}
+
 module.exports = {
 	crearUsuario,
 	obtenerCatalogos,
@@ -213,6 +366,11 @@ module.exports = {
 	obtenerUsuarioPorId,
 	actualizarEstadoUsuario,
 	actualizarUsuario,
-	obtenerAlertasUsuarios
+	obtenerAlertasUsuarios,
+	obtenerExpedienteUsuario,
+	registrarDocumentoUsuario,
+	actualizarDocumentoUsuario,
+	descargarArchivoDocumento,
+	eliminarDocumentoUsuario
 };
 

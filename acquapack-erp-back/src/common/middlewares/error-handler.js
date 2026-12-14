@@ -6,11 +6,19 @@ function errorHandler(err, _req, res, _next) {
 		return res.status(400).json({ error: "ValidationError", issues: err.issues });
 	}
 
-	if (err && (err.name === "MulterError" || err.message === "Solo se permiten archivos PDF")) {
+	if (
+		err &&
+		(err.name === "MulterError" ||
+			err.message === "Solo se permiten archivos PDF" ||
+			err.message === "Solo se permiten archivos PDF o imágenes (JPG, PNG, WEBP)")
+	) {
 		return res.status(400).json({
 			success: false,
 			error: "Archivo inválido",
-			message: err.code === "LIMIT_FILE_SIZE" ? "El archivo excede el tamaño máximo permitido (5MB)" : err.message,
+			message:
+				err.code === "LIMIT_FILE_SIZE"
+					? "El archivo excede el tamaño máximo permitido"
+					: err.message,
 		});
 	}
 

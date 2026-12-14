@@ -639,56 +639,51 @@ model turno {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model usuarios {
-  id_usuarios                                   Int                   @id @default(autoincrement())
-  id_tipo_identificacion                        Int?
-  documento                                     String?               @db.VarChar(150)
-  nombre                                        String?               @db.VarChar(200)
-  apellido                                      String?               @db.VarChar(200)
-  dia_ingreso                                   DateTime?             @db.Date
-  id_tipo_contrato                              Int?
-  id_estado_civil                               Int?
-  id_arl                                        Int?
-  arl_fecha_ingreso                             DateTime?             @db.Date
-  id_eps                                        Int?
-  eps_fecha_ingreso                             DateTime?             @db.Date
-  id_caja_compensacion                          Int?
-  id_fondo_pensiones                            Int?
-  induccion_sst                                 Boolean?
-  induccion_puesto_trabajo                      Boolean?
-  afiliacion_a_beneficiarios                    Boolean?
-  nombre_contacto                               String?               @db.VarChar(300)
-  telefono_contacto                             String?               @db.VarChar(200)
-  direccion                                     String?               @db.VarChar
-  celular                                       String?               @db.VarChar(200)
-  correo_electronico                            String?               @db.VarChar(250)
-  firma_reglamento_interno_trabajo              Boolean?
-  firma_elementos_proteccion                    Boolean?
-  firma_contrato                                Boolean?
-  fecha_nacimiento                              DateTime?             @db.Date
-  password                                      String?               @db.VarChar(200)
-  id_estado                                     Int?
-  entregas_dotaciones                           entregas_dotaciones[]
-  facturas                                      facturas[]
-  movimiento_caja                               movimiento_caja[]
-  nomina_nomina_id_usuario_creadorTousuarios    nomina[]              @relation("nomina_id_usuario_creadorTousuarios")
-  nomina_nomina_id_usuario_trabajadorTousuarios nomina[]              @relation("nomina_id_usuario_trabajadorTousuarios")
-  notas_notas_id_usuarioTousuarios              notas[]               @relation("notas_id_usuarioTousuarios")
-  notas_notas_id_usuario_creadorTousuarios      notas[]               @relation("notas_id_usuario_creadorTousuarios")
-  produccion                                    produccion[]
-  salidas                                       salidas[]
-  tallas_empleados                              tallas_empleados[]
-  tareas_tareas_id_usuario_creadorTousuarios    tareas[]              @relation("tareas_id_usuario_creadorTousuarios")
-  tareas_tareas_id_usuariosTousuarios           tareas[]              @relation("tareas_id_usuariosTousuarios")
-  arl                                           arl?                  @relation(fields: [id_arl], references: [id_arl], onDelete: NoAction, onUpdate: NoAction, map: "id_arl")
-  caja_compensacion                             caja_compensacion?    @relation(fields: [id_caja_compensacion], references: [id_caja_compensacion], onDelete: NoAction, onUpdate: NoAction, map: "id_caja_compensacion")
-  eps                                           eps?                  @relation(fields: [id_eps], references: [id_eps], onDelete: NoAction, onUpdate: NoAction, map: "id_eps")
-  estado                                        estado?               @relation(fields: [id_estado], references: [id_estado], onDelete: NoAction, onUpdate: NoAction, map: "id_estado")
-  estado_civil                                  estado_civil?         @relation(fields: [id_estado_civil], references: [id_estado_civil], onDelete: NoAction, onUpdate: NoAction, map: "id_estado_civil")
-  fondo_pensiones                               fondo_pensiones?      @relation(fields: [id_fondo_pensiones], references: [id_fondo_pensiones], onDelete: NoAction, onUpdate: NoAction, map: "id_fondo_pensiones")
-  tipo_contrato                                 tipo_contrato?        @relation(fields: [id_tipo_contrato], references: [id_tipo_contrato], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_contrato")
-  tipo_identificacion                           tipo_identificacion?  @relation(fields: [id_tipo_identificacion], references: [id_tipo_identificacion], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_identificacion")
-  usuarios_x_rol                                usuarios_x_rol[]
-  vacaciones                                    vacaciones[]
+  id_usuarios                                       Int                      @id @default(autoincrement())
+  id_tipo_identificacion                            Int?
+  documento                                         String?                  @db.VarChar(150)
+  nombre                                            String?                  @db.VarChar(200)
+  apellido                                          String?                  @db.VarChar(200)
+  dia_ingreso                                       DateTime?                @db.Date
+  fecha_egreso                                      DateTime?                @db.Date
+  id_tipo_contrato                                  Int?
+  id_estado_civil                                   Int?
+  id_arl                                            Int?
+  id_eps                                            Int?
+  id_caja_compensacion                              Int?
+  id_fondo_pensiones                                Int?
+  nombre_contacto                                   String?                  @db.VarChar(300)
+  telefono_contacto                                 String?                  @db.VarChar(200)
+  direccion                                         String?                  @db.VarChar
+  celular                                           String?                  @db.VarChar(200)
+  correo_electronico                                String?                  @db.VarChar(250)
+  fecha_nacimiento                                  DateTime?                @db.Date
+  password                                          String?                  @db.VarChar(200)
+  id_estado                                         Int?
+  entregas_dotaciones                               entregas_dotaciones[]
+  facturas                                          facturas[]
+  movimiento_caja                                   movimiento_caja[]
+  nomina_nomina_id_usuario_creadorTousuarios        nomina[]                 @relation("nomina_id_usuario_creadorTousuarios")
+  nomina_nomina_id_usuario_trabajadorTousuarios     nomina[]                 @relation("nomina_id_usuario_trabajadorTousuarios")
+  notas_notas_id_usuarioTousuarios                  notas[]                  @relation("notas_id_usuarioTousuarios")
+  notas_notas_id_usuario_creadorTousuarios          notas[]                  @relation("notas_id_usuario_creadorTousuarios")
+  produccion                                        produccion[]
+  salidas                                           salidas[]
+  tallas_empleados                                  tallas_empleados[]
+  tareas_tareas_id_usuario_creadorTousuarios        tareas[]                 @relation("tareas_id_usuario_creadorTousuarios")
+  tareas_tareas_id_usuariosTousuarios               tareas[]                 @relation("tareas_id_usuariosTousuarios")
+  tbl_usuario_documentos_usuario                    tbl_usuario_documentos[] @relation("tbl_usuario_documentos_id_usuariosTousuarios")
+  tbl_usuario_documentos_subio                      tbl_usuario_documentos[] @relation("tbl_usuario_documentos_id_usuario_subioTousuarios")
+  arl                                               arl?                     @relation(fields: [id_arl], references: [id_arl], onDelete: NoAction, onUpdate: NoAction, map: "id_arl")
+  caja_compensacion                                 caja_compensacion?       @relation(fields: [id_caja_compensacion], references: [id_caja_compensacion], onDelete: NoAction, onUpdate: NoAction, map: "id_caja_compensacion")
+  eps                                               eps?                     @relation(fields: [id_eps], references: [id_eps], onDelete: NoAction, onUpdate: NoAction, map: "id_eps")
+  estado                                            estado?                  @relation(fields: [id_estado], references: [id_estado], onDelete: NoAction, onUpdate: NoAction, map: "id_estado")
+  estado_civil                                      estado_civil?            @relation(fields: [id_estado_civil], references: [id_estado_civil], onDelete: NoAction, onUpdate: NoAction, map: "id_estado_civil")
+  fondo_pensiones                                   fondo_pensiones?         @relation(fields: [id_fondo_pensiones], references: [id_fondo_pensiones], onDelete: NoAction, onUpdate: NoAction, map: "id_fondo_pensiones")
+  tipo_contrato                                     tipo_contrato?           @relation(fields: [id_tipo_contrato], references: [id_tipo_contrato], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_contrato")
+  tipo_identificacion                               tipo_identificacion?     @relation(fields: [id_tipo_identificacion], references: [id_tipo_identificacion], onDelete: NoAction, onUpdate: NoAction, map: "id_tipo_identificacion")
+  usuarios_x_rol                                    usuarios_x_rol[]
+  vacaciones                                        vacaciones[]
 }
 
 model usuarios_x_rol {
@@ -741,5 +736,46 @@ model tbl_paros {
   hora_paro     DateTime  @db.Time(6)
   hora_fin_paro DateTime? @db.Time(6)
   maquinas      maquinas  @relation(fields: [id_maquina], references: [id_maquina], onDelete: NoAction, onUpdate: NoAction, map: "fk_paro_maquina")
+}
+
+model tbl_tipo_documento_usuario {
+  id_tipo_documento      Int                      @id @default(autoincrement())
+  codigo                 String                   @unique @db.VarChar(80)
+  nombre                 String                   @db.VarChar(150)
+  etapa                  String                   @default("INGRESO") @db.VarChar(20)
+  obligatorio            Boolean                  @default(true)
+  permite_multiples      Boolean                  @default(false)
+  requiere_fecha         Boolean                  @default(false)
+  vigencia_meses         Int?
+  prioridad_alerta       String                   @default("alta") @db.VarChar(15)
+  activo                 Boolean                  @default(true)
+  orden                  Int                      @default(0)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  tbl_usuario_documentos tbl_usuario_documentos[]
+}
+
+model tbl_usuario_documentos {
+  id_documento                Int                        @id @default(autoincrement())
+  id_usuarios                 Int
+  id_tipo_documento           Int
+  nombre_original             String?                    @db.VarChar(255)
+  ruta_archivo                String?                    @db.Text
+  mime_type                   String?                    @db.VarChar(120)
+  tamano_bytes                Int?
+  fecha_documento             DateTime?                  @db.Date
+  fecha_vencimiento           DateTime?                  @db.Date
+  periodo                     String?                    @db.VarChar(40)
+  observaciones               String?                    @db.Text
+  es_vigente                  Boolean                    @default(true)
+  id_usuario_subio            Int?
+  fecha_subida                DateTime                   @default(now()) @db.Timestamptz(6)
+  usuario                     usuarios                   @relation("tbl_usuario_documentos_id_usuariosTousuarios", fields: [id_usuarios], references: [id_usuarios], onDelete: Cascade, onUpdate: NoAction, map: "fk_usuario_doc_usuario")
+  tipo_documento              tbl_tipo_documento_usuario @relation(fields: [id_tipo_documento], references: [id_tipo_documento], onDelete: Restrict, onUpdate: NoAction, map: "fk_usuario_doc_tipo")
+  usuario_subio               usuarios?                  @relation("tbl_usuario_documentos_id_usuario_subioTousuarios", fields: [id_usuario_subio], references: [id_usuarios], onDelete: SetNull, onUpdate: NoAction, map: "fk_usuario_doc_subio")
+
+  @@index([id_usuarios], map: "idx_usuario_doc_usuario")
+  @@index([id_tipo_documento], map: "idx_usuario_doc_tipo")
+  @@index([id_usuarios, id_tipo_documento, es_vigente], map: "idx_usuario_doc_vigente")
 }
 

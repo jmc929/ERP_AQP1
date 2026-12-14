@@ -21,6 +21,7 @@ import GestionarClientes from "./pages/GestionarClientes";
 import CrearUsuarios from "./pages/CrearUsuarios";
 import VerUsuarios from "./pages/VerUsuarios";
 import EditarUsuarios from "./pages/EditarUsuarios";
+import ExpedienteUsuario from "./pages/ExpedienteUsuario";
 import ConfiguracionUsuarios from "./pages/ConfiguracionUsuarios";
 import ConfiguracionProveedores from "./pages/ConfiguracionProveedores";
 import ConfiguracionClientes from "./pages/ConfiguracionClientes";
@@ -94,6 +95,7 @@ const App = () => {
               <Route path="usuarios/crear-usuarios" element={<CrearUsuarios />} />
               <Route path="usuarios/ver-usuarios" element={<VerUsuarios />} />
               <Route path="usuarios/editar-usuarios/:id" element={<EditarUsuarios />} />
+              <Route path="usuarios/expediente/:id" element={<ExpedienteUsuario />} />
               <Route path="usuarios/configuracion" element={<ConfiguracionUsuarios />} />
               <Route path="gestion-tareas" element={<GestionTareas />} />
               <Route path="inventario/gestionar-bodegas" element={<GestionarBodegas />} />

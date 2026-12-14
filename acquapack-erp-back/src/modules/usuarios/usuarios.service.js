@@ -1,6 +1,7 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
 const { hashPassword } = require("../../common/security/password");
+const usuariosDocumentosService = require("./usuarios-documentos.service");
 
 /**
  * Servicio para operaciones relacionadas con usuarios
@@ -57,28 +58,21 @@ class UsuariosService {
 					fecha_nacimiento,
 					id_estado_civil,
 					dia_ingreso,
+					fecha_egreso,
 					id_tipo_contrato,
 					id_arl,
-					arl_fecha_ingreso,
 					id_eps,
-					eps_fecha_ingreso,
 					id_caja_compensacion,
 					id_fondo_pensiones,
-					induccion_sst,
-					induccion_puesto_trabajo,
-					afiliacion_a_beneficiarios,
 					nombre_contacto,
 					telefono_contacto,
 					direccion,
 					celular,
 					correo_electronico,
-					firma_reglamento_interno_trabajo,
-					firma_elementos_proteccion,
-					firma_contrato,
 					password,
 					id_estado
 				) VALUES (
-					$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
+					$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 				) RETURNING id_usuarios, documento, nombre, apellido, correo_electronico
 			`;
 
@@ -92,24 +86,17 @@ class UsuariosService {
 				datosUsuario.fecha_nacimiento || null,
 				datosUsuario.id_estado_civil || null,
 				datosUsuario.dia_ingreso || null,
+				datosUsuario.fecha_egreso || null,
 				datosUsuario.id_tipo_contrato || null,
 				datosUsuario.id_arl || null,
-				datosUsuario.arl_fecha_ingreso || null,
 				datosUsuario.id_eps || null,
-				datosUsuario.eps_fecha_ingreso || null,
 				datosUsuario.id_caja_compensacion || null,
 				datosUsuario.id_fondo_pensiones || null,
-				datosUsuario.induccion_sst || false,
-				datosUsuario.induccion_puesto_trabajo || false,
-				datosUsuario.afiliacion_a_beneficiarios || false,
 				datosUsuario.nombre_contacto || null,
 				datosUsuario.telefono_contacto || null,
 				datosUsuario.direccion || null,
 				datosUsuario.celular || null,
 				datosUsuario.correo_electronico || null,
-				datosUsuario.firma_reglamento_interno_trabajo || false,
-				datosUsuario.firma_elementos_proteccion || false,
-				datosUsuario.firma_contrato || false,
 				passwordHasheado,
 				datosUsuario.id_estado || 1 // Por defecto "Activo"
 			];
@@ -221,6 +208,7 @@ class UsuariosService {
 					u.nombre,
 					u.apellido,
 					u.correo_electronico,
+					u.fecha_egreso,
 					u.id_estado,
 					e.nombre as estado_nombre,
 					COALESCE(
@@ -236,7 +224,7 @@ class UsuariosService {
 				LEFT JOIN public.estado e ON u.id_estado = e.id_estado
 				LEFT JOIN public.usuarios_x_rol uxr ON u.id_usuarios = uxr.id_usuarios
 				LEFT JOIN public.rol r ON uxr.id_rol = r.id_rol
-				GROUP BY u.id_usuarios, u.documento, u.nombre, u.apellido, u.correo_electronico, u.id_estado, e.nombre
+				GROUP BY u.id_usuarios, u.documento, u.nombre, u.apellido, u.correo_electronico, u.fecha_egreso, u.id_estado, e.nombre
 				ORDER BY u.nombre, u.apellido
 			`;
 
@@ -330,12 +318,22 @@ class UsuariosService {
 	 */
 	async actualizarEstadoUsuario(idUsuario, idEstado) {
 		try {
-			const query = `
-				UPDATE public.usuarios 
-				SET id_estado = $1 
-				WHERE id_usuarios = $2
-				RETURNING id_usuarios, documento, nombre, apellido, id_estado
-			`;
+			const estadoRes = await pool.query(
+				"SELECT nombre FROM public.estado WHERE id_estado = $1",
+				[idEstado]
+			);
+			const estadoNombre = estadoRes.rows[0]?.nombre || null;
+			const esActivo = usuariosDocumentosService.esUsuarioActivo(estadoNombre);
+
+			const query = esActivo
+				? `UPDATE public.usuarios
+					SET id_estado = $1, fecha_egreso = NULL
+					WHERE id_usuarios = $2
+					RETURNING id_usuarios, documento, nombre, apellido, id_estado, fecha_egreso`
+				: `UPDATE public.usuarios
+					SET id_estado = $1, fecha_egreso = COALESCE(fecha_egreso, CURRENT_DATE)
+					WHERE id_usuarios = $2
+					RETURNING id_usuarios, documento, nombre, apellido, id_estado, fecha_egreso`;
 
 			const result = await pool.query(query, [idEstado, idUsuario]);
 
@@ -343,7 +341,7 @@ class UsuariosService {
 				throw new Error("Usuario no encontrado");
 			}
 
-			logger.info({ idUsuario, idEstado }, "Estado de usuario actualizado");
+			logger.info({ idUsuario, idEstado, esActivo }, "Estado de usuario actualizado");
 
 			return result.rows[0];
 		} catch (error) {
@@ -401,22 +399,14 @@ class UsuariosService {
 				dia_ingreso: datosUsuario.dia_ingreso,
 				id_tipo_contrato: datosUsuario.id_tipo_contrato,
 				id_arl: datosUsuario.id_arl,
-				arl_fecha_ingreso: datosUsuario.arl_fecha_ingreso,
 				id_eps: datosUsuario.id_eps,
-				eps_fecha_ingreso: datosUsuario.eps_fecha_ingreso,
 				id_caja_compensacion: datosUsuario.id_caja_compensacion,
 				id_fondo_pensiones: datosUsuario.id_fondo_pensiones,
-				induccion_sst: datosUsuario.induccion_sst,
-				induccion_puesto_trabajo: datosUsuario.induccion_puesto_trabajo,
-				afiliacion_a_beneficiarios: datosUsuario.afiliacion_a_beneficiarios,
 				nombre_contacto: datosUsuario.nombre_contacto,
 				telefono_contacto: datosUsuario.telefono_contacto,
 				direccion: datosUsuario.direccion,
 				celular: datosUsuario.celular,
 				correo_electronico: datosUsuario.correo_electronico,
-				firma_reglamento_interno_trabajo: datosUsuario.firma_reglamento_interno_trabajo,
-				firma_elementos_proteccion: datosUsuario.firma_elementos_proteccion,
-				firma_contrato: datosUsuario.firma_contrato,
 				id_estado: datosUsuario.id_estado
 			};
 
@@ -431,6 +421,13 @@ class UsuariosService {
 					valores.push(valor);
 					contador++;
 				}
+			}
+
+			// Permitir establecer o limpiar explícitamente fecha_egreso
+			if (datosUsuario.fecha_egreso !== undefined) {
+				campos.push(`fecha_egreso = $${contador}`);
+				valores.push(datosUsuario.fecha_egreso || null);
+				contador++;
 			}
 
 			if (campos.length === 0) {
@@ -484,100 +481,52 @@ class UsuariosService {
 	}
 
 	/**
-	 * Obtiene las alertas/pendientes de todos los usuarios
+	 * Obtiene las alertas/pendientes documentales de todos los usuarios
+	 * calculadas dinámicamente desde tbl_tipo_documento_usuario y tbl_usuario_documentos.
 	 * @returns {Promise<Array>} Lista de alertas por usuario
 	 */
 	async obtenerAlertasUsuarios() {
 		try {
-			const query = `
-				SELECT 
-					u.id_usuarios,
-					u.documento,
-					u.nombre,
-					u.apellido,
-					u.induccion_sst,
-					u.induccion_puesto_trabajo,
-					u.afiliacion_a_beneficiarios,
-					u.firma_reglamento_interno_trabajo,
-					u.firma_elementos_proteccion,
-					u.firma_contrato,
-					u.arl_fecha_ingreso,
-					u.eps_fecha_ingreso,
-					u.dia_ingreso
-				FROM public.usuarios u
-				WHERE u.id_estado IN (
-					SELECT id_estado FROM public.estado 
-					WHERE nombre ILIKE '%activo%' AND (modulo = 'Usuarios' OR modulo = 'Global')
-				)
-				ORDER BY u.nombre, u.apellido
-			`;
+			const [usuariosRes, tiposRes, docsRes] = await Promise.all([
+				pool.query(
+					`SELECT
+						u.id_usuarios,
+						u.documento,
+						u.nombre,
+						u.apellido,
+						u.dia_ingreso,
+						u.fecha_egreso,
+						u.id_estado,
+						e.nombre AS estado_nombre
+					FROM public.usuarios u
+					LEFT JOIN public.estado e ON u.id_estado = e.id_estado
+					ORDER BY u.nombre, u.apellido`
+				),
+				pool.query(
+					`SELECT
+						id_tipo_documento, codigo, nombre, etapa, obligatorio,
+						permite_multiples, requiere_fecha, vigencia_meses,
+						prioridad_alerta, activo, orden
+					FROM public.tbl_tipo_documento_usuario
+					WHERE activo = true
+					ORDER BY orden ASC, nombre ASC`
+				),
+				pool.query(
+					`SELECT
+						id_documento, id_usuarios, id_tipo_documento,
+						ruta_archivo, fecha_documento, fecha_vencimiento,
+						es_vigente, fecha_subida
+					FROM public.tbl_usuario_documentos
+					WHERE es_vigente = true`
+				),
+			]);
 
-			const result = await pool.query(query);
-			
-			// Procesar alertas para cada usuario
-			const alertas = result.rows.map(usuario => {
-				const pendientes = [];
-				
-				// Verificar firmas y documentos pendientes
-				if (!usuario.firma_contrato) {
-					pendientes.push({
-						tipo: 'firma_contrato',
-						mensaje: 'Falta firma de contrato',
-						prioridad: 'alta'
-					});
-				}
-				
-				if (!usuario.firma_reglamento_interno_trabajo) {
-					pendientes.push({
-						tipo: 'firma_reglamento',
-						mensaje: 'Falta firma de reglamento interno de trabajo',
-						prioridad: 'alta'
-					});
-				}
-				
-				if (!usuario.firma_elementos_proteccion) {
-					pendientes.push({
-						tipo: 'firma_elementos',
-						mensaje: 'Falta firma de elementos de protección',
-						prioridad: 'alta'
-					});
-				}
-				
-				if (!usuario.induccion_sst) {
-					pendientes.push({
-						tipo: 'induccion_sst',
-						mensaje: 'Falta inducción de SST',
-						prioridad: 'alta'
-					});
-				}
-				
-				if (!usuario.induccion_puesto_trabajo) {
-					pendientes.push({
-						tipo: 'induccion_puesto',
-						mensaje: 'Falta inducción de puesto de trabajo',
-						prioridad: 'media'
-					});
-				}
-				
-				if (!usuario.afiliacion_a_beneficiarios) {
-					pendientes.push({
-						tipo: 'afiliacion_beneficiarios',
-						mensaje: 'Falta afiliación a beneficiarios',
-						prioridad: 'media'
-					});
-				}
-				
-				return {
-					id_usuarios: usuario.id_usuarios,
-					documento: usuario.documento,
-					nombre: usuario.nombre,
-					apellido: usuario.apellido,
-					nombre_completo: `${usuario.nombre} ${usuario.apellido}`,
-					pendientes: pendientes,
-					total_pendientes: pendientes.length
-				};
-			}).filter(usuario => usuario.total_pendientes > 0); // Solo usuarios con pendientes
-			
+			const alertas = usuariosDocumentosService.evaluarAlertasExpediente({
+				usuarios: usuariosRes.rows,
+				tipos: tiposRes.rows,
+				documentos: docsRes.rows,
+			});
+
 			logger.info({ total_alertas: alertas.length }, "Alertas de usuarios obtenidas exitosamente");
 			return alertas;
 		} catch (error) {

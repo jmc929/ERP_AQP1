@@ -953,6 +953,112 @@ async function eliminarRol(req, res) {
 	}
 }
 
+// ========== TIPOS DE DOCUMENTO DE USUARIO ==========
+
+async function obtenerTiposDocumentoUsuario(req, res) {
+	try {
+		const incluirInactivos = req.query.incluir_inactivos !== "false";
+		const tiposDocumento = await configuracionUsuariosService.obtenerTiposDocumentoUsuario(incluirInactivos);
+		res.json({
+			success: true,
+			tiposDocumento
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en obtenerTiposDocumentoUsuario controller");
+		res.status(500).json({
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
+async function crearTipoDocumentoUsuario(req, res) {
+	try {
+		const tipoDocumento = await configuracionUsuariosService.crearTipoDocumentoUsuario(req.body || {});
+		res.status(201).json({
+			success: true,
+			message: "Tipo de documento creado exitosamente",
+			tipoDocumento
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en crearTipoDocumentoUsuario controller");
+		if (
+			error.message.includes("obligatorio") ||
+			error.message.includes("etapa debe ser") ||
+			error.message.includes("prioridad") ||
+			error.message.includes("vigencia") ||
+			error.message.includes("código válido")
+		) {
+			return res.status(400).json({ error: "Error de validación", message: error.message });
+		}
+		if (error.message.includes("Ya existe")) {
+			return res.status(409).json({ error: "Tipo duplicado", message: error.message });
+		}
+		res.status(500).json({
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
+async function actualizarTipoDocumentoUsuario(req, res) {
+	try {
+		const { id } = req.params;
+		const tipoDocumento = await configuracionUsuariosService.actualizarTipoDocumentoUsuario(
+			parseInt(id, 10),
+			req.body || {}
+		);
+		res.json({
+			success: true,
+			message: "Tipo de documento actualizado exitosamente",
+			tipoDocumento
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en actualizarTipoDocumentoUsuario controller");
+		if (error.message === "Tipo de documento no encontrado") {
+			return res.status(404).json({ error: "No encontrado", message: error.message });
+		}
+		if (
+			error.message.includes("obligatorio") ||
+			error.message.includes("etapa debe ser") ||
+			error.message.includes("prioridad") ||
+			error.message.includes("vigencia")
+		) {
+			return res.status(400).json({ error: "Error de validación", message: error.message });
+		}
+		if (error.message.includes("Ya existe")) {
+			return res.status(409).json({ error: "Tipo duplicado", message: error.message });
+		}
+		res.status(500).json({
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
+async function eliminarTipoDocumentoUsuario(req, res) {
+	try {
+		const { id } = req.params;
+		await configuracionUsuariosService.eliminarTipoDocumentoUsuario(parseInt(id, 10));
+		res.json({
+			success: true,
+			message: "Tipo de documento eliminado exitosamente"
+		});
+	} catch (error) {
+		logger.error({ err: error }, "Error en eliminarTipoDocumentoUsuario controller");
+		if (error.message === "Tipo de documento no encontrado") {
+			return res.status(404).json({ error: "No encontrado", message: error.message });
+		}
+		if (error.message.includes("tiene archivos o registros asociados")) {
+			return res.status(409).json({ error: "Tipo en uso", message: error.message });
+		}
+		res.status(500).json({
+			error: "Error interno del servidor",
+			message: error.message
+		});
+	}
+}
+
 module.exports = {
 	obtenerTiposIdentificacion,
 	crearTipoIdentificacion,
@@ -985,6 +1091,10 @@ module.exports = {
 	obtenerRoles,
 	crearRol,
 	actualizarRol,
-	eliminarRol
+	eliminarRol,
+	obtenerTiposDocumentoUsuario,
+	crearTipoDocumentoUsuario,
+	actualizarTipoDocumentoUsuario,
+	eliminarTipoDocumentoUsuario
 };
 

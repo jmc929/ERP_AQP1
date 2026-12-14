@@ -57,27 +57,18 @@ const EditarUsuarios = () => {
 
   // Datos del Contrato
   const [diaIngreso, setDiaIngreso] = useState("");
+  const [fechaEgreso, setFechaEgreso] = useState("");
   const [idTipoContrato, setIdTipoContrato] = useState("");
 
   // Seguridad Social
   const [idEps, setIdEps] = useState("");
-  const [epsFechaIngreso, setEpsFechaIngreso] = useState("");
   const [idArl, setIdArl] = useState("");
-  const [arlFechaIngreso, setArlFechaIngreso] = useState("");
   const [idFondoPensiones, setIdFondoPensiones] = useState("");
   const [idCajaCompensacion, setIdCajaCompensacion] = useState("");
 
   // Contacto de Emergencia
   const [nombreContacto, setNombreContacto] = useState("");
   const [telefonoContacto, setTelefonoContacto] = useState("");
-
-  // Lista de Chequeo
-  const [induccionSst, setInduccionSst] = useState(false);
-  const [induccionPuestoTrabajo, setInduccionPuestoTrabajo] = useState(false);
-  const [afiliacionBeneficiarios, setAfiliacionBeneficiarios] = useState(false);
-  const [firmaReglamentoInterno, setFirmaReglamentoInterno] = useState(false);
-  const [firmaElementosProteccion, setFirmaElementosProteccion] = useState(false);
-  const [firmaContrato, setFirmaContrato] = useState(false);
 
   // Rol
   const [rolesSeleccionados, setRolesSeleccionados] = useState<string[]>([]);
@@ -135,27 +126,18 @@ const EditarUsuarios = () => {
 
           // Datos del Contrato
           setDiaIngreso(usuario.dia_ingreso ? usuario.dia_ingreso.split('T')[0] : "");
+          setFechaEgreso(usuario.fecha_egreso ? usuario.fecha_egreso.split('T')[0] : "");
           setIdTipoContrato(usuario.id_tipo_contrato?.toString() || "");
 
           // Seguridad Social
           setIdEps(usuario.id_eps?.toString() || "");
-          setEpsFechaIngreso(usuario.eps_fecha_ingreso ? usuario.eps_fecha_ingreso.split('T')[0] : "");
           setIdArl(usuario.id_arl?.toString() || "");
-          setArlFechaIngreso(usuario.arl_fecha_ingreso ? usuario.arl_fecha_ingreso.split('T')[0] : "");
           setIdFondoPensiones(usuario.id_fondo_pensiones?.toString() || "");
           setIdCajaCompensacion(usuario.id_caja_compensacion?.toString() || "");
 
           // Contacto de Emergencia
           setNombreContacto(usuario.nombre_contacto || "");
           setTelefonoContacto(usuario.telefono_contacto || "");
-
-          // Lista de Chequeo
-          setInduccionSst(usuario.induccion_sst || false);
-          setInduccionPuestoTrabajo(usuario.induccion_puesto_trabajo || false);
-          setAfiliacionBeneficiarios(usuario.afiliacion_a_beneficiarios || false);
-          setFirmaReglamentoInterno(usuario.firma_reglamento_interno_trabajo || false);
-          setFirmaElementosProteccion(usuario.firma_elementos_proteccion || false);
-          setFirmaContrato(usuario.firma_contrato || false);
 
           // Roles
           if (usuario.roles && Array.isArray(usuario.roles)) {
@@ -213,27 +195,18 @@ const EditarUsuarios = () => {
 
         // Datos del Contrato
         dia_ingreso: diaIngreso || null,
+        fecha_egreso: fechaEgreso || null,
         id_tipo_contrato: idTipoContrato ? parseInt(idTipoContrato) : null,
 
         // Seguridad Social
         id_eps: idEps ? parseInt(idEps) : null,
-        eps_fecha_ingreso: epsFechaIngreso || null,
         id_arl: idArl ? parseInt(idArl) : null,
-        arl_fecha_ingreso: arlFechaIngreso || null,
         id_fondo_pensiones: idFondoPensiones ? parseInt(idFondoPensiones) : null,
         id_caja_compensacion: idCajaCompensacion ? parseInt(idCajaCompensacion) : null,
 
         // Contacto de Emergencia
         nombre_contacto: nombreContacto || null,
         telefono_contacto: telefonoContacto || null,
-
-        // Lista de Chequeo
-        induccion_sst: induccionSst,
-        induccion_puesto_trabajo: induccionPuestoTrabajo,
-        afiliacion_a_beneficiarios: afiliacionBeneficiarios,
-        firma_reglamento_interno_trabajo: firmaReglamentoInterno,
-        firma_elementos_proteccion: firmaElementosProteccion,
-        firma_contrato: firmaContrato,
 
         // Estado
         id_estado: idEstado ? parseInt(idEstado) : 1,
@@ -427,7 +400,7 @@ const EditarUsuarios = () => {
 
         {/* 4. Datos del Contrato */}
         <FormCard title="4. Datos del Contrato">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="diaIngreso">Fecha de Ingreso a la Empresa</Label>
               <Input
@@ -435,6 +408,15 @@ const EditarUsuarios = () => {
                 type="date"
                 value={diaIngreso}
                 onChange={(e) => setDiaIngreso(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="fechaEgreso">Fecha de Egreso / Retiro (opcional)</Label>
+              <Input
+                id="fechaEgreso"
+                type="date"
+                value={fechaEgreso}
+                onChange={(e) => setFechaEgreso(e.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -474,15 +456,6 @@ const EditarUsuarios = () => {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="epsFecha">Fecha de Afiliación EPS</Label>
-              <Input
-                id="epsFecha"
-                type="date"
-                value={epsFechaIngreso}
-                onChange={(e) => setEpsFechaIngreso(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="arl">ARL</Label>
               <Select value={idArl} onValueChange={setIdArl}>
                 <SelectTrigger id="arl">
@@ -496,15 +469,6 @@ const EditarUsuarios = () => {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="arlFecha">Fecha de Afiliación ARL</Label>
-              <Input
-                id="arlFecha"
-                type="date"
-                value={arlFechaIngreso}
-                onChange={(e) => setArlFechaIngreso(e.target.value)}
-              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="fondoPensiones">Fondo de Pensiones</Label>
@@ -563,74 +527,8 @@ const EditarUsuarios = () => {
           </div>
         </FormCard>
 
-        {/* 7. Lista de Chequeo */}
-        <FormCard title="7. Lista de Chequeo (Inducciones y Firmas)">
-          <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="induccionSst"
-                checked={induccionSst}
-                onCheckedChange={(checked) => setInduccionSst(checked as boolean)}
-              />
-              <Label htmlFor="induccionSst" className="cursor-pointer">
-                ¿Inducción SST realizada?
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="induccionPuestoTrabajo"
-                checked={induccionPuestoTrabajo}
-                onCheckedChange={(checked) => setInduccionPuestoTrabajo(checked as boolean)}
-              />
-              <Label htmlFor="induccionPuestoTrabajo" className="cursor-pointer">
-                ¿Inducción Puesto de Trabajo realizada?
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="afiliacionBeneficiarios"
-                checked={afiliacionBeneficiarios}
-                onCheckedChange={(checked) => setAfiliacionBeneficiarios(checked as boolean)}
-              />
-              <Label htmlFor="afiliacionBeneficiarios" className="cursor-pointer">
-                ¿Afiliación a beneficiarios?
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="firmaReglamento"
-                checked={firmaReglamentoInterno}
-                onCheckedChange={(checked) => setFirmaReglamentoInterno(checked as boolean)}
-              />
-              <Label htmlFor="firmaReglamento" className="cursor-pointer">
-                ¿Firmó Reglamento Interno?
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="firmaElementos"
-                checked={firmaElementosProteccion}
-                onCheckedChange={(checked) => setFirmaElementosProteccion(checked as boolean)}
-              />
-              <Label htmlFor="firmaElementos" className="cursor-pointer">
-                ¿Firmó Elementos de Protección (EPP)?
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="firmaContrato"
-                checked={firmaContrato}
-                onCheckedChange={(checked) => setFirmaContrato(checked as boolean)}
-              />
-              <Label htmlFor="firmaContrato" className="cursor-pointer">
-                ¿Firmó Contrato físico?
-              </Label>
-            </div>
-          </div>
-        </FormCard>
-
         {/* Rol */}
-        <FormCard title="Rol(es)">
+        <FormCard title="7. Rol(es)">
           <div className="space-y-4">
             {catalogos?.roles.map((rol) => (
               <div key={rol.id_rol} className="flex items-center space-x-2">
@@ -667,18 +565,28 @@ const EditarUsuarios = () => {
         </FormCard>
 
         {/* Botones de acción */}
-        <div className="flex justify-end gap-4">
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => navigate("/dashboard/usuarios/ver-usuarios")}
+        <div className="flex flex-wrap justify-between gap-4">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => navigate(`/dashboard/usuarios/expediente/${id}`)}
             disabled={loading}
           >
-            Cancelar
+            Abrir Expediente Documental
           </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? "Actualizando Usuario..." : "Actualizar Usuario"}
-          </Button>
+          <div className="flex gap-4">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => navigate("/dashboard/usuarios/ver-usuarios")}
+              disabled={loading}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? "Actualizando Usuario..." : "Actualizar Usuario"}
+            </Button>
+          </div>
         </div>
       </form>
     </PageContainer>

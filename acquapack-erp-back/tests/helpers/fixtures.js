@@ -108,12 +108,10 @@ function buildUsuarioAlertasRow(overrides = {}) {
 		documento: "1000000001",
 		nombre: "Ana",
 		apellido: "Pérez",
-		firma_contrato: true,
-		firma_reglamento_interno_trabajo: true,
-		firma_elementos_proteccion: true,
-		induccion_sst: true,
-		induccion_puesto_trabajo: true,
-		afiliacion_a_beneficiarios: true,
+		dia_ingreso: "2026-01-10",
+		fecha_egreso: null,
+		id_estado: 1,
+		estado_nombre: "Activo",
 		...overrides,
 	};
 }
