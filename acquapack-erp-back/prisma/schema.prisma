@@ -391,6 +391,7 @@ model produccion {
   id_usuario        Int?
   id_turno          Int?
   fecha_hora        DateTime?           @default(now()) @db.Timestamp(6)
+  fecha_turno       DateTime?           @db.Date
   maquinas          maquinas?           @relation(fields: [id_maquina], references: [id_maquina], onDelete: NoAction, onUpdate: NoAction, map: "fk_produccion_maquina")
   producto          producto?           @relation(fields: [id_producto], references: [id_producto], onDelete: NoAction, onUpdate: NoAction, map: "fk_produccion_producto")
   turno             turno?              @relation(fields: [id_turno], references: [id_turno], onDelete: NoAction, onUpdate: NoAction, map: "fk_produccion_turno")
@@ -398,6 +399,7 @@ model produccion {
   produccion_medida produccion_medida[]
 
   @@index([fecha_hora], map: "idx_produccion_fecha_hora")
+  @@index([fecha_turno], map: "idx_produccion_fecha_turno")
   @@index([id_maquina], map: "idx_produccion_maquina")
   @@index([id_producto], map: "idx_produccion_producto")
   @@index([id_turno], map: "idx_produccion_turno")

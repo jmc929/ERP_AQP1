@@ -58,6 +58,7 @@ interface Turno {
   id_turno: number;
   nombre: string;
   horario: string;
+  fecha_turno?: string;
 }
 
 interface Medida {
@@ -216,9 +217,24 @@ const AgregarProduccion = () => {
     setShowConfirmDialog(false);
   };
 
-  // Cargar catálogos
+  const actualizarTurnoActual = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/produccion/turno-actual`);
+      const data = await response.json();
+      if (data.success && data.turno) {
+        setTurnoActual(data.turno);
+        setIdTurno(data.turno.id_turno);
+      }
+    } catch {
+      // Silencioso: el backend también determina el turno autoritativamente al guardar
+    }
+  };
+
+  // Cargar catálogos y mantener el turno sincronizado en tablets abiertas entre cambios de turno
   useEffect(() => {
     cargarCatalogos();
+    const intervalId = window.setInterval(actualizarTurnoActual, 60_000);
+    return () => window.clearInterval(intervalId);
   }, []);
 
   // Cargar máquinas cuando se selecciona un tipo de máquina
@@ -495,7 +511,7 @@ const AgregarProduccion = () => {
           (data.produccion?.tipo_maquina_nombre && 
            data.produccion.tipo_maquina_nombre.toLowerCase().includes("extrusora"));
 
-        // Resetear formulario
+        // Resetear formulario y sincronizar turno actual
         setIdTipoMaquina(null);
         setNombreTipoMaquina("");
         setIdMaquina(null);
@@ -503,6 +519,7 @@ const AgregarProduccion = () => {
         setIdUsuario(null);
         setMedidasProduccion([]);
         setStep(1);
+        actualizarTurnoActual();
 
         if (isExtrusora) {
           setShowPrintModal(true);
@@ -723,6 +740,9 @@ const AgregarProduccion = () => {
         {turnoActual && step > 1 && (
           <div className="text-center text-sm text-muted-foreground">
             Turno: {turnoActual.nombre} ({turnoActual.horario})
+            {turnoActual.fecha_turno && (
+              <> · Jornada: {turnoActual.fecha_turno.split("-").reverse().join("/")}</>
+            )}
           </div>
         )}
 

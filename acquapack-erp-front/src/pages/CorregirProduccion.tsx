@@ -92,6 +92,7 @@ interface Produccion {
   id_usuario: number;
   id_turno: number;
   fecha_hora: string;
+  fecha_turno?: string;
   producto_nombre: string;
   producto_codigo?: string;
   maquina_nombre: string;
@@ -390,6 +391,16 @@ const CorregirProduccion = () => {
 
   const totales = totalesGlobales;
 
+  const formatearFechaTurno = (fecha?: string) => {
+    if (!fecha) return "";
+    const soloFecha = String(fecha).slice(0, 10);
+    const partes = soloFecha.split("-");
+    if (partes.length === 3) {
+      return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+    return soloFecha;
+  };
+
   const obtenerHeaders = () => {
     const base = ["ID", "Fecha y Hora", "Producto", "Máquina", "Usuario", "Turno"];
     if (esExtrusora()) return [...base, "Kilos", "Metros", "Acciones"];
@@ -416,6 +427,7 @@ const CorregirProduccion = () => {
       "Usuario",
       "Documento Usuario",
       "Turno",
+      "Fecha Turno",
       "Kilos"
     ];
     if (esExtrusora()) {
@@ -434,6 +446,7 @@ const CorregirProduccion = () => {
         p.usuario_nombre,
         p.usuario_documento,
         p.turno_nombre,
+        formatearFechaTurno(p.fecha_turno),
         String(obtenerValorMedida(p, 5)).replace(".", ",") // Kilos
       ];
       if (esExtrusora()) {
@@ -445,6 +458,7 @@ const CorregirProduccion = () => {
     // Totales row
     const totalesRow = [
       "TOTALES",
+      "",
       "",
       "",
       "",
@@ -750,7 +764,17 @@ const CorregirProduccion = () => {
                 <TableCell><div className="font-medium">{produccion.producto_nombre}</div>{produccion.producto_codigo && <div className="text-sm text-muted-foreground">Cód: {produccion.producto_codigo}</div>}</TableCell>
                 <TableCell><div className="font-medium">{produccion.maquina_nombre}</div><div className="text-sm text-muted-foreground">{produccion.tipo_maquina_nombre}</div></TableCell>
                 <TableCell><div className="font-medium">{produccion.usuario_nombre}</div><div className="text-sm text-muted-foreground">Doc: {produccion.usuario_documento}</div></TableCell>
-                <TableCell><div className="font-medium">{produccion.turno_nombre}</div>{produccion.turno_horario && <div className="text-sm text-muted-foreground">{produccion.turno_horario}</div>}</TableCell>
+                <TableCell>
+                  <div className="font-medium">{produccion.turno_nombre}</div>
+                  {produccion.fecha_turno && (
+                    <div className="text-sm text-muted-foreground">
+                      Jornada: {formatearFechaTurno(produccion.fecha_turno)}
+                    </div>
+                  )}
+                  {produccion.turno_horario && (
+                    <div className="text-xs text-muted-foreground">{produccion.turno_horario}</div>
+                  )}
+                </TableCell>
                 <TableCell className="text-right">{obtenerValorMedida(produccion, 5).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
                 {esExtrusora() && <TableCell className="text-right">{obtenerValorMedida(produccion, 2).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>}
                 <TableCell>
@@ -793,7 +817,10 @@ const CorregirProduccion = () => {
                 <p><span className="font-medium">Fecha:</span> {formatearFecha(produccionSeleccionada.fecha_hora)}</p>
                 <p><span className="font-medium">Máquina:</span> {produccionSeleccionada.maquina_nombre}</p>
                 <p><span className="font-medium">Usuario:</span> {produccionSeleccionada.usuario_nombre}</p>
-                <p><span className="font-medium">Turno:</span> {produccionSeleccionada.turno_nombre}</p>
+                <p>
+                  <span className="font-medium">Turno:</span> {produccionSeleccionada.turno_nombre}
+                  {produccionSeleccionada.fecha_turno && ` (Jornada ${formatearFechaTurno(produccionSeleccionada.fecha_turno)})`}
+                </p>
               </div>
               <div className="space-y-2">
                 <Label>Producto</Label>

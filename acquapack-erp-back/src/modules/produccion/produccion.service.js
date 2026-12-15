@@ -2,6 +2,103 @@ const { pool } = require("../../config/db");
 const { prisma } = require("../../config/prisma");
 const { logger } = require("../../common/logger");
 
+const ZONA_HORARIA_COLOMBIA = "America/Bogota";
+// Regla operativa con 15 minutos de gabela para el turno saliente (hora Colombia):
+// - Diurno:   06:15 a 18:14 (inclusive) -> [375, 1095)
+// - Nocturno: 18:15 a 06:14 (inclusive) -> [1095, 1440) U [0, 375)
+const INICIO_DIURNO_MINUTOS = 6 * 60 + 15; // 06:15
+const INICIO_NOCTURNO_MINUTOS = 18 * 60 + 15; // 18:15
+const INICIO_DIURNO_MS = INICIO_DIURNO_MINUTOS * 60 * 1000;
+
+const colombiaTimeFormatter = new Intl.DateTimeFormat("en-US", {
+	timeZone: ZONA_HORARIA_COLOMBIA,
+	hour: "2-digit",
+	minute: "2-digit",
+	hourCycle: "h23",
+});
+
+const colombiaDateFormatter = new Intl.DateTimeFormat("en-US", {
+	timeZone: ZONA_HORARIA_COLOMBIA,
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit",
+});
+
+/**
+ * Calcula la fecha operativa del turno (YYYY-MM-DD) en hora Colombia (America/Bogota).
+ * Un día operativo inicia a las 06:15 y termina a las 06:14:59 del día siguiente:
+ * - 27/11 06:15 .. 27/11 18:14 -> 2026-11-27 (Diurno)
+ * - 27/11 18:15 .. 28/11 06:14 -> 2026-11-27 (Nocturno)
+ * @param {Date|string|number} fechaHora
+ * @returns {string} Fecha en formato YYYY-MM-DD
+ */
+function calcularFechaTurnoColombia(fechaHora = new Date()) {
+	const fecha = fechaHora instanceof Date ? fechaHora : new Date(fechaHora);
+	if (Number.isNaN(fecha.getTime())) {
+		throw new Error("Fecha/hora inválida para calcular la fecha del turno");
+	}
+
+	const fechaDesplazada = new Date(fecha.getTime() - INICIO_DIURNO_MS);
+	const parts = colombiaDateFormatter.formatToParts(fechaDesplazada);
+	const year = parts.find((p) => p.type === "year")?.value;
+	const month = parts.find((p) => p.type === "month")?.value;
+	const day = parts.find((p) => p.type === "day")?.value;
+
+	return `${year}-${month}-${day}`;
+}
+
+/**
+ * Obtiene hora, minuto y minutos transcurridos del día en hora Colombia (America/Bogota)
+ * de forma independiente a la zona horaria del servidor/contenedor.
+ * @param {Date|string|number} fechaHora
+ * @returns {{ hora: number, minuto: number, totalMinutos: number }}
+ */
+function obtenerHoraColombia(fechaHora = new Date()) {
+	const fecha = fechaHora instanceof Date ? fechaHora : new Date(fechaHora);
+	if (Number.isNaN(fecha.getTime())) {
+		throw new Error("Fecha/hora inválida para determinar el turno");
+	}
+
+	const parts = colombiaTimeFormatter.formatToParts(fecha);
+	const hora = Number(parts.find((p) => p.type === "hour")?.value);
+	const minuto = Number(parts.find((p) => p.type === "minute")?.value);
+
+	return {
+		hora,
+		minuto,
+		totalMinutos: hora * 60 + minuto,
+	};
+}
+
+/**
+ * Selecciona el turno correspondiente en una lista de turnos según la hora Colombia
+ * con 15 minutos de gabela (Diurno: 06:15-18:14, Nocturno: 18:15-06:14).
+ * @param {Array} turnos
+ * @param {Date|string|number} fechaHora
+ * @returns {Object|null}
+ */
+function seleccionarTurnoPorHoraColombia(turnos, fechaHora = new Date()) {
+	if (!Array.isArray(turnos) || turnos.length === 0) {
+		return null;
+	}
+
+	const { totalMinutos } = obtenerHoraColombia(fechaHora);
+	const esDiurno =
+		totalMinutos >= INICIO_DIURNO_MINUTOS && totalMinutos < INICIO_NOCTURNO_MINUTOS;
+
+	for (const turno of turnos) {
+		const nombreLower = String(turno?.nombre || "").toLowerCase();
+		if (esDiurno && nombreLower.includes("diurno")) {
+			return turno;
+		}
+		if (!esDiurno && nombreLower.includes("nocturno")) {
+			return turno;
+		}
+	}
+
+	return turnos[0];
+}
+
 /**
  * Servicio para operaciones relacionadas con producción
  */
@@ -29,33 +126,37 @@ class ProduccionService {
 	}
 
 	/**
-	 * Determina el turno según la hora actual
-	 * @param {Date} fechaHora - Fecha y hora a evaluar (opcional, por defecto ahora)
-	 * @returns {Promise<Object|null>} Turno correspondiente o null
+	 * Calcula la fecha operativa del turno (YYYY-MM-DD) en hora Colombia (06:15 a 06:14)
+	 * @param {Date|string|null} fechaHora
+	 * @returns {string}
+	 */
+	calcularFechaTurno(fechaHora = null) {
+		return calcularFechaTurnoColombia(fechaHora || new Date());
+	}
+
+	/**
+	 * Determina el turno según la hora actual en Colombia (America/Bogota)
+	 * con 15 minutos de gabela para el turno anterior:
+	 * - Diurno: 06:15 a 18:14 (hora Colombia)
+	 * - Nocturno: 18:15 a 06:14 (hora Colombia)
+	 * @param {Date|string|null} fechaHora - Fecha y hora a evaluar (opcional, por defecto ahora)
+	 * @returns {Promise<Object|null>} Turno correspondiente (incluyendo fecha_turno) o null
 	 */
 	async determinarTurnoPorHora(fechaHora = null) {
 		try {
 			const ahora = fechaHora || new Date();
-			const hora = ahora.getHours();
 
 			// Obtener todos los turnos
 			const turnos = await this.obtenerTurnos();
 
-			// Buscar turno según la hora
-			// Diurno: 6 AM a 6 PM (6-17)
-			// Nocturno: 6 PM a 6 AM (18-23, 0-5)
-			for (const turno of turnos) {
-				const nombreLower = turno.nombre.toLowerCase();
-				if (nombreLower.includes("diurno") && hora >= 6 && hora < 18) {
-					return turno;
-				}
-				if (nombreLower.includes("nocturno") && (hora >= 18 || hora < 6)) {
-					return turno;
-				}
+			const turno = seleccionarTurnoPorHoraColombia(turnos, ahora);
+			if (!turno) {
+				return null;
 			}
-
-			// Si no se encuentra, devolver el primero o null
-			return turnos.length > 0 ? turnos[0] : null;
+			return {
+				...turno,
+				fecha_turno: calcularFechaTurnoColombia(ahora),
+			};
 		} catch (error) {
 			logger.error({ err: error }, "Error al determinar turno por hora");
 			throw error;
@@ -307,17 +408,39 @@ class ProduccionService {
 				throw new Error("El usuario seleccionado no existe");
 			}
 
-			// Validar que el turno existe
-			if (!datosProduccion.id_turno) {
-				throw new Error("El turno es requerido");
+			// Preparar fecha_hora: convertir string ISO a Date si es necesario
+			let fechaHora = datosProduccion.fecha_hora;
+			if (fechaHora) {
+				if (typeof fechaHora === "string") {
+					fechaHora = new Date(fechaHora);
+				}
+			} else {
+				fechaHora = new Date();
 			}
-			const turnoResult = await client.query(
-				"SELECT id_turno FROM public.turno WHERE id_turno = $1",
-				[datosProduccion.id_turno]
+
+			// Determinar el turno autoritativamente según hora Colombia (con 15 min de gabela)
+			// para evitar registros con turno vencido si la tablet permaneció abierta entre cambios de turno
+			const turnosDisponiblesResult = await client.query(
+				"SELECT id_turno, nombre, horario FROM public.turno ORDER BY id_turno"
+			);
+			const turnoCalculado = seleccionarTurnoPorHoraColombia(
+				turnosDisponiblesResult.rows,
+				fechaHora
 			);
 
-			if (turnoResult.rows.length === 0) {
-				throw new Error("El turno seleccionado no existe");
+			let idTurnoFinal = turnoCalculado?.id_turno || null;
+			if (!idTurnoFinal) {
+				if (!datosProduccion.id_turno) {
+					throw new Error("El turno es requerido");
+				}
+				const turnoResult = await client.query(
+					"SELECT id_turno FROM public.turno WHERE id_turno = $1",
+					[datosProduccion.id_turno]
+				);
+				if (turnoResult.rows.length === 0) {
+					throw new Error("El turno seleccionado no existe");
+				}
+				idTurnoFinal = datosProduccion.id_turno;
 			}
 
 			// Sincronizar secuencia de id_produccion antes de insertar (por si está desincronizada)
@@ -329,23 +452,16 @@ class ProduccionService {
 				)
 			`);
 
-			// Preparar fecha_hora: convertir string ISO a Date si es necesario
-			let fechaHora = datosProduccion.fecha_hora;
-			if (fechaHora) {
-				// Si es un string, convertirlo a Date
-				if (typeof fechaHora === 'string') {
-					fechaHora = new Date(fechaHora);
-				}
-			} else {
-				fechaHora = new Date();
-			}
+			const fechaTurno = calcularFechaTurnoColombia(fechaHora);
 
 			logger.info({ 
 				id_producto: datosProduccion.id_producto,
 				id_maquina: datosProduccion.id_maquina,
 				id_usuario: datosProduccion.id_usuario,
-				id_turno: datosProduccion.id_turno,
+				id_turno: idTurnoFinal,
+				id_turno_enviado: datosProduccion.id_turno ?? null,
 				fecha_hora: fechaHora,
+				fecha_turno: fechaTurno,
 				medidas_count: datosProduccion.medidas?.length || 0
 			}, "Insertando producción");
 
@@ -356,15 +472,17 @@ class ProduccionService {
 					id_maquina,
 					id_usuario,
 					id_turno,
-					fecha_hora
-				) VALUES ($1, $2, $3, $4, $5)
+					fecha_hora,
+					fecha_turno
+				) VALUES ($1, $2, $3, $4, $5, $6)
 				RETURNING *
 			`, [
 				datosProduccion.id_producto,
 				datosProduccion.id_maquina,
 				datosProduccion.id_usuario,
-				datosProduccion.id_turno,
-				fechaHora
+				idTurnoFinal,
+				fechaHora,
+				fechaTurno
 			]);
 
 			const produccion = produccionResult.rows[0];
@@ -437,6 +555,7 @@ class ProduccionService {
 					p.id_usuario,
 					p.id_turno,
 					p.fecha_hora,
+					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') as fecha_turno,
 					pr.nombre as producto_nombre,
 					pr.codigo as producto_codigo,
 					m.nombre as maquina_nombre,
@@ -563,6 +682,7 @@ class ProduccionService {
 					p.id_usuario,
 					p.id_turno,
 					p.fecha_hora,
+					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') as fecha_turno,
 					pr.nombre as producto_nombre,
 					pr.codigo as producto_codigo,
 					m.nombre as maquina_nombre,
@@ -618,6 +738,7 @@ class ProduccionService {
 					p.id_usuario,
 					p.id_turno,
 					p.fecha_hora,
+					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') as fecha_turno,
 					pr.nombre as producto_nombre,
 					pr.codigo as producto_codigo,
 					m.nombre as maquina_nombre,
@@ -652,16 +773,16 @@ class ProduccionService {
 			params = [parseInt(idTipoMaquina, 10)];
 			let paramCounter = 2;
 
-			// Filtro por fecha desde - si tiene valor, agregarlo a la consulta
+			// Filtro por fecha desde (usa fecha operativa del turno: 06:15 del día D a 06:14 de D+1)
 			if (filtros.fecha_desde) {
-				query += ` AND DATE(p.fecha_hora) >= $${paramCounter}`;
+				query += ` AND p.fecha_turno >= $${paramCounter}::date`;
 				params.push(filtros.fecha_desde);
 				paramCounter++;
 			}
 
-			// Filtro por fecha hasta - si tiene valor, agregarlo a la consulta
+			// Filtro por fecha hasta (usa fecha operativa del turno)
 			if (filtros.fecha_hasta) {
-				query += ` AND DATE(p.fecha_hora) <= $${paramCounter}`;
+				query += ` AND p.fecha_turno <= $${paramCounter}::date`;
 				params.push(filtros.fecha_hasta);
 				paramCounter++;
 			}
@@ -745,6 +866,7 @@ class ProduccionService {
 					p.id_usuario,
 					p.id_turno,
 					p.fecha_hora,
+					p.fecha_turno,
 					pr.nombre,
 					pr.codigo,
 					m.nombre,
@@ -779,15 +901,15 @@ class ProduccionService {
 			const countParams = [idTipoMaquina];
 			let countParamCounter = 2;
 
-			// Aplicar los mismos filtros a la consulta COUNT
+			// Aplicar los mismos filtros a la consulta COUNT (usando fecha operativa del turno)
 			if (filtros.fecha_desde) {
-				countQuery += ` AND DATE(p.fecha_hora) >= $${countParamCounter}`;
+				countQuery += ` AND p.fecha_turno >= $${countParamCounter}::date`;
 				countParams.push(filtros.fecha_desde);
 				countParamCounter++;
 			}
 
 			if (filtros.fecha_hasta) {
-				countQuery += ` AND DATE(p.fecha_hora) <= $${countParamCounter}`;
+				countQuery += ` AND p.fecha_turno <= $${countParamCounter}::date`;
 				countParams.push(filtros.fecha_hasta);
 				countParamCounter++;
 			}
@@ -1073,13 +1195,13 @@ class ProduccionService {
 		let paramCounter = 2;
 
 		if (filtros.fecha_desde && filtros.fecha_desde.trim() !== '') {
-			query += ` AND DATE(p.fecha_hora) >= $${paramCounter}`;
+			query += ` AND p.fecha_turno >= $${paramCounter}::date`;
 			params.push(filtros.fecha_desde);
 			paramCounter++;
 		}
 
 		if (filtros.fecha_hasta && filtros.fecha_hasta.trim() !== '') {
-			query += ` AND DATE(p.fecha_hora) <= $${paramCounter}`;
+			query += ` AND p.fecha_turno <= $${paramCounter}::date`;
 			params.push(filtros.fecha_hasta);
 			paramCounter++;
 		}

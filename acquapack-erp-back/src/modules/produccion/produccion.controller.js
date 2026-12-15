@@ -204,13 +204,6 @@ async function crearProduccion(req, res) {
 			});
 		}
 
-		if (!datosProduccion.id_turno) {
-			return res.status(400).json({
-				success: false,
-				error: "El turno es requerido"
-			});
-		}
-
 		const produccion = await produccionService.crearProduccion(datosProduccion);
 
 		res.status(201).json({

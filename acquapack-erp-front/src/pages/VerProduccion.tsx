@@ -78,6 +78,7 @@ interface Produccion {
   id_usuario: number;
   id_turno: number;
   fecha_hora: string;
+  fecha_turno?: string;
   producto_nombre: string;
   producto_codigo?: string;
   maquina_nombre: string;
@@ -372,6 +373,17 @@ const VerProduccion = () => {
 
   const tieneFiltrosActivos = filtroFechaDesde || filtroFechaHasta || filtroTurno || filtroUsuario || filtroProducto || filtroMaquina || filtroKilos || filtroMetros;
 
+  // Formatear fecha operativa del turno (YYYY-MM-DD -> DD/MM/YYYY sin desfase de zona horaria)
+  const formatearFechaTurno = (fecha?: string) => {
+    if (!fecha) return "";
+    const soloFecha = String(fecha).slice(0, 10);
+    const partes = soloFecha.split("-");
+    if (partes.length === 3) {
+      return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+    return soloFecha;
+  };
+
   // Formatear fecha para mostrar
   const formatearFecha = (fecha: string) => {
     try {
@@ -443,6 +455,7 @@ const VerProduccion = () => {
       "Usuario",
       "Documento Usuario",
       "Turno",
+      "Fecha Turno",
       "Kilos"
     ];
     if (esExtrusora()) {
@@ -461,6 +474,7 @@ const VerProduccion = () => {
         p.usuario_nombre,
         p.usuario_documento,
         p.turno_nombre,
+        formatearFechaTurno(p.fecha_turno),
         String(obtenerValorMedida(p, 5)).replace(".", ",") // Kilos
       ];
       if (esExtrusora()) {
@@ -472,6 +486,7 @@ const VerProduccion = () => {
     // Añadir fila de totales al final
     const totalesRow = [
       "TOTALES",
+      "",
       "",
       "",
       "",
@@ -816,8 +831,13 @@ const VerProduccion = () => {
               <TableCell>
                 <div>
                   <div className="font-medium">{produccion.turno_nombre}</div>
-                  {produccion.turno_horario && (
+                  {produccion.fecha_turno && (
                     <div className="text-sm text-muted-foreground">
+                      Jornada: {formatearFechaTurno(produccion.fecha_turno)}
+                    </div>
+                  )}
+                  {produccion.turno_horario && (
+                    <div className="text-xs text-muted-foreground">
                       {produccion.turno_horario}
                     </div>
                   )}
