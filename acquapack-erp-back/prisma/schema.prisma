@@ -676,6 +676,7 @@ model usuarios {
   tareas_tareas_id_usuariosTousuarios               tareas[]                 @relation("tareas_id_usuariosTousuarios")
   tbl_usuario_documentos_usuario                    tbl_usuario_documentos[] @relation("tbl_usuario_documentos_id_usuariosTousuarios")
   tbl_usuario_documentos_subio                      tbl_usuario_documentos[] @relation("tbl_usuario_documentos_id_usuario_subioTousuarios")
+  tbl_conteo_movimientos                            tbl_conteo_movimientos[]
   arl                                               arl?                     @relation(fields: [id_arl], references: [id_arl], onDelete: NoAction, onUpdate: NoAction, map: "id_arl")
   caja_compensacion                                 caja_compensacion?       @relation(fields: [id_caja_compensacion], references: [id_caja_compensacion], onDelete: NoAction, onUpdate: NoAction, map: "id_caja_compensacion")
   eps                                               eps?                     @relation(fields: [id_eps], references: [id_eps], onDelete: NoAction, onUpdate: NoAction, map: "id_eps")
@@ -779,5 +780,36 @@ model tbl_usuario_documentos {
   @@index([id_usuarios], map: "idx_usuario_doc_usuario")
   @@index([id_tipo_documento], map: "idx_usuario_doc_tipo")
   @@index([id_usuarios, id_tipo_documento, es_vigente], map: "idx_usuario_doc_vigente")
+}
+
+model tbl_conteo_config {
+  id                            Int      @id @default(1)
+  permitir_correccion_operarios Boolean  @default(false)
+  updated_at                    DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model tbl_conteo_productos {
+  id_conteo_producto     Int                      @id @default(autoincrement())
+  nombre                 String                   @db.VarChar(300)
+  fecha_carga            DateTime                 @default(now()) @db.Timestamptz(6)
+  tbl_conteo_movimientos tbl_conteo_movimientos[]
+
+  @@index([nombre], map: "idx_conteo_productos_nombre")
+}
+
+model tbl_conteo_movimientos {
+  id_conteo_movimiento Int                  @id @default(autoincrement())
+  id_conteo_producto   Int
+  id_usuario           Int
+  tipo                 String               @db.VarChar(20)
+  cantidad             Decimal              @db.Decimal(12, 2)
+  observacion          String?              @db.Text
+  fecha_hora           DateTime             @default(now()) @db.Timestamptz(6)
+  producto             tbl_conteo_productos @relation(fields: [id_conteo_producto], references: [id_conteo_producto], onDelete: Cascade, onUpdate: NoAction, map: "fk_conteo_mov_producto")
+  usuario              usuarios             @relation(fields: [id_usuario], references: [id_usuarios], onDelete: NoAction, onUpdate: NoAction, map: "fk_conteo_mov_usuario")
+
+  @@index([id_conteo_producto], map: "idx_conteo_mov_producto")
+  @@index([id_usuario], map: "idx_conteo_mov_usuario")
+  @@index([fecha_hora], map: "idx_conteo_mov_fecha")
 }
 

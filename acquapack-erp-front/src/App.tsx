@@ -47,6 +47,9 @@ import CorregirProduccion from "./pages/CorregirProduccion";
 import VerCajas from "./pages/VerCajas";
 import ConfiguracionCajas from "./pages/ConfiguracionCajas";
 import HacerMovimientosCaja from "./pages/HacerMovimientosCaja";
+import ContarInventario from "./pages/ContarInventario";
+import CorregirConteo from "./pages/CorregirConteo";
+import ResultadosConteo from "./pages/ResultadosConteo";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -118,6 +121,9 @@ const App = () => {
               <Route path="produccion/configuracion" element={<ConfiguracionProduccion />} />
               <Route path="documentos/gestionar" element={<GestionarDocumentos />} />
               <Route path="notas" element={<GestionarNotas />} />
+              <Route path="conteo/contar" element={<ContarInventario />} />
+              <Route path="conteo/corregir" element={<CorregirConteo />} />
+              <Route path="conteo/resultados" element={<ResultadosConteo />} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

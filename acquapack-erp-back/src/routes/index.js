@@ -21,6 +21,7 @@ const { ventasRouter } = require("../modules/ventas");
 const { notasRoutes } = require("../modules/notas");
 const { cajasRouter } = require("../modules/cajas");
 const { configuracionCajasRouter } = require("../modules/configuracion-cajas");
+const { conteoInventarioRouter } = require("../modules/conteo-inventario");
 const { logger } = require("../common/logger");
 const { requireAuth, denyOperarioOnly } = require("../common/middlewares/auth");
 
@@ -33,6 +34,7 @@ routes.use("/auth", authRouter);
 // Rutas autenticadas con acceso parcial para operarios de planta (RBAC granular dentro del router)
 routes.use("/produccion", requireAuth, produccionRouter);
 routes.use("/configuracion-produccion", requireAuth, configuracionProduccionRouter);
+routes.use("/conteo-inventario", requireAuth, conteoInventarioRouter);
 
 // Rutas administrativas (requieren JWT y bloquean perfil exclusivo de operario de planta)
 routes.use("/compras", requireAuth, denyOperarioOnly, comprasRouter);
@@ -55,7 +57,7 @@ routes.use("/cajas", requireAuth, denyOperarioOnly, cajasRouter);
 routes.use("/configuracion-cajas", requireAuth, denyOperarioOnly, configuracionCajasRouter);
 
 // Log para verificar que las rutas se cargaron
-logger.info("Rutas cargadas: /health, /compras, /auth, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /configuracion-produccion, /produccion, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas");
+logger.info("Rutas cargadas: /health, /compras, /auth, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /configuracion-produccion, /produccion, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /conteo-inventario");
 
 module.exports = { routes };
 

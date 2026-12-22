@@ -9,14 +9,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, Timer, BarChart3 } from "lucide-react";
+import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, Timer, BarChart3, ClipboardList, MinusCircle } from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { clearAuthSession } from "@/lib/auth";
+import { clearAuthSession, isSuperAdminUser } from "@/lib/auth";
+import { API_BASE_URL } from "@/config/api";
 
-type Module = "productos" | "compras" | "ventas" | "clientes" | "inventario" | "costos" | "cajas" | "nomina" | "produccion" | "gestion-tareas" | "usuarios" | "documentos" | "notas" | null;
+type Module = "productos" | "compras" | "ventas" | "clientes" | "inventario" | "costos" | "cajas" | "nomina" | "produccion" | "conteo-inventario" | "gestion-tareas" | "usuarios" | "documentos" | "notas" | null;
 
 interface ModuleOption {
   title: string;
@@ -43,6 +44,7 @@ const modules = [
   { id: "cajas" as Module, name: "Cajas", icon: Wallet },
   { id: "nomina" as Module, name: "Nómina", icon: Receipt },
   { id: "produccion" as Module, name: "Producción", icon: Factory },
+  { id: "conteo-inventario" as Module, name: "Conteo Fin de Año", icon: ClipboardList },
   { id: "gestion-tareas" as Module, name: "Gestión de Tareas", icon: CheckSquare },
   { id: "usuarios" as Module, name: "Usuarios", icon: Users },
   { id: "documentos" as Module, name: "Documentos", icon: FileText },
@@ -100,6 +102,11 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
     { title: "Corregir Producción", icon: Factory, path: "/dashboard/produccion/corregir" },
     { title: "Configuración de Producción", icon: Cog, path: "/dashboard/produccion/configuracion" },
   ],
+  "conteo-inventario": [
+    { title: "Contar Inventario", icon: Plus, path: "/dashboard/conteo/contar" },
+    { title: "Corregir Conteo (Restar)", icon: MinusCircle, path: "/dashboard/conteo/corregir" },
+    { title: "Resultados y Excel", icon: BarChart3, path: "/dashboard/conteo/resultados" },
+  ],
   "gestion-tareas": [],
   usuarios: [
     { title: "Crear Usuarios", icon: Users, path: "/dashboard/usuarios/crear-usuarios" },
@@ -131,6 +138,8 @@ const Dashboard = () => {
   const isMobile = useIsMobile();
   const isCollapsed = isSidebarCollapsed && !isMobile;
   const [userRoles, setUserRoles] = useState<number[]>([]);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [permitirCorreccionOperarios, setPermitirCorreccionOperarios] = useState(false);
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
 
   const toggleDarkMode = () => {
@@ -150,6 +159,7 @@ const Dashboard = () => {
     if (usuarioStr) {
       try {
         const usuario = JSON.parse(usuarioStr);
+        setIsSuperAdmin(isSuperAdminUser(usuario));
         if (usuario.roles) {
           setUserRoles(usuario.roles.map((r: any) => r.id_rol));
         }
@@ -159,23 +169,56 @@ const Dashboard = () => {
     }
   }, []);
 
-  const isSpecialProductionRole = userRoles.some(rolId => [8, 9, 10, 11].includes(rolId));
+  const isSpecialProductionRole = !isSuperAdmin && userRoles.some(rolId => [8, 9, 10, 11].includes(rolId));
+
+  // Cargar configuración del módulo provisional de conteo (permiso dinámico de restar para operarios)
+  useEffect(() => {
+    let mounted = true;
+    const cargarConfigConteo = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/config`);
+        const data = await res.json();
+        if (mounted && res.ok && data.success) {
+          setPermitirCorreccionOperarios(Boolean(data.config?.permitir_correccion_operarios));
+        }
+      } catch {
+        // Silencioso si el endpoint aún no está disponible
+      }
+    };
+
+    cargarConfigConteo();
+
+    const handleConfigUpdated = (event: Event) => {
+      const custom = event as CustomEvent<{ permitir_correccion_operarios?: boolean }>;
+      if (typeof custom.detail?.permitir_correccion_operarios === "boolean") {
+        setPermitirCorreccionOperarios(custom.detail.permitir_correccion_operarios);
+      }
+    };
+
+    window.addEventListener("conteo-config-updated", handleConfigUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener("conteo-config-updated", handleConfigUpdated);
+    };
+  }, []);
 
   // Redirigir si intenta acceder a rutas no permitidas en rol de produccion especial
   useEffect(() => {
     const allowedPaths = [
       "/dashboard",
       "/dashboard/produccion/agregar",
-      "/dashboard/produccion/paro-maquina"
+      "/dashboard/produccion/paro-maquina",
+      "/dashboard/conteo/contar",
+      ...(permitirCorreccionOperarios ? ["/dashboard/conteo/corregir"] : []),
     ];
     if (isSpecialProductionRole && !allowedPaths.includes(location.pathname)) {
       navigate("/dashboard", { replace: true });
     }
-  }, [isSpecialProductionRole, location.pathname, navigate]);
+  }, [isSpecialProductionRole, permitirCorreccionOperarios, location.pathname, navigate]);
 
-  // Autoseleccionar modulo de produccion si tiene rol especial
+  // Autoseleccionar modulo de produccion si tiene rol especial y no hay modulo elegido
   useEffect(() => {
-    if (isSpecialProductionRole && location.pathname === "/dashboard" && selectedModule !== "produccion") {
+    if (isSpecialProductionRole && location.pathname === "/dashboard" && !selectedModule) {
       setSelectedModule("produccion");
     }
   }, [isSpecialProductionRole, location.pathname, selectedModule]);
@@ -263,7 +306,7 @@ const Dashboard = () => {
 
     // Buscar en m?dulos
     const filteredSearchModules = isSpecialProductionRole
-      ? modules.filter((m) => m.id === "produccion")
+      ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
       : modules;
 
     filteredSearchModules.forEach((module) => {
@@ -279,11 +322,18 @@ const Dashboard = () => {
 
     // Buscar en opciones de módulos
     Object.entries(moduleOptions).forEach(([moduleId, options]) => {
-      if (isSpecialProductionRole && moduleId !== "produccion") return;
+      if (isSpecialProductionRole && moduleId !== "produccion" && moduleId !== "conteo-inventario") return;
 
-      const filteredOptions = (moduleId === "produccion" && isSpecialProductionRole)
-        ? options.filter((o) => o.title.toLowerCase().includes("agregar"))
-        : options;
+      let filteredOptions = options;
+      if (isSpecialProductionRole && moduleId === "produccion") {
+        filteredOptions = options.filter((o) => o.title.toLowerCase().includes("agregar"));
+      } else if (isSpecialProductionRole && moduleId === "conteo-inventario") {
+        filteredOptions = options.filter(
+          (o) =>
+            o.path === "/dashboard/conteo/contar" ||
+            (permitirCorreccionOperarios && o.path === "/dashboard/conteo/corregir")
+        );
+      }
 
       filteredOptions.forEach((option, index) => {
         if (option.title.toLowerCase().includes(query)) {
@@ -377,7 +427,7 @@ const Dashboard = () => {
         
         {(() => {
           const allowedModules = isSpecialProductionRole
-            ? modules.filter((m) => m.id === "produccion")
+            ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
             : modules;
           return allowedModules.map((module) => {
             return (
@@ -634,9 +684,15 @@ const Dashboard = () => {
             )
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-              {(selectedModule === "produccion" && isSpecialProductionRole
+              {(isSpecialProductionRole && selectedModule === "produccion"
                 ? moduleOptions[selectedModule].filter((o) => o.title.toLowerCase().includes("agregar"))
-                : moduleOptions[selectedModule]
+                : isSpecialProductionRole && selectedModule === "conteo-inventario"
+                  ? moduleOptions[selectedModule].filter(
+                      (o) =>
+                        o.path === "/dashboard/conteo/contar" ||
+                        (permitirCorreccionOperarios && o.path === "/dashboard/conteo/corregir")
+                    )
+                  : moduleOptions[selectedModule]
               ).map((option, index) => {
                 const handleClick = () => {
                   navigate(option.path);
