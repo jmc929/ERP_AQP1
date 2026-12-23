@@ -28,19 +28,69 @@ async function obtenerConfig(req, res) {
 
 async function actualizarConfig(req, res) {
 	try {
-		const { permitir_correccion_operarios } = req.body || {};
-		const config = await conteoService.actualizarConfig({
-			permitir_correccion_operarios: Boolean(permitir_correccion_operarios),
-		});
+		const body = req.body || {};
+		const payload = {};
+
+		if (body.permitir_correccion_operarios !== undefined) {
+			payload.permitir_correccion_operarios = Boolean(body.permitir_correccion_operarios);
+		}
+		if (body.permitir_agregar_operarios !== undefined) {
+			payload.permitir_agregar_operarios = Boolean(body.permitir_agregar_operarios);
+		}
+
+		const config = await conteoService.actualizarConfig(payload);
+
+		let message = "Configuración actualizada correctamente";
+		if (
+			payload.permitir_agregar_operarios !== undefined &&
+			payload.permitir_correccion_operarios === undefined
+		) {
+			message = config.permitir_agregar_operarios
+				? "Agregar productos a la lista habilitado para todos los usuarios"
+				: "Agregar productos a la lista restringido solo a administradores";
+		} else if (
+			payload.permitir_correccion_operarios !== undefined &&
+			payload.permitir_agregar_operarios === undefined
+		) {
+			message = config.permitir_correccion_operarios
+				? "Corrección (restar) habilitada para todos los usuarios"
+				: "Corrección (restar) restringida solo a administradores";
+		}
+
 		return res.json({
 			success: true,
 			config,
-			message: config.permitir_correccion_operarios
-				? "Corrección (restar) habilitada para todos los usuarios"
-				: "Corrección (restar) restringida solo a administradores",
+			message,
 		});
 	} catch (error) {
 		return responderError(res, error, "Error al actualizar configuración del conteo");
+	}
+}
+
+async function agregarProducto(req, res) {
+	try {
+		if (isOperarioRestringido(req.user)) {
+			const config = await conteoService.obtenerConfig();
+			if (!config.permitir_agregar_operarios) {
+				return res.status(403).json({
+					success: false,
+					error: "Acceso denegado",
+					message:
+						"Agregar productos nuevos a la lista está habilitado solo para administradores en este momento",
+				});
+			}
+		}
+
+		const { nombre } = req.body || {};
+		const producto = await conteoService.agregarProducto({ nombre });
+
+		return res.status(201).json({
+			success: true,
+			producto,
+			message: `Producto "${producto.nombre}" agregado a la lista sin afectar los conteos existentes.`,
+		});
+	} catch (error) {
+		return responderError(res, error, "Error al agregar el producto a la lista");
 	}
 }
 
@@ -231,6 +281,7 @@ async function exportarExcelResultados(req, res) {
 module.exports = {
 	obtenerConfig,
 	actualizarConfig,
+	agregarProducto,
 	buscarProductos,
 	importarExcel,
 	registrarConteo,

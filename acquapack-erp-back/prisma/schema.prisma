@@ -785,6 +785,7 @@ model tbl_usuario_documentos {
 model tbl_conteo_config {
   id                            Int      @id @default(1)
   permitir_correccion_operarios Boolean  @default(false)
+  permitir_agregar_operarios    Boolean  @default(false)
   updated_at                    DateTime @default(now()) @db.Timestamptz(6)
 }
 

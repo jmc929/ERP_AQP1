@@ -11,6 +11,8 @@ import {
   FileSpreadsheet,
   Loader2,
   ShieldCheck,
+  PackagePlus,
+  Plus,
 } from "lucide-react";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
@@ -140,9 +142,15 @@ const ResultadosConteo = () => {
     total_movimientos: 0,
   });
 
-  // Config toggle: permitir restar a operarios
+  // Config toggles: permisos para operarios
   const [permitirCorreccionOperarios, setPermitirCorreccionOperarios] = useState(false);
   const [actualizandoConfig, setActualizandoConfig] = useState(false);
+  const [permitirAgregarOperarios, setPermitirAgregarOperarios] = useState(false);
+  const [actualizandoConfigAgregar, setActualizandoConfigAgregar] = useState(false);
+
+  // Apartado para agregar producto individual sin borrar nada
+  const [nuevoProductoNombre, setNuevoProductoNombre] = useState("");
+  const [agregandoProducto, setAgregandoProducto] = useState(false);
 
   // Filtros
   const [buscarProducto, setBuscarProducto] = useState("");
@@ -179,6 +187,7 @@ const ResultadosConteo = () => {
 
       if (configRes.ok && configData.success) {
         setPermitirCorreccionOperarios(Boolean(configData.config?.permitir_correccion_operarios));
+        setPermitirAgregarOperarios(Boolean(configData.config?.permitir_agregar_operarios));
       }
       if (resumenRes.ok && resumenData.success) {
         setProductos(resumenData.productos || []);
@@ -248,6 +257,121 @@ const ResultadosConteo = () => {
       });
     } finally {
       setActualizandoConfig(false);
+    }
+  };
+
+  const cambiarPermisoAgregar = async (nuevoValor: boolean) => {
+    setActualizandoConfigAgregar(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permitir_agregar_operarios: nuevoValor }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        toast({
+          title: "Error",
+          description: data.message || data.error || "No se pudo cambiar la configuración.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const valorFinal = Boolean(data.config?.permitir_agregar_operarios);
+      setPermitirAgregarOperarios(valorFinal);
+      window.dispatchEvent(
+        new CustomEvent("conteo-config-updated", {
+          detail: { permitir_agregar_operarios: valorFinal },
+        })
+      );
+      toast({
+        title: valorFinal
+          ? "Agregar productos habilitado para todos"
+          : "Agregar productos solo para administradores",
+        description: data.message,
+      });
+    } catch (error) {
+      console.error("Error actualizando permiso de agregar:", error);
+      toast({
+        title: "Error de conexión",
+        description: "No se pudo actualizar la configuración.",
+        variant: "destructive",
+      });
+    } finally {
+      setActualizandoConfigAgregar(false);
+    }
+  };
+
+  const handleAgregarProductoIndividual = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nombreLimpio = nuevoProductoNombre.trim();
+    if (!nombreLimpio) {
+      toast({
+        title: "Nombre requerido",
+        description: "Escribe el nombre del producto que deseas agregar a la lista.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setAgregandoProducto(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/productos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: nombreLimpio }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        toast({
+          title: "No se pudo agregar",
+          description: data.message || data.error || "Verifica el nombre del producto.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const prodCreado = data.producto;
+      setNuevoProductoNombre("");
+
+      if (prodCreado?.id_conteo_producto) {
+        setProductos((prev) =>
+          [
+            ...prev,
+            {
+              id_conteo_producto: prodCreado.id_conteo_producto,
+              nombre: prodCreado.nombre,
+              total_sumado: 0,
+              total_restado: 0,
+              total_contado: 0,
+              cantidad_movimientos: 0,
+              usuarios_participantes: 0,
+            },
+          ].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+        );
+        setTotales((prev) => ({
+          ...prev,
+          total_productos: prev.total_productos + 1,
+          productos_sin_contar: prev.productos_sin_contar + 1,
+        }));
+      } else {
+        cargarTodo();
+      }
+
+      toast({
+        title: "Producto agregado a la lista",
+        description: `Se añadió "${prodCreado?.nombre || nombreLimpio}". La lista actual y los conteos existentes se mantienen intactos.`,
+      });
+    } catch (error) {
+      console.error("Error agregando producto a la lista:", error);
+      toast({
+        title: "Error de conexión",
+        description: "No se pudo agregar el producto.",
+        variant: "destructive",
+      });
+    } finally {
+      setAgregandoProducto(false);
     }
   };
 
@@ -427,33 +551,108 @@ const ResultadosConteo = () => {
         </div>
       </div>
 
-      {/* Control de permiso para restar */}
+      {/* Controles de permisos para operarios */}
       <Card>
-        <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-            <div>
-              <p className="font-medium text-sm md:text-base">
-                Permiso de Corrección (Restar) para Operarios
-              </p>
-              <p className="text-xs md:text-sm text-muted-foreground">
-                {permitirCorreccionOperarios
-                  ? "Activado: todos los usuarios (incluyendo operarios) pueden restar cantidades."
-                  : "Desactivado: solo los administradores pueden restar cantidades."}
-              </p>
+        <CardContent className="py-4 space-y-4 divide-y">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium text-sm md:text-base">
+                  Permiso de Corrección (Restar) para Operarios
+                </p>
+                <p className="text-xs md:text-sm text-muted-foreground">
+                  {permitirCorreccionOperarios
+                    ? "Activado: todos los usuarios (incluyendo operarios) pueden restar cantidades."
+                    : "Desactivado: solo los administradores pueden restar cantidades."}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <Badge variant={permitirCorreccionOperarios ? "default" : "secondary"}>
+                {permitirCorreccionOperarios ? "Todos" : "Solo Admins"}
+              </Badge>
+              <Switch
+                checked={permitirCorreccionOperarios}
+                onCheckedChange={cambiarPermisoCorreccion}
+                disabled={actualizandoConfig}
+                aria-label="Habilitar restar para operarios"
+              />
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <Badge variant={permitirCorreccionOperarios ? "default" : "secondary"}>
-              {permitirCorreccionOperarios ? "Todos" : "Solo Admins"}
-            </Badge>
-            <Switch
-              checked={permitirCorreccionOperarios}
-              onCheckedChange={cambiarPermisoCorreccion}
-              disabled={actualizandoConfig}
-              aria-label="Habilitar restar para operarios"
-            />
+
+          <div className="pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <PackagePlus className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium text-sm md:text-base">
+                  Permiso para Agregar Productos a la Lista (Operarios)
+                </p>
+                <p className="text-xs md:text-sm text-muted-foreground">
+                  {permitirAgregarOperarios
+                    ? "Activado: los operarios también pueden agregar productos faltantes desde Contar Inventario."
+                    : "Desactivado: solo los administradores pueden agregar productos nuevos a la lista."}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <Badge variant={permitirAgregarOperarios ? "default" : "secondary"}>
+                {permitirAgregarOperarios ? "Todos" : "Solo Admins"}
+              </Badge>
+              <Switch
+                checked={permitirAgregarOperarios}
+                onCheckedChange={cambiarPermisoAgregar}
+                disabled={actualizandoConfigAgregar}
+                aria-label="Habilitar agregar productos para operarios"
+              />
+            </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Apartado para agregar un producto faltante sin borrar lista ni conteos */}
+      <Card className="border-primary/30">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <PackagePlus className="h-5 w-5 text-primary" />
+            Agregar producto faltante a la lista
+          </CardTitle>
+          <p className="text-xs md:text-sm text-muted-foreground">
+            Si un producto no aparece en la lista actual, agrégalo aquí. No borra ni modifica ningún producto ni conteo registrado.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={handleAgregarProductoIndividual}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+          >
+            <Input
+              type="text"
+              maxLength={300}
+              placeholder="Escribe el nombre del producto nuevo..."
+              value={nuevoProductoNombre}
+              onChange={(e) => setNuevoProductoNombre(e.target.value)}
+              disabled={agregandoProducto}
+              className="flex-1"
+            />
+            <Button
+              type="submit"
+              disabled={!nuevoProductoNombre.trim() || agregandoProducto}
+              className="shrink-0"
+            >
+              {agregandoProducto ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Agregando...
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Agregar a la lista
+                </>
+              )}
+            </Button>
+          </form>
         </CardContent>
       </Card>
 

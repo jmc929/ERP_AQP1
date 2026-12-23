@@ -3,6 +3,7 @@ const multer = require("multer");
 const {
 	obtenerConfig,
 	actualizarConfig,
+	agregarProducto,
 	buscarProductos,
 	importarExcel,
 	registrarConteo,
@@ -34,6 +35,8 @@ const conteoInventarioRoutes = express.Router();
 // Rutas accesibles para operarios y administradores (JWT ya verificado en routes/index.js)
 conteoInventarioRoutes.get("/config", obtenerConfig);
 conteoInventarioRoutes.get("/productos", buscarProductos);
+// Permite operarios únicamente cuando config.permitir_agregar_operarios = true
+conteoInventarioRoutes.post("/productos", agregarProducto);
 conteoInventarioRoutes.post("/contar", registrarConteo);
 // Permite operarios únicamente cuando config.permitir_correccion_operarios = true
 conteoInventarioRoutes.post("/corregir", registrarCorreccion);

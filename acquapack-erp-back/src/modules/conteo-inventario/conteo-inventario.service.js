@@ -137,7 +137,7 @@ function formatearFechaColombia(fecha) {
 class ConteoInventarioService {
 	async obtenerConfig() {
 		const result = await pool.query(`
-			SELECT id, permitir_correccion_operarios, updated_at
+			SELECT id, permitir_correccion_operarios, permitir_agregar_operarios, updated_at
 			FROM public.tbl_conteo_config
 			WHERE id = 1
 		`);
@@ -146,6 +146,7 @@ class ConteoInventarioService {
 			return {
 				id: 1,
 				permitir_correccion_operarios: false,
+				permitir_agregar_operarios: false,
 				updated_at: null,
 			};
 		}
@@ -153,38 +154,126 @@ class ConteoInventarioService {
 		return {
 			id: result.rows[0].id,
 			permitir_correccion_operarios: Boolean(result.rows[0].permitir_correccion_operarios),
+			permitir_agregar_operarios: Boolean(result.rows[0].permitir_agregar_operarios),
 			updated_at: result.rows[0].updated_at,
 		};
 	}
 
-	async actualizarConfig({ permitir_correccion_operarios }) {
-		if (typeof permitir_correccion_operarios !== "boolean") {
+	async actualizarConfig({ permitir_correccion_operarios, permitir_agregar_operarios } = {}) {
+		const tieneCorreccion = permitir_correccion_operarios !== undefined;
+		const tieneAgregar = permitir_agregar_operarios !== undefined;
+
+		if (!tieneCorreccion && !tieneAgregar) {
+			throw crearErrorHttp("Debe enviar al menos una opción de configuración para actualizar", 400);
+		}
+		if (tieneCorreccion && typeof permitir_correccion_operarios !== "boolean") {
 			throw crearErrorHttp("El campo permitir_correccion_operarios debe ser booleano", 400);
 		}
+		if (tieneAgregar && typeof permitir_agregar_operarios !== "boolean") {
+			throw crearErrorHttp("El campo permitir_agregar_operarios debe ser booleano", 400);
+		}
+
+		const paramCorreccion = tieneCorreccion ? permitir_correccion_operarios : null;
+		const paramAgregar = tieneAgregar ? permitir_agregar_operarios : null;
 
 		const result = await pool.query(
 			`
-			INSERT INTO public.tbl_conteo_config (id, permitir_correccion_operarios, updated_at)
-			VALUES (1, $1, CURRENT_TIMESTAMP)
+			INSERT INTO public.tbl_conteo_config (
+				id,
+				permitir_correccion_operarios,
+				permitir_agregar_operarios,
+				updated_at
+			)
+			VALUES (
+				1,
+				COALESCE($1::boolean, false),
+				COALESCE($2::boolean, false),
+				CURRENT_TIMESTAMP
+			)
 			ON CONFLICT (id)
 			DO UPDATE SET
-				permitir_correccion_operarios = EXCLUDED.permitir_correccion_operarios,
+				permitir_correccion_operarios = COALESCE($1::boolean, public.tbl_conteo_config.permitir_correccion_operarios),
+				permitir_agregar_operarios = COALESCE($2::boolean, public.tbl_conteo_config.permitir_agregar_operarios),
 				updated_at = CURRENT_TIMESTAMP
-			RETURNING id, permitir_correccion_operarios, updated_at
+			RETURNING id, permitir_correccion_operarios, permitir_agregar_operarios, updated_at
 			`,
-			[permitir_correccion_operarios]
+			[paramCorreccion, paramAgregar]
 		);
 
 		logger.info(
-			{ permitir_correccion_operarios },
+			{
+				permitir_correccion_operarios: Boolean(result.rows[0].permitir_correccion_operarios),
+				permitir_agregar_operarios: Boolean(result.rows[0].permitir_agregar_operarios),
+			},
 			"Configuración de conteo de inventario actualizada"
 		);
 
 		return {
 			id: result.rows[0].id,
 			permitir_correccion_operarios: Boolean(result.rows[0].permitir_correccion_operarios),
+			permitir_agregar_operarios: Boolean(result.rows[0].permitir_agregar_operarios),
 			updated_at: result.rows[0].updated_at,
 		};
+	}
+
+	async agregarProducto({ nombre } = {}) {
+		const nombreLimpio = normalizarTexto(nombre).slice(0, 300);
+		if (!nombreLimpio) {
+			throw crearErrorHttp("Debe ingresar el nombre del producto", 400);
+		}
+
+		const claveNueva = normalizarClave(nombreLimpio);
+		if (!claveNueva) {
+			throw crearErrorHttp("El nombre del producto no es válido", 400);
+		}
+
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+
+			const existentesResult = await client.query(
+				"SELECT id_conteo_producto, nombre FROM public.tbl_conteo_productos"
+			);
+
+			const duplicado = existentesResult.rows.find(
+				(row) => normalizarClave(row.nombre) === claveNueva
+			);
+			if (duplicado) {
+				throw crearErrorHttp(
+					`El producto ya existe en la lista como "${duplicado.nombre}"`,
+					409
+				);
+			}
+
+			const insertResult = await client.query(
+				`
+				INSERT INTO public.tbl_conteo_productos (nombre)
+				VALUES ($1)
+				RETURNING id_conteo_producto, nombre, fecha_carga
+				`,
+				[nombreLimpio]
+			);
+
+			await client.query("COMMIT");
+
+			const nuevo = insertResult.rows[0];
+			logger.info(
+				{ id_conteo_producto: nuevo.id_conteo_producto, nombre: nuevo.nombre },
+				"Producto individual agregado a lista de conteo"
+			);
+
+			return {
+				id_conteo_producto: nuevo.id_conteo_producto,
+				nombre: nuevo.nombre,
+				total_contado: 0,
+				fecha_carga: nuevo.fecha_carga,
+			};
+		} catch (error) {
+			await client.query("ROLLBACK");
+			throw error;
+		} finally {
+			client.release();
+		}
 	}
 
 	async extraerNombresDesdeArchivo(buffer, originalName = "") {

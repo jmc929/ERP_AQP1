@@ -213,8 +213,123 @@ describe("ConteoInventarioController - permiso dinámico de corrección para ope
 	});
 });
 
+describe("ConteoInventarioService - agregar producto individual sin afectar lista ni conteos", () => {
+	it("inserta un producto nuevo sin eliminar ni modificar registros previos", async (t) => {
+		// Arrange
+		const { client } = mockPoolTransaction(t, async (sql) => {
+			if (sql.includes("SELECT id_conteo_producto, nombre FROM public.tbl_conteo_productos")) {
+				return {
+					rows: [{ id_conteo_producto: 1, nombre: "Bolsa 10x12" }],
+				};
+			}
+			if (sql.includes("INSERT INTO public.tbl_conteo_productos")) {
+				return {
+					rows: [
+						{
+							id_conteo_producto: 2,
+							nombre: "Manguera Riego 3/4",
+							fecha_carga: "2026-12-23T23:00:00.000Z",
+						},
+					],
+				};
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		const nuevo = await conteoService.agregarProducto({ nombre: "  Manguera   Riego 3/4  " });
+
+		// Assert
+		const huboDelete = client.calls.some((c) => c.sql.toUpperCase().includes("DELETE"));
+		assert.equal(huboDelete, false);
+		assert.equal(nuevo.id_conteo_producto, 2);
+		assert.equal(nuevo.nombre, "Manguera Riego 3/4");
+		assert.equal(nuevo.total_contado, 0);
+		assert.equal(client.hasTransactionCommand("COMMIT"), true);
+		assert.equal(client.released, 1);
+	});
+
+	it("rechaza con 409 si el producto ya existe en la lista (ignorando mayúsculas y tildes)", async (t) => {
+		// Arrange
+		const { client } = mockPoolTransaction(t, async (sql) => {
+			if (sql.includes("SELECT id_conteo_producto, nombre FROM public.tbl_conteo_productos")) {
+				return {
+					rows: [{ id_conteo_producto: 4, nombre: "Tubería PVC 1/2" }],
+				};
+			}
+			return { rows: [] };
+		});
+
+		// Act & Assert
+		await assert.rejects(
+			() => conteoService.agregarProducto({ nombre: "tuberia pvc 1/2" }),
+			(err) => err.statusCode === 409 && err.message.includes("Tubería PVC 1/2")
+		);
+		assert.equal(client.hasTransactionCommand("ROLLBACK"), true);
+		assert.equal(client.released, 1);
+	});
+
+	it("rechaza con 400 cuando el nombre está vacío", async () => {
+		// Arrange & Act & Assert
+		await assert.rejects(
+			() => conteoService.agregarProducto({ nombre: "   " }),
+			(err) => err.statusCode === 400
+		);
+	});
+});
+
+describe("ConteoInventarioController - permiso dinámico de agregar producto para operarios", () => {
+	it("bloquea con 403 a un operario cuando permitir_agregar_operarios está en false", async (t) => {
+		// Arrange
+		t.mock.method(conteoService, "obtenerConfig", async () => ({
+			id: 1,
+			permitir_correccion_operarios: false,
+			permitir_agregar_operarios: false,
+		}));
+		const req = createMockReq({
+			body: { nombre: "Producto Nuevo" },
+			user: { id_usuarios: 10, roles: [{ id_rol: 8, nombre_rol: "Operario" }] },
+		});
+		const res = createMockRes();
+
+		// Act
+		await conteoController.agregarProducto(req, res);
+
+		// Assert
+		assert.equal(res.statusCode, 403);
+		assert.equal(res.body.success, false);
+	});
+
+	it("permite agregar producto a un operario cuando permitir_agregar_operarios está en true", async (t) => {
+		// Arrange
+		t.mock.method(conteoService, "obtenerConfig", async () => ({
+			id: 1,
+			permitir_correccion_operarios: false,
+			permitir_agregar_operarios: true,
+		}));
+		t.mock.method(conteoService, "agregarProducto", async () => ({
+			id_conteo_producto: 33,
+			nombre: "Producto Nuevo",
+			total_contado: 0,
+		}));
+		const req = createMockReq({
+			body: { nombre: "Producto Nuevo" },
+			user: { id_usuarios: 10, roles: [{ id_rol: 8, nombre_rol: "Operario" }] },
+		});
+		const res = createMockRes();
+
+		// Act
+		await conteoController.agregarProducto(req, res);
+
+		// Assert
+		assert.equal(res.statusCode, 201);
+		assert.equal(res.body.success, true);
+		assert.equal(res.body.producto.id_conteo_producto, 33);
+	});
+});
+
 describe("ConteoInventarioService - configuración y exportación Excel", () => {
-	it("retorna false por defecto si tbl_conteo_config está vacía", async (t) => {
+	it("retorna false por defecto en ambos permisos si tbl_conteo_config está vacía", async (t) => {
 		// Arrange
 		mockPoolQuery(t, async () => ({ rows: [] }));
 
@@ -223,6 +338,7 @@ describe("ConteoInventarioService - configuración y exportación Excel", () => 
 
 		// Assert
 		assert.equal(config.permitir_correccion_operarios, false);
+		assert.equal(config.permitir_agregar_operarios, false);
 	});
 
 	it("genera buffer .xlsx válido con 3 hojas (Inventario Final, Conteo por Usuario, Historial Movimientos)", async (t) => {
