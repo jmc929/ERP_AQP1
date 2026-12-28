@@ -13,6 +13,7 @@ const {
 	reiniciarConteo,
 	descargarPlantillaExcel,
 	exportarExcelResultados,
+	exportarExcelFormatoImportacion,
 } = require("./conteo-inventario.controller");
 const { denyOperarioOnly } = require("../../common/middlewares/auth");
 
@@ -63,6 +64,11 @@ conteoInventarioRoutes.get("/plantilla-excel", denyOperarioOnly, descargarPlanti
 conteoInventarioRoutes.get("/resumen", denyOperarioOnly, obtenerResumen);
 conteoInventarioRoutes.get("/movimientos", denyOperarioOnly, obtenerMovimientos);
 conteoInventarioRoutes.get("/exportar-excel", denyOperarioOnly, exportarExcelResultados);
+conteoInventarioRoutes.get(
+	"/exportar-formato-importacion",
+	denyOperarioOnly,
+	exportarExcelFormatoImportacion
+);
 conteoInventarioRoutes.delete("/reiniciar", denyOperarioOnly, reiniciarConteo);
 
 module.exports = { conteoInventarioRoutes };

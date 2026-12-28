@@ -166,7 +166,8 @@ const ResultadosConteo = () => {
   const [importandoExcel, setImportandoExcel] = useState(false);
 
   // Exportar / Reiniciar
-  const [exportando, setExportando] = useState(false);
+  const [exportandoEndpoint, setExportandoEndpoint] = useState<string | null>(null);
+  const exportando = exportandoEndpoint !== null;
   const [confirmReiniciarMode, setConfirmReiniciarMode] = useState<null | "conteos" | "todo">(null);
   const [reiniciando, setReiniciando] = useState(false);
 
@@ -427,7 +428,7 @@ const ResultadosConteo = () => {
   };
 
   const descargarArchivo = async (endpoint: string, nombrePorDefecto: string) => {
-    setExportando(true);
+    setExportandoEndpoint(endpoint);
     try {
       const res = await fetch(`${API_BASE_URL}${endpoint}`);
       if (!res.ok) {
@@ -455,7 +456,7 @@ const ResultadosConteo = () => {
         variant: "destructive",
       });
     } finally {
-      setExportando(false);
+      setExportandoEndpoint(null);
     }
   };
 
@@ -532,6 +533,7 @@ const ResultadosConteo = () => {
             Subir Excel
           </Button>
           <Button
+            variant="outline"
             size="sm"
             onClick={() =>
               descargarArchivo(
@@ -541,12 +543,29 @@ const ResultadosConteo = () => {
             }
             disabled={exportando || totales.total_productos === 0}
           >
-            {exportando ? (
+            {exportandoEndpoint === "/api/conteo-inventario/exportar-excel" ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (
               <Download className="h-4 w-4 mr-2" />
             )}
-            Exportar Excel Final
+            Exportar Reporte (3 hojas)
+          </Button>
+          <Button
+            size="sm"
+            onClick={() =>
+              descargarArchivo(
+                "/api/conteo-inventario/exportar-formato-importacion",
+                `Importacion_conteo_fisico_ACQUAPACK_${new Date().toISOString().slice(0, 10)}.xlsx`
+              )
+            }
+            disabled={exportando}
+          >
+            {exportandoEndpoint === "/api/conteo-inventario/exportar-formato-importacion" ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4 mr-2" />
+            )}
+            Exportar Formato Importación
           </Button>
         </div>
       </div>

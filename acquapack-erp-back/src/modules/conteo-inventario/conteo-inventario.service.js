@@ -1,6 +1,14 @@
+const fs = require("fs");
+const path = require("path");
 const ExcelJS = require("exceljs");
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+
+const RUTA_PLANTILLA_IMPORTACION = path.join(
+	__dirname,
+	"templates",
+	"plantilla_importacion_conteo_fisico.xlsx"
+);
 
 const ENCABEZADOS_IGNORADOS = new Set([
 	"nombre",
@@ -865,6 +873,162 @@ class ConteoInventarioService {
 				cantidad: mov.cantidad,
 				observacion: mov.observacion || "",
 			});
+		}
+
+		return workbook.xlsx.writeBuffer();
+	}
+
+	async generarExcelFormatoImportacion({ templateBuffer = null } = {}) {
+		const productosRes = await pool.query(`
+			SELECT
+				p.id_conteo_producto,
+				p.nombre,
+				COALESCE(SUM(m.cantidad), 0)::float8 AS total_contado
+			FROM public.tbl_conteo_productos p
+			LEFT JOIN public.tbl_conteo_movimientos m
+				ON m.id_conteo_producto = p.id_conteo_producto
+			GROUP BY p.id_conteo_producto, p.nombre
+			ORDER BY p.nombre ASC
+		`);
+
+		const workbook = new ExcelJS.Workbook();
+		if (templateBuffer) {
+			await workbook.xlsx.load(templateBuffer);
+		} else {
+			if (!fs.existsSync(RUTA_PLANTILLA_IMPORTACION)) {
+				throw crearErrorHttp(
+					"No se encontró la plantilla base de importación de conteo físico en el servidor",
+					500
+				);
+			}
+			await workbook.xlsx.readFile(RUTA_PLANTILLA_IMPORTACION);
+		}
+
+		const hojaDatos = workbook.getWorksheet("Datos") || workbook.worksheets[0];
+		if (!hojaDatos) {
+			throw crearErrorHttp("La plantilla de importación no contiene la hoja Datos", 500);
+		}
+
+		const erpPorClave = new Map();
+		for (const row of productosRes.rows) {
+			const nombreLimpio = normalizarTexto(row.nombre);
+			const clave = normalizarClave(nombreLimpio);
+			if (!clave) continue;
+
+			const cantidad = Math.round((Number(row.total_contado) || 0) * 100) / 100;
+			if (erpPorClave.has(clave)) {
+				const existente = erpPorClave.get(clave);
+				existente.total_contado =
+					Math.round((existente.total_contado + cantidad) * 100) / 100;
+			} else {
+				erpPorClave.set(clave, {
+					nombre: nombreLimpio,
+					total_contado: cantidad,
+					emparejado: false,
+				});
+			}
+		}
+
+		const filasPlantilla = [];
+		const codigosPorClave = new Map();
+		const totalFilas = hojaDatos.rowCount;
+
+		for (let rowNumber = 2; rowNumber <= totalFilas; rowNumber++) {
+			const row = hojaDatos.getRow(rowNumber);
+			const codigo = normalizarTexto(row.getCell(1).value);
+			const nombre = normalizarTexto(row.getCell(2).value);
+			if (!codigo && !nombre) continue;
+
+			const clave = normalizarClave(nombre);
+			filasPlantilla.push({ rowNumber, codigo, nombre, clave });
+
+			if (clave) {
+				if (!codigosPorClave.has(clave)) {
+					codigosPorClave.set(clave, []);
+				}
+				codigosPorClave.get(clave).push(codigo || `Fila ${rowNumber}`);
+			}
+		}
+
+		const hayDuplicados = Array.from(codigosPorClave.values()).some(
+			(codigos) => codigos.length > 1
+		);
+		if (hayDuplicados) {
+			const celdaHeaderNota = hojaDatos.getRow(1).getCell(6);
+			celdaHeaderNota.value = "Nota";
+			celdaHeaderNota.font = {
+				name: "Calibri",
+				size: 11,
+				bold: true,
+				color: { argb: "FF000000" },
+			};
+			hojaDatos.getColumn(6).width = 48;
+		}
+
+		const clavesAsignadas = new Set();
+		for (const item of filasPlantilla) {
+			const row = hojaDatos.getRow(item.rowNumber);
+			row.getCell(3).value = null;
+			row.getCell(4).value = null;
+
+			const prodErp = item.clave ? erpPorClave.get(item.clave) : undefined;
+			if (prodErp) {
+				prodErp.emparejado = true;
+			}
+
+			const codigosGemelos = item.clave ? codigosPorClave.get(item.clave) || [] : [];
+			const esDuplicado = codigosGemelos.length > 1;
+			const esPrimeraAparicion = !item.clave || !clavesAsignadas.has(item.clave);
+
+			if (item.clave && esPrimeraAparicion) {
+				clavesAsignadas.add(item.clave);
+			}
+
+			const existencias =
+				esPrimeraAparicion && prodErp ? Math.max(0, prodErp.total_contado) : 0;
+
+			const cellExistencias = row.getCell(5);
+			cellExistencias.value = Math.round(existencias * 100) / 100;
+			cellExistencias.numFmt = "0.00";
+
+			const cellNota = row.getCell(6);
+			if (esDuplicado) {
+				const codigoPrimario = codigosGemelos[0] || item.codigo;
+				cellNota.value = esPrimeraAparicion
+					? `DUPLICADO (${codigosGemelos.join(" / ")}) - conteo asignado aquí, revisar`
+					: `DUPLICADO (mismo nombre que ${codigoPrimario}) - dejado en 0, revisar`;
+				cellNota.font = {
+					name: "Calibri",
+					size: 11,
+					color: { argb: "FFB91C1C" },
+				};
+			} else {
+				cellNota.value = null;
+			}
+		}
+
+		const noEmparejados = Array.from(erpPorClave.values())
+			.filter((p) => !p.emparejado)
+			.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+		let nextRowNum =
+			(filasPlantilla.length > 0
+				? filasPlantilla[filasPlantilla.length - 1].rowNumber
+				: 1) + 1;
+
+		for (const prodNuevo of noEmparejados) {
+			const row = hojaDatos.getRow(nextRowNum++);
+			row.getCell(1).value = null;
+			row.getCell(2).value = prodNuevo.nombre;
+			row.getCell(3).value = null;
+			row.getCell(4).value = null;
+
+			const cellExistencias = row.getCell(5);
+			cellExistencias.value =
+				Math.round(Math.max(0, prodNuevo.total_contado) * 100) / 100;
+			cellExistencias.numFmt = "0.00";
+
+			row.getCell(6).value = null;
 		}
 
 		return workbook.xlsx.writeBuffer();

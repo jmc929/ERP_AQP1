@@ -20,7 +20,15 @@ function createMockRes() {
 	const res = {
 		statusCode: 200,
 		body: undefined,
+		headers: {},
 		headersSent: false,
+		setHeader(name, value) {
+			this.headers[String(name).toLowerCase()] = value;
+			return this;
+		},
+		getHeader(name) {
+			return this.headers[String(name).toLowerCase()];
+		},
 		status(code) {
 			this.statusCode = code;
 			return this;

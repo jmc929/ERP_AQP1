@@ -399,4 +399,121 @@ describe("ConteoInventarioService - configuración y exportación Excel", () => 
 			["Inventario Final", "Conteo por Usuario", "Historial Movimientos"]
 		);
 	});
+
+	it("parea códigos, incluye conteos en 0, marca duplicados en columna Nota y agrega nuevos sin código al final", async (t) => {
+		// Arrange
+		const tplWb = new ExcelJS.Workbook();
+		const tplDatos = tplWb.addWorksheet("Datos");
+		tplDatos.addRow([
+			"Código del producto \n(obligatorio) ",
+			"Nombre del producto / Servicio",
+			"Referencia de fábrica",
+			"Código de Bodega",
+			"Existencias contadas \n(obligatorio)",
+		]);
+		tplDatos.addRow(["18AI04INS", 'INSERTO 1 1/2"', "", "", ""]);
+		tplDatos.addRow(["15RM05BB", "BEBEDERO 250LTS AQP", "", "", ""]);
+		tplDatos.addRow(["12PVC101", 'BUJE SOLDADO CPVC 2" X 1"', "", "", ""]);
+		tplDatos.addRow(["12PVC102", 'BUJE SOLDADO CPVC 2" X 1"', "", "", ""]);
+		const tplBodegas = tplWb.addWorksheet("Bodegas", { state: "hidden" });
+		tplBodegas.addRow(["Código de Bodega"]);
+		tplBodegas.addRow(["1-PRINCIPAL"]);
+		const templateBuffer = Buffer.from(await tplWb.xlsx.writeBuffer());
+
+		mockPoolQuery(t, async () => ({
+			rows: [
+				{ id_conteo_producto: 1, nombre: 'inserto  1 1/2"', total_contado: 15.5 },
+				{ id_conteo_producto: 2, nombre: "BEBEDERO 250LTS AQP", total_contado: 0 },
+				{ id_conteo_producto: 3, nombre: 'BUJE SOLDADO CPVC 2" X 1"', total_contado: 42 },
+				{ id_conteo_producto: 4, nombre: "ARTICULO NUEVO AGREGADO EN PLANTA", total_contado: 9 },
+				{ id_conteo_producto: 5, nombre: "ARTICULO NUEVO EN CERO", total_contado: 0 },
+			],
+		}));
+
+		// Act
+		const outBuffer = await conteoService.generarExcelFormatoImportacion({ templateBuffer });
+		const wb = new ExcelJS.Workbook();
+		await wb.xlsx.load(outBuffer);
+		const ws = wb.getWorksheet("Datos");
+
+		// Assert
+		assert.equal(wb.getWorksheet("Bodegas").state, "hidden");
+		assert.equal(ws.getRow(1).getCell(6).value, "Nota");
+
+		// Fila 2: pareado con diferencias de mayúsculas/espacios
+		assert.equal(ws.getRow(2).getCell(1).value, "18AI04INS");
+		assert.equal(ws.getRow(2).getCell(2).value, 'INSERTO 1 1/2"');
+		assert.equal(ws.getRow(2).getCell(3).value, null);
+		assert.equal(ws.getRow(2).getCell(4).value, null);
+		assert.equal(ws.getRow(2).getCell(5).value, 15.5);
+		assert.equal(ws.getRow(2).getCell(6).value, null);
+
+		// Fila 3: contado en 0 sale con 0 y demás columnas vacías
+		assert.equal(ws.getRow(3).getCell(1).value, "15RM05BB");
+		assert.equal(ws.getRow(3).getCell(5).value, 0);
+		assert.equal(ws.getRow(3).getCell(6).value, null);
+
+		// Filas 4 y 5: nombre duplicado en plantilla -> 1ro recibe cantidad, 2do queda en 0, ambos con nota DUPLICADO
+		assert.equal(ws.getRow(4).getCell(1).value, "12PVC101");
+		assert.equal(ws.getRow(4).getCell(5).value, 42);
+		assert.match(String(ws.getRow(4).getCell(6).value), /DUPLICADO/);
+
+		assert.equal(ws.getRow(5).getCell(1).value, "12PVC102");
+		assert.equal(ws.getRow(5).getCell(5).value, 0);
+		assert.match(String(ws.getRow(5).getCell(6).value), /DUPLICADO/);
+
+		// Filas 6 y 7: artículos añadidos manualmente -> sin código (null), con nombre y existencias
+		assert.equal(ws.getRow(6).getCell(1).value, null);
+		assert.equal(ws.getRow(6).getCell(2).value, "ARTICULO NUEVO AGREGADO EN PLANTA");
+		assert.equal(ws.getRow(6).getCell(3).value, null);
+		assert.equal(ws.getRow(6).getCell(4).value, null);
+		assert.equal(ws.getRow(6).getCell(5).value, 9);
+		assert.equal(ws.getRow(6).getCell(6).value, null);
+
+		assert.equal(ws.getRow(7).getCell(1).value, null);
+		assert.equal(ws.getRow(7).getCell(2).value, "ARTICULO NUEVO EN CERO");
+		assert.equal(ws.getRow(7).getCell(5).value, 0);
+	});
+
+	it("carga la plantilla real embebida (2937 productos + Bodegas oculta) y responde por HTTP en el controlador", async (t) => {
+		// Arrange
+		mockPoolQuery(t, async () => ({
+			rows: [
+				{ id_conteo_producto: 1, nombre: 'INSERTO 1 1/2"', total_contado: 100 },
+				{ id_conteo_producto: 2, nombre: "PRODUCTO EXTRA MANUAL AQP", total_contado: 7 },
+			],
+		}));
+		const req = createMockReq();
+		const res = createMockRes();
+
+		// Act
+		await conteoController.exportarExcelFormatoImportacion(req, res);
+
+		// Assert
+		assert.equal(res.statusCode, 200);
+		assert.match(String(res.headers["content-disposition"]), /Importacion_conteo_fisico_ACQUAPACK_/);
+		assert.equal(Buffer.isBuffer(res.body), true);
+
+		const wb = new ExcelJS.Workbook();
+		await wb.xlsx.load(res.body);
+		const ws = wb.getWorksheet("Datos");
+		assert.equal(wb.getWorksheet("Bodegas").state, "hidden");
+		// 1 header + 2937 plantilla + 1 extra manual = 2939 filas
+		assert.equal(ws.actualRowCount, 2939);
+		assert.equal(ws.getRow(2).getCell(1).value, "18AI04INS");
+		assert.equal(ws.getRow(2).getCell(5).value, 100);
+		assert.equal(ws.getRow(2939).getCell(1).value, null);
+		assert.equal(ws.getRow(2939).getCell(2).value, "PRODUCTO EXTRA MANUAL AQP");
+		assert.equal(ws.getRow(2939).getCell(5).value, 7);
+
+		// Exactamente 12 filas (6 pares) deben tener nota DUPLICADO en la plantilla real
+		let filasConNotaDuplicado = 0;
+		for (let r = 2; r <= 2939; r++) {
+			const nota = ws.getRow(r).getCell(6).value;
+			if (nota && String(nota).includes("DUPLICADO")) {
+				filasConNotaDuplicado++;
+			}
+		}
+		assert.equal(filasConNotaDuplicado, 12);
+	});
 });

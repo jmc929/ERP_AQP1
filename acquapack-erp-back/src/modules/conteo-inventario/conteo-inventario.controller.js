@@ -278,6 +278,28 @@ async function exportarExcelResultados(req, res) {
 	}
 }
 
+async function exportarExcelFormatoImportacion(req, res) {
+	try {
+		const buffer = await conteoService.generarExcelFormatoImportacion();
+		const fecha = new Date().toISOString().slice(0, 10);
+		res.setHeader(
+			"Content-Type",
+			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+		);
+		res.setHeader(
+			"Content-Disposition",
+			`attachment; filename="Importacion_conteo_fisico_ACQUAPACK_${fecha}.xlsx"`
+		);
+		return res.send(Buffer.from(buffer));
+	} catch (error) {
+		return responderError(
+			res,
+			error,
+			"Error al exportar Excel en formato de importación"
+		);
+	}
+}
+
 module.exports = {
 	obtenerConfig,
 	actualizarConfig,
@@ -291,4 +313,5 @@ module.exports = {
 	reiniciarConteo,
 	descargarPlantillaExcel,
 	exportarExcelResultados,
+	exportarExcelFormatoImportacion,
 };
