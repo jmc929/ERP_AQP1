@@ -58,6 +58,55 @@ function normalizarClave(texto) {
 		.replace(/[\u0300-\u036f]/g, "");
 }
 
+function esEncabezadoCodigo(texto) {
+	const clave = normalizarClave(texto);
+	if (!clave) return false;
+	return (
+		clave === "codigo" ||
+		clave === "cod" ||
+		clave === "sku" ||
+		clave.startsWith("codigo ") ||
+		clave.startsWith("codigo_") ||
+		clave.startsWith("cod.") ||
+		clave.startsWith("cod ")
+	);
+}
+
+function esEncabezadoNombre(texto) {
+	const clave = normalizarClave(texto);
+	if (!clave) return false;
+	return (
+		ENCABEZADOS_IGNORADOS.has(clave) ||
+		clave.startsWith("nombre ") ||
+		clave.startsWith("descripcion ")
+	);
+}
+
+function parsearLineaCsv(linea, delimitador) {
+	const celdas = [];
+	let actual = "";
+	let enComillas = false;
+
+	for (let i = 0; i < linea.length; i++) {
+		const ch = linea[i];
+		if (ch === '"') {
+			if (enComillas && linea[i + 1] === '"') {
+				actual += '"';
+				i++;
+			} else {
+				enComillas = !enComillas;
+			}
+		} else if (ch === delimitador && !enComillas) {
+			celdas.push(normalizarTexto(actual));
+			actual = "";
+		} else {
+			actual += ch;
+		}
+	}
+	celdas.push(normalizarTexto(actual));
+	return celdas;
+}
+
 function parsearCsvPrimeraColumna(contenido) {
 	const sinBom = contenido.replace(/^\uFEFF/, "");
 	const lineas = sinBom.split(/\r?\n/);
@@ -92,29 +141,122 @@ function parsearCsvPrimeraColumna(contenido) {
 	return filas;
 }
 
-function limpiarYFiltrarNombres(filasCrudas) {
-	const filas = Array.isArray(filasCrudas) ? [...filasCrudas] : [];
-	if (filas.length > 0 && ENCABEZADOS_IGNORADOS.has(normalizarClave(filas[0]))) {
-		filas.shift();
+function extraerFilasDesdeMatriz(matrizFilas, { permitirDosColumnasSinHeader = true } = {}) {
+	if (!Array.isArray(matrizFilas) || matrizFilas.length === 0) return [];
+
+	const primera = matrizFilas[0];
+	const idxHeaderCodigo = primera.findIndex((c) => esEncabezadoCodigo(c));
+	const idxHeaderNombre = primera.findIndex(
+		(c, idx) => idx !== idxHeaderCodigo && esEncabezadoNombre(c)
+	);
+
+	// Caso 1: Tiene encabezados de Código y Nombre (ej. plantilla Siigo o plantilla de 2 columnas)
+	if (idxHeaderCodigo >= 0 && idxHeaderNombre >= 0) {
+		return matrizFilas.slice(1).map((celdas) => ({
+			codigo: celdas[idxHeaderCodigo] || null,
+			nombre: celdas[idxHeaderNombre] || "",
+		}));
 	}
 
-	const vistos = new Set();
-	const nombres = [];
+	// Caso 2: Tiene encabezado solo de Nombre (1 columna)
+	if (idxHeaderNombre >= 0 && idxHeaderCodigo === -1) {
+		return matrizFilas.slice(1).map((celdas) => ({
+			codigo: null,
+			nombre: celdas[idxHeaderNombre] || celdas.find((c) => c !== "") || "",
+		}));
+	}
+
+	// Caso 3: Tiene encabezado solo de Código en una columna y otra columna con texto
+	if (idxHeaderCodigo >= 0) {
+		const idxOtra = idxHeaderCodigo === 0 ? 1 : 0;
+		return matrizFilas.slice(1).map((celdas) => {
+			const posibleNombre = celdas[idxOtra] || "";
+			const posibleCodigo = celdas[idxHeaderCodigo] || "";
+			if (posibleNombre) {
+				return { codigo: posibleCodigo || null, nombre: posibleNombre };
+			}
+			return { codigo: null, nombre: posibleCodigo };
+		});
+	}
+
+	// Caso 4: Sin encabezados reconocidos -> si la primera fila tiene 2+ celdas (Código | Nombre)
+	const primeraConTexto = primera.filter((c) => c !== "");
+	if (permitirDosColumnasSinHeader && primeraConTexto.length >= 2 && primera[0] && primera[1]) {
+		return matrizFilas.map((celdas) => {
+			const col0 = celdas[0] || "";
+			const col1 = celdas[1] || "";
+			if (col0 && col1) {
+				return { codigo: col0, nombre: col1 };
+			}
+			return { codigo: null, nombre: col1 || col0 };
+		});
+	}
+
+	// Caso 5: Lista de una sola columna sin encabezado (solo nombres)
+	return matrizFilas.map((celdas) => ({
+		codigo: null,
+		nombre: celdas.find((c) => c !== "") || "",
+	}));
+}
+
+function limpiarYFiltrarProductos(filasCrudas) {
+	const entradas = Array.isArray(filasCrudas) ? [...filasCrudas] : [];
+	if (
+		entradas.length > 0 &&
+		typeof entradas[0] === "string" &&
+		esEncabezadoNombre(entradas[0])
+	) {
+		entradas.shift();
+	}
+
+	const codigosVistos = new Set();
+	const nombresConCodigoVistos = new Set();
+	const nombresSinCodigoVistos = new Set();
+	const productos = [];
 	let duplicadosEnArchivo = 0;
 
-	for (const fila of filas) {
-		const nombre = normalizarTexto(fila).slice(0, 300);
+	for (const item of entradas) {
+		const rawCodigo = typeof item === "object" && item !== null ? item.codigo : null;
+		const rawNombre = typeof item === "object" && item !== null ? item.nombre : item;
+
+		const codigo = normalizarTexto(rawCodigo).slice(0, 100) || null;
+		const nombre = normalizarTexto(rawNombre).slice(0, 300);
 		if (!nombre) continue;
 
-		const clave = normalizarClave(nombre);
-		if (vistos.has(clave)) {
-			duplicadosEnArchivo++;
-			continue;
+		const claveNombre = normalizarClave(nombre);
+		if (!claveNombre) continue;
+
+		if (codigo) {
+			const claveCodigo = normalizarClave(codigo);
+			if (codigosVistos.has(claveCodigo)) {
+				duplicadosEnArchivo++;
+				continue;
+			}
+			codigosVistos.add(claveCodigo);
+			nombresConCodigoVistos.add(claveNombre);
+			productos.push({ codigo, nombre });
+		} else {
+			if (
+				nombresSinCodigoVistos.has(claveNombre) ||
+				nombresConCodigoVistos.has(claveNombre)
+			) {
+				duplicadosEnArchivo++;
+				continue;
+			}
+			nombresSinCodigoVistos.add(claveNombre);
+			productos.push({ codigo: null, nombre });
 		}
-		vistos.add(clave);
-		nombres.push(nombre);
 	}
 
+	return {
+		productos,
+		nombres: productos.map((p) => p.nombre),
+		duplicadosEnArchivo,
+	};
+}
+
+function limpiarYFiltrarNombres(filasCrudas) {
+	const { nombres, duplicadosEnArchivo } = limpiarYFiltrarProductos(filasCrudas);
 	return { nombres, duplicadosEnArchivo };
 }
 
@@ -224,7 +366,7 @@ class ConteoInventarioService {
 		};
 	}
 
-	async agregarProducto({ nombre } = {}) {
+	async agregarProducto({ nombre, codigo = null } = {}) {
 		const nombreLimpio = normalizarTexto(nombre).slice(0, 300);
 		if (!nombreLimpio) {
 			throw crearErrorHttp("Debe ingresar el nombre del producto", 400);
@@ -235,43 +377,65 @@ class ConteoInventarioService {
 			throw crearErrorHttp("El nombre del producto no es válido", 400);
 		}
 
+		const codigoLimpio = normalizarTexto(codigo).slice(0, 100) || null;
+		const claveCodigoNueva = codigoLimpio ? normalizarClave(codigoLimpio) : "";
+
 		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
 
 			const existentesResult = await client.query(
-				"SELECT id_conteo_producto, nombre FROM public.tbl_conteo_productos"
+				"SELECT id_conteo_producto, codigo, nombre FROM public.tbl_conteo_productos"
 			);
 
-			const duplicado = existentesResult.rows.find(
-				(row) => normalizarClave(row.nombre) === claveNueva
-			);
-			if (duplicado) {
+			if (claveCodigoNueva) {
+				const duplicadoCodigo = existentesResult.rows.find(
+					(row) => row.codigo && normalizarClave(row.codigo) === claveCodigoNueva
+				);
+				if (duplicadoCodigo) {
+					throw crearErrorHttp(
+						`El código "${duplicadoCodigo.codigo}" ya existe en la lista para "${duplicadoCodigo.nombre}"`,
+						409
+					);
+				}
+			}
+
+			const duplicadoNombre = existentesResult.rows.find((row) => {
+				if (normalizarClave(row.nombre) !== claveNueva) return false;
+				if (!claveCodigoNueva) return true;
+				return !row.codigo || normalizarClave(row.codigo) === claveCodigoNueva;
+			});
+			if (duplicadoNombre) {
 				throw crearErrorHttp(
-					`El producto ya existe en la lista como "${duplicado.nombre}"`,
+					`El producto ya existe en la lista como "${duplicadoNombre.nombre}"`,
 					409
 				);
 			}
 
 			const insertResult = await client.query(
 				`
-				INSERT INTO public.tbl_conteo_productos (nombre)
-				VALUES ($1)
-				RETURNING id_conteo_producto, nombre, fecha_carga
+				INSERT INTO public.tbl_conteo_productos (codigo, nombre)
+				VALUES ($1, $2)
+				RETURNING id_conteo_producto, codigo, nombre, fecha_carga
 				`,
-				[nombreLimpio]
+				[codigoLimpio, nombreLimpio]
 			);
 
 			await client.query("COMMIT");
 
 			const nuevo = insertResult.rows[0];
 			logger.info(
-				{ id_conteo_producto: nuevo.id_conteo_producto, nombre: nuevo.nombre },
+				{
+					id_conteo_producto: nuevo.id_conteo_producto,
+					codigo: nuevo.codigo || null,
+					nombre: nuevo.nombre,
+				},
 				"Producto individual agregado a lista de conteo"
 			);
 
 			return {
 				id_conteo_producto: nuevo.id_conteo_producto,
+				codigo: nuevo.codigo || null,
 				nombre: nuevo.nombre,
 				total_contado: 0,
 				fecha_carga: nuevo.fecha_carga,
@@ -284,51 +448,89 @@ class ConteoInventarioService {
 		}
 	}
 
-	async extraerNombresDesdeArchivo(buffer, originalName = "") {
+	async extraerProductosDesdeArchivo(buffer, originalName = "") {
 		if (!buffer || buffer.length === 0) {
 			throw crearErrorHttp("El archivo está vacío", 400);
 		}
 
 		const ext = String(originalName).toLowerCase().trim();
-		let filasCrudas = [];
+		let filasExtraidas = [];
 
 		if (ext.endsWith(".csv") || ext.endsWith(".txt")) {
-			filasCrudas = parsearCsvPrimeraColumna(buffer.toString("utf8"));
+			const textoCsv = buffer.toString("utf8").replace(/^\uFEFF/, "");
+			const lineasNoVacias = textoCsv
+				.split(/\r?\n/)
+				.map((l) => l.trim())
+				.filter(Boolean);
+
+			if (lineasNoVacias.length > 0) {
+				const primeraLinea = lineasNoVacias[0];
+				const delimitador = primeraLinea.includes("\t")
+					? "\t"
+					: primeraLinea.includes(";")
+						? ";"
+						: ",";
+				const primeraCeldas = parsearLineaCsv(primeraLinea, delimitador);
+				const tieneHeadersCodigoYNombre =
+					primeraCeldas.some((c) => esEncabezadoCodigo(c)) &&
+					primeraCeldas.some((c) => esEncabezadoNombre(c));
+
+				if (tieneHeadersCodigoYNombre) {
+					const matrizCsv = lineasNoVacias.map((l) => parsearLineaCsv(l, delimitador));
+					filasExtraidas = extraerFilasDesdeMatriz(matrizCsv, {
+						permitirDosColumnasSinHeader: false,
+					});
+				} else {
+					filasExtraidas = parsearCsvPrimeraColumna(textoCsv);
+				}
+			}
 		} else if (ext.endsWith(".xlsx")) {
 			const workbook = new ExcelJS.Workbook();
 			try {
 				await workbook.xlsx.load(buffer);
 			} catch (error) {
 				logger.warn({ err: error }, "Error al leer archivo Excel");
-				throw crearErrorHttp("No se pudo leer el archivo .xlsx. Verifica que sea un Excel válido.", 400);
+				throw crearErrorHttp(
+					"No se pudo leer el archivo .xlsx. Verifica que sea un Excel válido.",
+					400
+				);
 			}
 
-			const worksheet = workbook.worksheets[0];
+			const worksheet = workbook.getWorksheet("Datos") || workbook.worksheets[0];
 			if (!worksheet) {
 				throw crearErrorHttp("El archivo Excel no contiene hojas", 400);
 			}
 
+			const matrizFilas = [];
 			worksheet.eachRow({ includeEmpty: false }, (row) => {
 				const valores = Array.isArray(row.values) ? row.values.slice(1) : [];
-				const primeraCeldaConTexto = valores.find((val) => normalizarTexto(val) !== "");
-				if (primeraCeldaConTexto !== undefined) {
-					filasCrudas.push(normalizarTexto(primeraCeldaConTexto));
+				const celdas = valores.map((val) => normalizarTexto(val));
+				if (celdas.some((c) => c !== "")) {
+					matrizFilas.push(celdas);
 				}
+			});
+
+			filasExtraidas = extraerFilasDesdeMatriz(matrizFilas, {
+				permitirDosColumnasSinHeader: true,
 			});
 		} else {
 			throw crearErrorHttp("Formato no soportado. Sube un archivo .xlsx o .csv", 400);
 		}
 
-		const { nombres, duplicadosEnArchivo } = limpiarYFiltrarNombres(filasCrudas);
-		if (nombres.length === 0) {
-			throw crearErrorHttp("No se encontraron nombres de productos válidos en el archivo", 400);
+		const { productos, nombres, duplicadosEnArchivo } = limpiarYFiltrarProductos(filasExtraidas);
+		if (productos.length === 0) {
+			throw crearErrorHttp("No se encontraron productos válidos en el archivo", 400);
 		}
 
-		return { nombres, duplicadosEnArchivo };
+		return { productos, nombres, duplicadosEnArchivo };
 	}
 
-	async importarProductos(nombres, { reemplazar = false } = {}) {
-		if (!Array.isArray(nombres) || nombres.length === 0) {
+	async extraerNombresDesdeArchivo(buffer, originalName = "") {
+		return this.extraerProductosDesdeArchivo(buffer, originalName);
+	}
+
+	async importarProductos(items, { reemplazar = false } = {}) {
+		if (!Array.isArray(items) || items.length === 0) {
 			throw crearErrorHttp("Debe proporcionar al menos un producto para importar", 400);
 		}
 
@@ -341,34 +543,102 @@ class ConteoInventarioService {
 			}
 
 			const existentesResult = await client.query(
-				"SELECT nombre FROM public.tbl_conteo_productos"
-			);
-			const existentesSet = new Set(
-				existentesResult.rows.map((row) => normalizarClave(row.nombre))
+				"SELECT id_conteo_producto, codigo, nombre FROM public.tbl_conteo_productos ORDER BY id_conteo_producto ASC"
 			);
 
-			const porInsertar = [];
-			let omitidosExistentes = 0;
+			const existentesPorCodigo = new Map();
+			const existentesSinCodigoPorNombre = new Map();
+			const existentesTodosPorNombre = new Set();
 
-			for (const rawNombre of nombres) {
-				const nombre = normalizarTexto(rawNombre).slice(0, 300);
-				if (!nombre) continue;
-				const clave = normalizarClave(nombre);
-				if (existentesSet.has(clave)) {
-					omitidosExistentes++;
-					continue;
+			for (const row of existentesResult.rows) {
+				const claveNombre = normalizarClave(row.nombre);
+				if (claveNombre) {
+					existentesTodosPorNombre.add(claveNombre);
 				}
-				existentesSet.add(clave);
-				porInsertar.push(nombre);
+				const codLimpio = normalizarTexto(row.codigo);
+				if (codLimpio) {
+					existentesPorCodigo.set(normalizarClave(codLimpio), row);
+				} else if (claveNombre) {
+					if (!existentesSinCodigoPorNombre.has(claveNombre)) {
+						existentesSinCodigoPorNombre.set(claveNombre, []);
+					}
+					existentesSinCodigoPorNombre.get(claveNombre).push(row);
+				}
 			}
 
-			if (porInsertar.length > 0) {
+			const porInsertarCodigos = [];
+			const porInsertarNombres = [];
+			const porActualizarCodigo = [];
+			let omitidosExistentes = 0;
+
+			for (const rawItem of items) {
+				const rawCodigo =
+					typeof rawItem === "object" && rawItem !== null ? rawItem.codigo : null;
+				const rawNombre =
+					typeof rawItem === "object" && rawItem !== null ? rawItem.nombre : rawItem;
+
+				const codigo = normalizarTexto(rawCodigo).slice(0, 100) || null;
+				const nombre = normalizarTexto(rawNombre).slice(0, 300);
+				if (!nombre) continue;
+
+				const claveNombre = normalizarClave(nombre);
+				if (!claveNombre) continue;
+
+				if (codigo) {
+					const claveCodigo = normalizarClave(codigo);
+					if (existentesPorCodigo.has(claveCodigo)) {
+						omitidosExistentes++;
+						continue;
+					}
+
+					const colaSinCodigo = existentesSinCodigoPorNombre.get(claveNombre);
+					if (colaSinCodigo && colaSinCodigo.length > 0) {
+						const filaExistente = colaSinCodigo.shift();
+						porActualizarCodigo.push({
+							id_conteo_producto: filaExistente.id_conteo_producto,
+							codigo,
+						});
+						existentesPorCodigo.set(claveCodigo, { ...filaExistente, codigo });
+						continue;
+					}
+
+					existentesPorCodigo.set(claveCodigo, { codigo, nombre });
+					existentesTodosPorNombre.add(claveNombre);
+					porInsertarCodigos.push(codigo);
+					porInsertarNombres.push(nombre);
+				} else {
+					if (existentesTodosPorNombre.has(claveNombre)) {
+						omitidosExistentes++;
+						continue;
+					}
+					existentesTodosPorNombre.add(claveNombre);
+					porInsertarCodigos.push(null);
+					porInsertarNombres.push(nombre);
+				}
+			}
+
+			if (porActualizarCodigo.length > 0) {
 				await client.query(
 					`
-					INSERT INTO public.tbl_conteo_productos (nombre)
-					SELECT UNNEST($1::text[])
+					UPDATE public.tbl_conteo_productos AS p
+					SET codigo = u.codigo
+					FROM UNNEST($1::int[], $2::text[]) AS u(id_conteo_producto, codigo)
+					WHERE p.id_conteo_producto = u.id_conteo_producto
 					`,
-					[porInsertar]
+					[
+						porActualizarCodigo.map((r) => r.id_conteo_producto),
+						porActualizarCodigo.map((r) => r.codigo),
+					]
+				);
+			}
+
+			if (porInsertarNombres.length > 0) {
+				await client.query(
+					`
+					INSERT INTO public.tbl_conteo_productos (codigo, nombre)
+					SELECT * FROM UNNEST($1::text[], $2::text[])
+					`,
+					[porInsertarCodigos, porInsertarNombres]
 				);
 			}
 
@@ -380,7 +650,8 @@ class ConteoInventarioService {
 
 			logger.info(
 				{
-					insertados: porInsertar.length,
+					insertados: porInsertarNombres.length,
+					codigosActualizados: porActualizarCodigo.length,
 					omitidosExistentes,
 					reemplazar,
 					totalEnCatalogo: totalResult.rows[0].total,
@@ -389,7 +660,8 @@ class ConteoInventarioService {
 			);
 
 			return {
-				insertados: porInsertar.length,
+				insertados: porInsertarNombres.length,
+				codigosActualizados: porActualizarCodigo.length,
 				omitidosExistentes,
 				totalEnCatalogo: totalResult.rows[0].total,
 			};
@@ -410,27 +682,29 @@ class ConteoInventarioService {
 		let whereClause = "";
 		if (texto) {
 			params.push(`%${texto}%`);
-			whereClause = `WHERE p.nombre ILIKE $1`;
+			whereClause = `WHERE (p.nombre ILIKE $1 OR COALESCE(p.codigo, '') ILIKE $1)`;
 		}
 		params.push(limiteValido);
 
 		const query = `
 			SELECT
 				p.id_conteo_producto,
+				p.codigo,
 				p.nombre,
 				COALESCE(SUM(m.cantidad), 0)::float8 AS total_contado
 			FROM public.tbl_conteo_productos p
 			LEFT JOIN public.tbl_conteo_movimientos m
 				ON m.id_conteo_producto = p.id_conteo_producto
 			${whereClause}
-			GROUP BY p.id_conteo_producto, p.nombre
-			ORDER BY p.nombre ASC
+			GROUP BY p.id_conteo_producto, p.codigo, p.nombre
+			ORDER BY p.nombre ASC, p.codigo ASC NULLS LAST
 			LIMIT $${params.length}
 		`;
 
 		const result = await pool.query(query, params);
 		return result.rows.map((row) => ({
 			id_conteo_producto: row.id_conteo_producto,
+			codigo: row.codigo || null,
 			nombre: row.nombre,
 			total_contado: Number(row.total_contado) || 0,
 		}));
@@ -454,7 +728,7 @@ class ConteoInventarioService {
 
 			const productoResult = await client.query(
 				`
-				SELECT id_conteo_producto, nombre
+				SELECT id_conteo_producto, codigo, nombre
 				FROM public.tbl_conteo_productos
 				WHERE id_conteo_producto = $1
 				FOR UPDATE
@@ -496,6 +770,7 @@ class ConteoInventarioService {
 				movimiento: movResult.rows[0],
 				producto: {
 					id_conteo_producto: productoResult.rows[0].id_conteo_producto,
+					codigo: productoResult.rows[0].codigo || null,
 					nombre: productoResult.rows[0].nombre,
 					total_contado: Number(totalResult.rows[0].total_contado) || 0,
 				},
@@ -526,7 +801,7 @@ class ConteoInventarioService {
 
 			const productoResult = await client.query(
 				`
-				SELECT id_conteo_producto, nombre
+				SELECT id_conteo_producto, codigo, nombre
 				FROM public.tbl_conteo_productos
 				WHERE id_conteo_producto = $1
 				FOR UPDATE
@@ -578,6 +853,7 @@ class ConteoInventarioService {
 				movimiento: movResult.rows[0],
 				producto: {
 					id_conteo_producto: productoResult.rows[0].id_conteo_producto,
+					codigo: productoResult.rows[0].codigo || null,
 					nombre: productoResult.rows[0].nombre,
 					total_anterior: totalAnterior,
 					total_contado: totalNuevo,
@@ -597,7 +873,8 @@ class ConteoInventarioService {
 		let whereProducto = "";
 		if (texto) {
 			params.push(`%${texto}%`);
-			whereProducto = "WHERE p.nombre ILIKE $1";
+			whereProducto =
+				"WHERE (p.nombre ILIKE $1 OR COALESCE(p.codigo, '') ILIKE $1)";
 		}
 
 		let havingClause = "";
@@ -612,6 +889,7 @@ class ConteoInventarioService {
 				`
 				SELECT
 					p.id_conteo_producto,
+					p.codigo,
 					p.nombre,
 					COALESCE(SUM(CASE WHEN m.tipo = 'CONTEO' THEN m.cantidad ELSE 0 END), 0)::float8 AS total_sumado,
 					COALESCE(SUM(CASE WHEN m.tipo = 'CORRECCION' THEN ABS(m.cantidad) ELSE 0 END), 0)::float8 AS total_restado,
@@ -622,9 +900,9 @@ class ConteoInventarioService {
 				LEFT JOIN public.tbl_conteo_movimientos m
 					ON m.id_conteo_producto = p.id_conteo_producto
 				${whereProducto}
-				GROUP BY p.id_conteo_producto, p.nombre
+				GROUP BY p.id_conteo_producto, p.codigo, p.nombre
 				${havingClause}
-				ORDER BY p.nombre ASC
+				ORDER BY p.nombre ASC, p.codigo ASC NULLS LAST
 				`,
 				params
 			),
@@ -650,6 +928,7 @@ class ConteoInventarioService {
 					TRIM(CONCAT(COALESCE(u.nombre, ''), ' ', COALESCE(u.apellido, ''))) AS usuario_nombre,
 					u.documento,
 					p.id_conteo_producto,
+					p.codigo AS producto_codigo,
 					p.nombre AS producto_nombre,
 					COALESCE(SUM(CASE WHEN m.tipo = 'CONTEO' THEN m.cantidad ELSE 0 END), 0)::float8 AS total_sumado,
 					COALESCE(SUM(CASE WHEN m.tipo = 'CORRECCION' THEN ABS(m.cantidad) ELSE 0 END), 0)::float8 AS total_restado,
@@ -660,7 +939,7 @@ class ConteoInventarioService {
 					ON u.id_usuarios = m.id_usuario
 				INNER JOIN public.tbl_conteo_productos p
 					ON p.id_conteo_producto = m.id_conteo_producto
-				GROUP BY u.id_usuarios, u.nombre, u.apellido, u.documento, p.id_conteo_producto, p.nombre
+				GROUP BY u.id_usuarios, u.nombre, u.apellido, u.documento, p.id_conteo_producto, p.codigo, p.nombre
 				ORDER BY usuario_nombre ASC, p.nombre ASC
 			`),
 			pool.query(`
@@ -749,6 +1028,7 @@ class ConteoInventarioService {
 			SELECT
 				m.id_conteo_movimiento,
 				m.id_conteo_producto,
+				p.codigo AS producto_codigo,
 				p.nombre AS producto_nombre,
 				m.id_usuario,
 				TRIM(CONCAT(COALESCE(u.nombre, ''), ' ', COALESCE(u.apellido, ''))) AS usuario_nombre,
@@ -798,10 +1078,13 @@ class ConteoInventarioService {
 	async generarPlantillaExcel() {
 		const workbook = new ExcelJS.Workbook();
 		const sheet = workbook.addWorksheet("Productos");
-		sheet.columns = [{ header: "Nombre", key: "nombre", width: 45 }];
+		sheet.columns = [
+			{ header: "Código", key: "codigo", width: 22 },
+			{ header: "Nombre", key: "nombre", width: 45 },
+		];
 		sheet.getRow(1).font = { bold: true };
-		sheet.addRow({ nombre: "Bolsa Polietileno 10x12" });
-		sheet.addRow({ nombre: "Tubería PVC 1/2 pulgada" });
+		sheet.addRow({ codigo: "18AI04INS", nombre: 'INSERTO 1 1/2"' });
+		sheet.addRow({ codigo: "12PVC110", nombre: 'CODO PVC PRESION 1/2"' });
 		return workbook.xlsx.writeBuffer();
 	}
 
@@ -818,6 +1101,7 @@ class ConteoInventarioService {
 		// Hoja 1: Inventario Final Consolidado
 		const hojaProductos = workbook.addWorksheet("Inventario Final");
 		hojaProductos.columns = [
+			{ header: "Código", key: "codigo", width: 20 },
 			{ header: "Producto", key: "nombre", width: 45 },
 			{ header: "Total Contado", key: "total_contado", width: 16 },
 			{ header: "Sumas (Conteo)", key: "total_sumado", width: 16 },
@@ -826,9 +1110,13 @@ class ConteoInventarioService {
 		];
 		hojaProductos.getRow(1).font = { bold: true };
 		for (const prod of resumen.productos) {
-			hojaProductos.addRow(prod);
+			hojaProductos.addRow({
+				...prod,
+				codigo: prod.codigo || "",
+			});
 		}
 		const filaTotal = hojaProductos.addRow({
+			codigo: "",
 			nombre: "TOTAL GENERAL",
 			total_contado: resumen.totales.total_unidades,
 			total_sumado: "",
@@ -842,6 +1130,7 @@ class ConteoInventarioService {
 		hojaUsuarios.columns = [
 			{ header: "Usuario", key: "usuario_nombre", width: 30 },
 			{ header: "Documento", key: "documento", width: 18 },
+			{ header: "Código", key: "producto_codigo", width: 20 },
 			{ header: "Producto", key: "producto_nombre", width: 42 },
 			{ header: "Sumas", key: "total_sumado", width: 14 },
 			{ header: "Restas", key: "total_restado", width: 14 },
@@ -850,7 +1139,10 @@ class ConteoInventarioService {
 		];
 		hojaUsuarios.getRow(1).font = { bold: true };
 		for (const item of resumen.detalle_por_usuario) {
-			hojaUsuarios.addRow(item);
+			hojaUsuarios.addRow({
+				...item,
+				producto_codigo: item.producto_codigo || "",
+			});
 		}
 
 		// Hoja 3: Historial de Movimientos
@@ -858,6 +1150,7 @@ class ConteoInventarioService {
 		hojaMovimientos.columns = [
 			{ header: "Fecha y Hora (CO)", key: "fecha", width: 22 },
 			{ header: "Usuario", key: "usuario_nombre", width: 28 },
+			{ header: "Código", key: "producto_codigo", width: 20 },
 			{ header: "Producto", key: "producto_nombre", width: 42 },
 			{ header: "Tipo", key: "tipo", width: 14 },
 			{ header: "Cantidad", key: "cantidad", width: 14 },
@@ -868,6 +1161,7 @@ class ConteoInventarioService {
 			hojaMovimientos.addRow({
 				fecha: formatearFechaColombia(mov.fecha_hora),
 				usuario_nombre: mov.usuario_nombre,
+				producto_codigo: mov.producto_codigo || "",
 				producto_nombre: mov.producto_nombre,
 				tipo: mov.tipo,
 				cantidad: mov.cantidad,
@@ -882,13 +1176,14 @@ class ConteoInventarioService {
 		const productosRes = await pool.query(`
 			SELECT
 				p.id_conteo_producto,
+				p.codigo,
 				p.nombre,
 				COALESCE(SUM(m.cantidad), 0)::float8 AS total_contado
 			FROM public.tbl_conteo_productos p
 			LEFT JOIN public.tbl_conteo_movimientos m
 				ON m.id_conteo_producto = p.id_conteo_producto
-			GROUP BY p.id_conteo_producto, p.nombre
-			ORDER BY p.nombre ASC
+			GROUP BY p.id_conteo_producto, p.codigo, p.nombre
+			ORDER BY p.nombre ASC, p.id_conteo_producto ASC
 		`);
 
 		const workbook = new ExcelJS.Workbook();
@@ -909,28 +1204,54 @@ class ConteoInventarioService {
 			throw crearErrorHttp("La plantilla de importación no contiene la hoja Datos", 500);
 		}
 
-		const erpPorClave = new Map();
+		const todosProductosErp = [];
+		const erpPorCodigo = new Map();
+		const erpSinCodigoPorNombre = new Map();
+
 		for (const row of productosRes.rows) {
+			const codigoLimpio = normalizarTexto(row.codigo) || null;
 			const nombreLimpio = normalizarTexto(row.nombre);
-			const clave = normalizarClave(nombreLimpio);
-			if (!clave) continue;
+			const claveNombre = normalizarClave(nombreLimpio);
+			const claveCodigo = codigoLimpio ? normalizarClave(codigoLimpio) : "";
+			if (!claveNombre && !claveCodigo) continue;
 
 			const cantidad = Math.round((Number(row.total_contado) || 0) * 100) / 100;
-			if (erpPorClave.has(clave)) {
-				const existente = erpPorClave.get(clave);
-				existente.total_contado =
-					Math.round((existente.total_contado + cantidad) * 100) / 100;
-			} else {
-				erpPorClave.set(clave, {
-					nombre: nombreLimpio,
-					total_contado: cantidad,
-					emparejado: false,
-				});
+
+			if (claveCodigo) {
+				if (erpPorCodigo.has(claveCodigo)) {
+					const existente = erpPorCodigo.get(claveCodigo);
+					existente.total_contado =
+						Math.round((existente.total_contado + cantidad) * 100) / 100;
+				} else {
+					const item = {
+						codigo: codigoLimpio,
+						nombre: nombreLimpio,
+						total_contado: cantidad,
+						emparejado: false,
+					};
+					erpPorCodigo.set(claveCodigo, item);
+					todosProductosErp.push(item);
+				}
+			} else if (claveNombre) {
+				if (erpSinCodigoPorNombre.has(claveNombre)) {
+					const existente = erpSinCodigoPorNombre.get(claveNombre);
+					existente.total_contado =
+						Math.round((existente.total_contado + cantidad) * 100) / 100;
+				} else {
+					const item = {
+						codigo: null,
+						nombre: nombreLimpio,
+						total_contado: cantidad,
+						emparejado: false,
+					};
+					erpSinCodigoPorNombre.set(claveNombre, item);
+					todosProductosErp.push(item);
+				}
 			}
 		}
 
 		const filasPlantilla = [];
-		const codigosPorClave = new Map();
+		const codigosPorClaveNombre = new Map();
 		const totalFilas = hojaDatos.rowCount;
 
 		for (let rowNumber = 2; rowNumber <= totalFilas; rowNumber++) {
@@ -939,18 +1260,19 @@ class ConteoInventarioService {
 			const nombre = normalizarTexto(row.getCell(2).value);
 			if (!codigo && !nombre) continue;
 
-			const clave = normalizarClave(nombre);
-			filasPlantilla.push({ rowNumber, codigo, nombre, clave });
+			const claveCodigo = codigo ? normalizarClave(codigo) : "";
+			const claveNombre = normalizarClave(nombre);
+			filasPlantilla.push({ rowNumber, codigo, nombre, claveCodigo, claveNombre });
 
-			if (clave) {
-				if (!codigosPorClave.has(clave)) {
-					codigosPorClave.set(clave, []);
+			if (claveNombre) {
+				if (!codigosPorClaveNombre.has(claveNombre)) {
+					codigosPorClaveNombre.set(claveNombre, []);
 				}
-				codigosPorClave.get(clave).push(codigo || `Fila ${rowNumber}`);
+				codigosPorClaveNombre.get(claveNombre).push(codigo || `Fila ${rowNumber}`);
 			}
 		}
 
-		const hayDuplicados = Array.from(codigosPorClave.values()).some(
+		const hayDuplicados = Array.from(codigosPorClaveNombre.values()).some(
 			(codigos) => codigos.length > 1
 		);
 		if (hayDuplicados) {
@@ -965,27 +1287,41 @@ class ConteoInventarioService {
 			hojaDatos.getColumn(6).width = 48;
 		}
 
-		const clavesAsignadas = new Set();
+		const clavesNombreAsignadas = new Set();
 		for (const item of filasPlantilla) {
 			const row = hojaDatos.getRow(item.rowNumber);
 			row.getCell(3).value = null;
 			row.getCell(4).value = null;
 
-			const prodErp = item.clave ? erpPorClave.get(item.clave) : undefined;
-			if (prodErp) {
-				prodErp.emparejado = true;
-			}
-
-			const codigosGemelos = item.clave ? codigosPorClave.get(item.clave) || [] : [];
+			const codigosGemelos = item.claveNombre
+				? codigosPorClaveNombre.get(item.claveNombre) || []
+				: [];
 			const esDuplicado = codigosGemelos.length > 1;
-			const esPrimeraAparicion = !item.clave || !clavesAsignadas.has(item.clave);
+			const esPrimeraAparicionNombre =
+				!item.claveNombre || !clavesNombreAsignadas.has(item.claveNombre);
 
-			if (item.clave && esPrimeraAparicion) {
-				clavesAsignadas.add(item.clave);
+			if (item.claveNombre && esPrimeraAparicionNombre) {
+				clavesNombreAsignadas.add(item.claveNombre);
 			}
 
-			const existencias =
-				esPrimeraAparicion && prodErp ? Math.max(0, prodErp.total_contado) : 0;
+			let existencias = 0;
+			let emparejadoPorCodigo = false;
+
+			if (item.claveCodigo && erpPorCodigo.has(item.claveCodigo)) {
+				const prodPorCodigo = erpPorCodigo.get(item.claveCodigo);
+				prodPorCodigo.emparejado = true;
+				emparejadoPorCodigo = true;
+				existencias = Math.max(0, prodPorCodigo.total_contado);
+			} else if (
+				item.claveNombre &&
+				erpSinCodigoPorNombre.has(item.claveNombre)
+			) {
+				const prodPorNombre = erpSinCodigoPorNombre.get(item.claveNombre);
+				prodPorNombre.emparejado = true;
+				existencias = esPrimeraAparicionNombre
+					? Math.max(0, prodPorNombre.total_contado)
+					: 0;
+			}
 
 			const cellExistencias = row.getCell(5);
 			cellExistencias.value = Math.round(existencias * 100) / 100;
@@ -994,9 +1330,13 @@ class ConteoInventarioService {
 			const cellNota = row.getCell(6);
 			if (esDuplicado) {
 				const codigoPrimario = codigosGemelos[0] || item.codigo;
-				cellNota.value = esPrimeraAparicion
-					? `DUPLICADO (${codigosGemelos.join(" / ")}) - conteo asignado aquí, revisar`
-					: `DUPLICADO (mismo nombre que ${codigoPrimario}) - dejado en 0, revisar`;
+				if (emparejadoPorCodigo) {
+					cellNota.value = `DUPLICADO (${codigosGemelos.join(" / ")}) - revisar código`;
+				} else {
+					cellNota.value = esPrimeraAparicionNombre
+						? `DUPLICADO (${codigosGemelos.join(" / ")}) - conteo asignado aquí, revisar`
+						: `DUPLICADO (mismo nombre que ${codigoPrimario}) - dejado en 0, revisar`;
+				}
 				cellNota.font = {
 					name: "Calibri",
 					size: 11,
@@ -1007,7 +1347,7 @@ class ConteoInventarioService {
 			}
 		}
 
-		const noEmparejados = Array.from(erpPorClave.values())
+		const noEmparejados = todosProductosErp
 			.filter((p) => !p.emparejado)
 			.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
@@ -1018,7 +1358,7 @@ class ConteoInventarioService {
 
 		for (const prodNuevo of noEmparejados) {
 			const row = hojaDatos.getRow(nextRowNum++);
-			row.getCell(1).value = null;
+			row.getCell(1).value = prodNuevo.codigo || null;
 			row.getCell(2).value = prodNuevo.nombre;
 			row.getCell(3).value = null;
 			row.getCell(4).value = null;
@@ -1038,6 +1378,7 @@ class ConteoInventarioService {
 module.exports = new ConteoInventarioService();
 module.exports._internals = {
 	limpiarYFiltrarNombres,
+	limpiarYFiltrarProductos,
 	parsearCsvPrimeraColumna,
 	parsearCantidadPositiva,
 };

@@ -27,6 +27,38 @@ describe("ConteoInventarioService - extracción desde Excel y CSV", () => {
 		assert.equal(resultado.duplicadosEnArchivo, 1);
 	});
 
+	it("extrae tanto código como nombre desde una plantilla de 2 columnas (formato Siigo)", async () => {
+		// Arrange
+		const wb = new ExcelJS.Workbook();
+		const ws = wb.addWorksheet("Datos");
+		ws.addRow([
+			"Código del producto \n(obligatorio) ",
+			"Nombre del producto / Servicio",
+			"Referencia de fábrica",
+			"Código de Bodega",
+			"Existencias contadas \n(obligatorio)",
+		]);
+		ws.addRow(["18AI04INS", 'INSERTO 1 1/2"', "", "", ""]);
+		ws.addRow(["12PVC101", 'BUJE SOLDADO CPVC 2" X 1"', "", "", ""]);
+		ws.addRow(["12PVC102", 'BUJE SOLDADO CPVC 2" X 1"', "", "", ""]);
+		ws.addRow(["18AI04INS", 'INSERTO 1 1/2"', "", "", ""]);
+		const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+
+		// Act
+		const resultado = await conteoService.extraerProductosDesdeArchivo(
+			buffer,
+			"Importacion_conteo.xlsx"
+		);
+
+		// Assert
+		assert.deepEqual(resultado.productos, [
+			{ codigo: "18AI04INS", nombre: 'INSERTO 1 1/2"' },
+			{ codigo: "12PVC101", nombre: 'BUJE SOLDADO CPVC 2" X 1"' },
+			{ codigo: "12PVC102", nombre: 'BUJE SOLDADO CPVC 2" X 1"' },
+		]);
+		assert.equal(resultado.duplicadosEnArchivo, 1);
+	});
+
 	it("extrae nombres desde un archivo .csv sin encabezado", async () => {
 		// Arrange
 		const csv = Buffer.from("\uFEFFRollo Negro\nRollo Azul;extra\nRollo Negro\n", "utf8");
@@ -214,12 +246,12 @@ describe("ConteoInventarioController - permiso dinámico de corrección para ope
 });
 
 describe("ConteoInventarioService - agregar producto individual sin afectar lista ni conteos", () => {
-	it("inserta un producto nuevo sin eliminar ni modificar registros previos", async (t) => {
+	it("inserta un producto nuevo (con código opcional) sin eliminar ni modificar registros previos", async (t) => {
 		// Arrange
 		const { client } = mockPoolTransaction(t, async (sql) => {
-			if (sql.includes("SELECT id_conteo_producto, nombre FROM public.tbl_conteo_productos")) {
+			if (sql.includes("SELECT id_conteo_producto, codigo, nombre FROM public.tbl_conteo_productos")) {
 				return {
-					rows: [{ id_conteo_producto: 1, nombre: "Bolsa 10x12" }],
+					rows: [{ id_conteo_producto: 1, codigo: "18AI04INS", nombre: "Bolsa 10x12" }],
 				};
 			}
 			if (sql.includes("INSERT INTO public.tbl_conteo_productos")) {
@@ -227,6 +259,7 @@ describe("ConteoInventarioService - agregar producto individual sin afectar list
 					rows: [
 						{
 							id_conteo_producto: 2,
+							codigo: "99NEW-01",
 							nombre: "Manguera Riego 3/4",
 							fecha_carga: "2026-12-23T23:00:00.000Z",
 						},
@@ -237,24 +270,28 @@ describe("ConteoInventarioService - agregar producto individual sin afectar list
 		});
 
 		// Act
-		const nuevo = await conteoService.agregarProducto({ nombre: "  Manguera   Riego 3/4  " });
+		const nuevo = await conteoService.agregarProducto({
+			codigo: " 99NEW-01 ",
+			nombre: "  Manguera   Riego 3/4  ",
+		});
 
 		// Assert
 		const huboDelete = client.calls.some((c) => c.sql.toUpperCase().includes("DELETE"));
 		assert.equal(huboDelete, false);
 		assert.equal(nuevo.id_conteo_producto, 2);
+		assert.equal(nuevo.codigo, "99NEW-01");
 		assert.equal(nuevo.nombre, "Manguera Riego 3/4");
 		assert.equal(nuevo.total_contado, 0);
 		assert.equal(client.hasTransactionCommand("COMMIT"), true);
 		assert.equal(client.released, 1);
 	});
 
-	it("rechaza con 409 si el producto ya existe en la lista (ignorando mayúsculas y tildes)", async (t) => {
+	it("rechaza con 409 si el producto o código ya existe en la lista (ignorando mayúsculas y tildes)", async (t) => {
 		// Arrange
 		const { client } = mockPoolTransaction(t, async (sql) => {
-			if (sql.includes("SELECT id_conteo_producto, nombre FROM public.tbl_conteo_productos")) {
+			if (sql.includes("SELECT id_conteo_producto, codigo, nombre FROM public.tbl_conteo_productos")) {
 				return {
-					rows: [{ id_conteo_producto: 4, nombre: "Tubería PVC 1/2" }],
+					rows: [{ id_conteo_producto: 4, codigo: "12PVC110", nombre: "Tubería PVC 1/2" }],
 				};
 			}
 			return { rows: [] };
@@ -267,6 +304,65 @@ describe("ConteoInventarioService - agregar producto individual sin afectar list
 		);
 		assert.equal(client.hasTransactionCommand("ROLLBACK"), true);
 		assert.equal(client.released, 1);
+	});
+
+	it("busca productos filtrando tanto por nombre como por código", async (t) => {
+		// Arrange
+		let capturedSql = "";
+		let capturedParams = [];
+		mockPoolQuery(t, async (sql, params) => {
+			capturedSql = sql;
+			capturedParams = params;
+			return {
+				rows: [
+					{
+						id_conteo_producto: 10,
+						codigo: "18AI04INS",
+						nombre: 'INSERTO 1 1/2"',
+						total_contado: 12,
+					},
+				],
+			};
+		});
+
+		// Act
+		const lista = await conteoService.buscarProductos({ buscar: "18AI04", limite: 20 });
+
+		// Assert
+		assert.match(capturedSql, /p\.nombre ILIKE \$1/);
+		assert.match(capturedSql, /COALESCE\(p\.codigo, ''\) ILIKE \$1/);
+		assert.equal(capturedParams[0], "%18AI04%");
+		assert.equal(lista[0].codigo, "18AI04INS");
+		assert.equal(lista[0].nombre, 'INSERTO 1 1/2"');
+	});
+
+	it("vincula códigos faltantes a productos existentes sin borrar conteos al importar sin reemplazar", async (t) => {
+		// Arrange
+		const { client } = mockPoolTransaction(t, async (sql) => {
+			if (sql.includes("SELECT id_conteo_producto, codigo, nombre FROM public.tbl_conteo_productos")) {
+				return {
+					rows: [{ id_conteo_producto: 7, codigo: null, nombre: 'INSERTO 1 1/2"' }],
+				};
+			}
+			if (sql.includes("SELECT COUNT(*)::int AS total")) {
+				return { rows: [{ total: 2 }] };
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		const res = await conteoService.importarProductos(
+			[
+				{ codigo: "18AI04INS", nombre: 'INSERTO 1 1/2"' },
+				{ codigo: "15RM05BB", nombre: "BEBEDERO 250LTS AQP" },
+			],
+			{ reemplazar: false }
+		);
+
+		// Assert
+		assert.equal(res.codigosActualizados, 1);
+		assert.equal(res.insertados, 1);
+		assert.equal(client.hasTransactionCommand("COMMIT"), true);
 	});
 
 	it("rechaza con 400 cuando el nombre está vacío", async () => {

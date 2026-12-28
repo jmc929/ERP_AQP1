@@ -13,6 +13,7 @@ import { getStoredUser, isSuperAdminUser } from "@/lib/auth";
 
 interface ProductoConteo {
   id_conteo_producto: number;
+  codigo?: string | null;
   nombre: string;
   total_contado: number;
 }
@@ -222,14 +223,14 @@ const CorregirConteo = () => {
             {!productoSeleccionado ? (
               <div className="space-y-3">
                 <Label htmlFor="buscar-producto-corregir" className="text-base">
-                  Buscar producto a corregir
+                  Buscar producto por nombre o código
                 </Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="buscar-producto-corregir"
                     type="text"
-                    placeholder="Escribe el nombre del producto..."
+                    placeholder="Escribe el nombre o el código..."
                     value={busqueda}
                     onChange={(e) => setBusqueda(e.target.value)}
                     className="pl-10 h-12 text-base"
@@ -256,7 +257,7 @@ const CorregirConteo = () => {
                   ) : productos.length === 0 ? (
                     <div className="p-6 text-center text-sm text-muted-foreground">
                       {busqueda.trim()
-                        ? "No se encontraron productos con ese nombre."
+                        ? "No se encontraron productos con ese nombre o código."
                         : "No hay productos cargados todavía."}
                     </div>
                   ) : (
@@ -271,9 +272,16 @@ const CorregirConteo = () => {
                         }}
                         className="w-full px-4 py-3.5 text-left hover:bg-accent transition-colors flex items-center justify-between gap-3"
                       >
-                        <span className="font-medium text-foreground text-base leading-snug">
-                          {prod.nombre}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="block font-medium text-foreground text-base leading-snug">
+                            {prod.nombre}
+                          </span>
+                          {prod.codigo && (
+                            <span className="block text-xs font-mono text-muted-foreground mt-0.5">
+                              Cód: {prod.codigo}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-xs text-muted-foreground shrink-0 bg-muted px-2.5 py-1 rounded-full">
                           Total: {formatearNumero(prod.total_contado)}
                         </span>
@@ -292,6 +300,11 @@ const CorregirConteo = () => {
                     <p className="text-lg font-semibold text-foreground break-words">
                       {productoSeleccionado.nombre}
                     </p>
+                    {productoSeleccionado.codigo && (
+                      <p className="text-xs font-mono text-muted-foreground">
+                        Código: {productoSeleccionado.codigo}
+                      </p>
+                    )}
                     <p className="text-sm text-muted-foreground">
                       Acumulado actual:{" "}
                       <span className="font-semibold text-foreground">

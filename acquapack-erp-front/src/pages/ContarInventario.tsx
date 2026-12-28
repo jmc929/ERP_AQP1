@@ -23,6 +23,7 @@ const OPERARIO_ROLE_IDS = [8, 9, 10, 11];
 
 interface ProductoConteo {
   id_conteo_producto: number;
+  codigo?: string | null;
   nombre: string;
   total_contado: number;
 }
@@ -47,6 +48,7 @@ const ContarInventario = () => {
   // Permiso dinámico para agregar productos nuevos a la lista
   const [puedeAgregarProducto, setPuedeAgregarProducto] = useState(false);
   const [modalAgregarOpen, setModalAgregarOpen] = useState(false);
+  const [nuevoProductoCodigo, setNuevoProductoCodigo] = useState("");
   const [nuevoProductoNombre, setNuevoProductoNombre] = useState("");
   const [agregandoProducto, setAgregandoProducto] = useState(false);
 
@@ -183,6 +185,7 @@ const ContarInventario = () => {
   };
 
   const abrirModalAgregar = () => {
+    setNuevoProductoCodigo("");
     setNuevoProductoNombre(busqueda.trim());
     setModalAgregarOpen(true);
   };
@@ -190,6 +193,7 @@ const ContarInventario = () => {
   const guardarNuevoProducto = async (e: React.FormEvent) => {
     e.preventDefault();
     const nombreLimpio = nuevoProductoNombre.trim();
+    const codigoLimpio = nuevoProductoCodigo.trim();
     if (!nombreLimpio) {
       toast({
         title: "Nombre requerido",
@@ -204,7 +208,10 @@ const ContarInventario = () => {
       const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/productos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: nombreLimpio }),
+        body: JSON.stringify({
+          nombre: nombreLimpio,
+          codigo: codigoLimpio || null,
+        }),
       });
       const data = await res.json();
 
@@ -223,9 +230,11 @@ const ContarInventario = () => {
         description: `"${prod.nombre}" se agregó a la lista sin modificar los conteos actuales.`,
       });
       setModalAgregarOpen(false);
+      setNuevoProductoCodigo("");
       setNuevoProductoNombre("");
       setProductoSeleccionado({
         id_conteo_producto: prod.id_conteo_producto,
+        codigo: prod.codigo || null,
         nombre: prod.nombre,
         total_contado: Number(prod.total_contado) || 0,
       });
@@ -261,14 +270,14 @@ const ContarInventario = () => {
             {!productoSeleccionado ? (
               <div className="space-y-3">
                 <Label htmlFor="buscar-producto-conteo" className="text-base">
-                  Buscar producto
+                  Buscar producto por nombre o código
                 </Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="buscar-producto-conteo"
                     type="text"
-                    placeholder="Escribe el nombre del producto..."
+                    placeholder="Escribe el nombre o el código..."
                     value={busqueda}
                     onChange={(e) => setBusqueda(e.target.value)}
                     className="pl-10 h-12 text-base"
@@ -296,7 +305,7 @@ const ContarInventario = () => {
                     <div className="p-6 text-center text-sm text-muted-foreground space-y-3">
                       <p>
                         {busqueda.trim()
-                          ? "No se encontraron productos con ese nombre."
+                          ? "No se encontraron productos con ese nombre o código."
                           : "Aún no hay productos cargados para el conteo."}
                       </p>
                       {puedeAgregarProducto && (
@@ -319,9 +328,16 @@ const ContarInventario = () => {
                         }}
                         className="w-full px-4 py-3.5 text-left hover:bg-accent transition-colors flex items-center justify-between gap-3"
                       >
-                        <span className="font-medium text-foreground text-base leading-snug">
-                          {prod.nombre}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="block font-medium text-foreground text-base leading-snug">
+                            {prod.nombre}
+                          </span>
+                          {prod.codigo && (
+                            <span className="block text-xs font-mono text-muted-foreground mt-0.5">
+                              Cód: {prod.codigo}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-xs text-muted-foreground shrink-0 bg-muted px-2.5 py-1 rounded-full">
                           Lleva: {formatearNumero(prod.total_contado)}
                         </span>
@@ -355,6 +371,11 @@ const ContarInventario = () => {
                     <p className="text-lg font-semibold text-foreground break-words">
                       {productoSeleccionado.nombre}
                     </p>
+                    {productoSeleccionado.codigo && (
+                      <p className="text-xs font-mono text-muted-foreground">
+                        Código: {productoSeleccionado.codigo}
+                      </p>
+                    )}
                     <p className="text-sm text-muted-foreground">
                       Acumulado actual:{" "}
                       <span className="font-semibold text-foreground">
@@ -440,6 +461,18 @@ const ContarInventario = () => {
                 onChange={(e) => setNuevoProductoNombre(e.target.value)}
                 disabled={agregandoProducto}
                 autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="nuevo-codigo-conteo">Código (opcional)</Label>
+              <Input
+                id="nuevo-codigo-conteo"
+                type="text"
+                maxLength={100}
+                placeholder="Déjalo vacío si lo vas a llenar después en el Excel"
+                value={nuevoProductoCodigo}
+                onChange={(e) => setNuevoProductoCodigo(e.target.value)}
+                disabled={agregandoProducto}
               />
             </div>
             <DialogFooter>

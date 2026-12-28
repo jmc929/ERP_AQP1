@@ -53,6 +53,7 @@ import { API_BASE_URL } from "@/config/api";
 
 interface ProductoResumen {
   id_conteo_producto: number;
+  codigo?: string | null;
   nombre: string;
   total_sumado: number;
   total_restado: number;
@@ -77,6 +78,7 @@ interface DetalleUsuarioProducto {
   usuario_nombre: string;
   documento: string;
   id_conteo_producto: number;
+  producto_codigo?: string | null;
   producto_nombre: string;
   total_sumado: number;
   total_restado: number;
@@ -87,6 +89,7 @@ interface DetalleUsuarioProducto {
 interface MovimientoConteo {
   id_conteo_movimiento: number;
   id_conteo_producto: number;
+  producto_codigo?: string | null;
   producto_nombre: string;
   id_usuario: number;
   usuario_nombre: string;
@@ -149,6 +152,7 @@ const ResultadosConteo = () => {
   const [actualizandoConfigAgregar, setActualizandoConfigAgregar] = useState(false);
 
   // Apartado para agregar producto individual sin borrar nada
+  const [nuevoProductoCodigo, setNuevoProductoCodigo] = useState("");
   const [nuevoProductoNombre, setNuevoProductoNombre] = useState("");
   const [agregandoProducto, setAgregandoProducto] = useState(false);
 
@@ -306,6 +310,7 @@ const ResultadosConteo = () => {
   const handleAgregarProductoIndividual = async (e: React.FormEvent) => {
     e.preventDefault();
     const nombreLimpio = nuevoProductoNombre.trim();
+    const codigoLimpio = nuevoProductoCodigo.trim();
     if (!nombreLimpio) {
       toast({
         title: "Nombre requerido",
@@ -320,7 +325,10 @@ const ResultadosConteo = () => {
       const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/productos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: nombreLimpio }),
+        body: JSON.stringify({
+          nombre: nombreLimpio,
+          codigo: codigoLimpio || null,
+        }),
       });
       const data = await res.json();
 
@@ -334,6 +342,7 @@ const ResultadosConteo = () => {
       }
 
       const prodCreado = data.producto;
+      setNuevoProductoCodigo("");
       setNuevoProductoNombre("");
 
       if (prodCreado?.id_conteo_producto) {
@@ -342,6 +351,7 @@ const ResultadosConteo = () => {
             ...prev,
             {
               id_conteo_producto: prodCreado.id_conteo_producto,
+              codigo: prodCreado.codigo || null,
               nombre: prodCreado.nombre,
               total_sumado: 0,
               total_restado: 0,
@@ -409,7 +419,9 @@ const ResultadosConteo = () => {
 
       toast({
         title: "Productos cargados",
-        description: `Se agregaron ${data.insertados} producto(s). Total en lista: ${data.totalEnCatalogo}.`,
+        description:
+          data.message ||
+          `Se agregaron ${data.insertados} producto(s). Total en lista: ${data.totalEnCatalogo}.`,
       });
       setModalExcelOpen(false);
       setArchivoExcel(null);
@@ -499,7 +511,13 @@ const ResultadosConteo = () => {
   const productosFiltrados = useMemo(() => {
     const q = buscarProducto.trim().toLowerCase();
     return productos.filter((p) => {
-      if (q && !p.nombre.toLowerCase().includes(q)) return false;
+      if (
+        q &&
+        !p.nombre.toLowerCase().includes(q) &&
+        !(p.codigo && p.codigo.toLowerCase().includes(q))
+      ) {
+        return false;
+      }
       if (filtroEstado === "contados" && p.total_contado <= 0) return false;
       if (filtroEstado === "sin_contar" && p.total_contado > 0) return false;
       return true;
@@ -647,6 +665,15 @@ const ResultadosConteo = () => {
           >
             <Input
               type="text"
+              maxLength={100}
+              placeholder="Código (opcional)"
+              value={nuevoProductoCodigo}
+              onChange={(e) => setNuevoProductoCodigo(e.target.value)}
+              disabled={agregandoProducto}
+              className="sm:w-48"
+            />
+            <Input
+              type="text"
               maxLength={300}
               placeholder="Escribe el nombre del producto nuevo..."
               value={nuevoProductoNombre}
@@ -739,7 +766,7 @@ const ResultadosConteo = () => {
                   <div className="relative flex-1 sm:w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Buscar producto..."
+                      placeholder="Buscar por nombre o código..."
                       value={buscarProducto}
                       onChange={(e) => setBuscarProducto(e.target.value)}
                       className="pl-9"
@@ -766,6 +793,7 @@ const ResultadosConteo = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-36">Código</TableHead>
                       <TableHead>Producto</TableHead>
                       <TableHead className="text-right">Sumas (+)</TableHead>
                       <TableHead className="text-right">Restas (-)</TableHead>
@@ -776,13 +804,13 @@ const ResultadosConteo = () => {
                   <TableBody>
                     {cargando ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                           Cargando...
                         </TableCell>
                       </TableRow>
                     ) : productosFiltrados.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                           {totales.total_productos === 0
                             ? 'Aún no hay productos cargados. Usa "Subir Excel" para cargar tu lista.'
                             : "No hay productos que coincidan con el filtro."}
@@ -791,6 +819,9 @@ const ResultadosConteo = () => {
                     ) : (
                       productosFiltrados.map((prod) => (
                         <TableRow key={prod.id_conteo_producto}>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {prod.codigo || <span className="italic opacity-60">Sin código</span>}
+                          </TableCell>
                           <TableCell className="font-medium">{prod.nombre}</TableCell>
                           <TableCell className="text-right text-emerald-600 dark:text-emerald-400">
                             {formatearNumero(prod.total_sumado)}
@@ -1072,7 +1103,7 @@ const ResultadosConteo = () => {
               Cargar lista de productos desde Excel
             </DialogTitle>
             <DialogDescription>
-              Sube un archivo <strong>.xlsx</strong> o <strong>.csv</strong> con los nombres de los productos en la primera columna (con o sin encabezado). Estos productos solo aparecerán en este módulo.
+              Sube un archivo <strong>.xlsx</strong> o <strong>.csv</strong> con <strong>Código y Nombre</strong> (columnas A y B, como la plantilla de importación) o con solo los <strong>Nombres</strong> en una columna.
             </DialogDescription>
           </DialogHeader>
 

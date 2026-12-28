@@ -81,8 +81,8 @@ async function agregarProducto(req, res) {
 			}
 		}
 
-		const { nombre } = req.body || {};
-		const producto = await conteoService.agregarProducto({ nombre });
+		const { nombre, codigo } = req.body || {};
+		const producto = await conteoService.agregarProducto({ nombre, codigo });
 
 		return res.status(201).json({
 			success: true,
@@ -121,18 +121,33 @@ async function importarExcel(req, res) {
 			req.body?.reemplazar === "true" ||
 			req.body?.reemplazar === "1";
 
-		const { nombres, duplicadosEnArchivo } = await conteoService.extraerNombresDesdeArchivo(
-			req.file.buffer,
-			req.file.originalname
-		);
+		const { productos, duplicadosEnArchivo } =
+			await conteoService.extraerProductosDesdeArchivo(
+				req.file.buffer,
+				req.file.originalname
+			);
 
-		const resultado = await conteoService.importarProductos(nombres, { reemplazar });
+		const resultado = await conteoService.importarProductos(productos, { reemplazar });
+
+		const partesMensaje = [];
+		if (resultado.insertados > 0) {
+			partesMensaje.push(`Se cargaron ${resultado.insertados} producto(s)`);
+		}
+		if (resultado.codigosActualizados > 0) {
+			partesMensaje.push(
+				`se vincularon ${resultado.codigosActualizados} código(s) a productos existentes`
+			);
+		}
+		const message =
+			partesMensaje.length > 0
+				? `${partesMensaje.join(" y ")} correctamente.`
+				: "No hubo productos nuevos para agregar.";
 
 		return res.status(201).json({
 			success: true,
 			...resultado,
 			duplicadosEnArchivo,
-			message: `Se cargaron ${resultado.insertados} producto(s) correctamente.`,
+			message,
 		});
 	} catch (error) {
 		return responderError(res, error, "Error al importar productos desde Excel");

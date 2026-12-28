@@ -791,10 +791,12 @@ model tbl_conteo_config {
 
 model tbl_conteo_productos {
   id_conteo_producto     Int                      @id @default(autoincrement())
+  codigo                 String?                  @db.VarChar(100)
   nombre                 String                   @db.VarChar(300)
   fecha_carga            DateTime                 @default(now()) @db.Timestamptz(6)
   tbl_conteo_movimientos tbl_conteo_movimientos[]
 
+  @@index([codigo], map: "idx_conteo_productos_codigo")
   @@index([nombre], map: "idx_conteo_productos_nombre")
 }
 
