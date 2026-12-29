@@ -177,3 +177,12 @@ All colors MUST be HSL.
     animation: none;
   }
 }
+
+/* Mantener fondo oscuro en autocompletado del navegador dentro del panel de Login */
+.login-dark-input:-webkit-autofill,
+.login-dark-input:-webkit-autofill:hover,
+.login-dark-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f1f5f9;
+  -webkit-box-shadow: 0 0 0px 1000px #162033 inset;
+  transition: background-color 5000s ease-in-out 0s;
+}

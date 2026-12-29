@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,24 +9,42 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Sun,
-  Moon,
   ArrowRight,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/api";
 import { hasValidSession, setAuthSession } from "@/lib/auth";
+import LoginParticleIntro from "@/components/LoginParticleIntro";
+
+const shouldSkipIntro = () => {
+  if (typeof window === "undefined") return true;
+  if (hasValidSession()) return true;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+};
 
 const Login = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const logoRef = useRef<HTMLImageElement | null>(null);
+
   const [documento, setDocumento] = useState("");
   const [password, setPassword] = useState("");
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [isDark, setIsDark] = useState(() =>
-    document.documentElement.classList.contains("dark")
-  );
+
+  // Control de la animación introductoria a pantalla completa
+  const [skipIntro] = useState(shouldSkipIntro);
+  const [logoLanded, setLogoLanded] = useState(skipIntro);
+  const [introDone, setIntroDone] = useState(skipIntro);
+
+  const handleLogoLanded = useCallback(() => {
+    setLogoLanded(true);
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    setLogoLanded(true);
+    setIntroDone(true);
+  }, []);
 
   // Si ya está autenticado (usuario y token JWT), redirigir al dashboard
   useEffect(() => {
@@ -34,18 +52,6 @@ const Login = () => {
       navigate("/dashboard", { replace: true });
     }
   }, [navigate]);
-
-  const toggleDarkMode = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,9 +111,19 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-background">
-      {/* Panel Izquierdo: Escenario limpio de marca con el logo real (.ico) animado */}
-      <section className="relative lg:col-span-7 overflow-hidden bg-gradient-to-br from-[#f4faff] via-[#ffffff] to-[#e1f2fd] flex flex-col justify-between p-8 md:p-12 lg:p-16 min-h-[340px] lg:min-h-screen border-b lg:border-b-0 lg:border-r border-[#0070c0]/15">
+    <div className="relative min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#0b111d]">
+      {/* Animación inicial a pantalla completa: partículas forman el logo y viajan a su posición */}
+      {!introDone && (
+        <LoginParticleIntro
+          targetRef={logoRef}
+          logoSrc="/favicon.ico"
+          onLogoLanded={handleLogoLanded}
+          onComplete={handleIntroComplete}
+        />
+      )}
+
+      {/* Panel Izquierdo: Escenario luminoso de marca con contraste frente al login oscuro */}
+      <section className="relative lg:col-span-7 overflow-hidden bg-gradient-to-br from-[#eef7ff] via-[#ffffff] to-[#d6ecfb] flex flex-col justify-between p-8 md:p-12 lg:p-16 min-h-[340px] lg:min-h-screen border-b lg:border-b-0 border-[#0070c0]/20">
         {/* Acento superior azul corporativo */}
         <div
           className="pointer-events-none absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#005a9c] via-[#0070c0] to-[#0090d0]"
@@ -116,7 +132,7 @@ const Login = () => {
 
         {/* Halo suave detrás del escenario */}
         <div
-          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[420px] rounded-full bg-[#0080c0]/10 blur-3xl"
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[420px] rounded-full bg-[#0080c0]/12 blur-3xl"
           aria-hidden="true"
         />
 
@@ -125,48 +141,65 @@ const Login = () => {
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0070c0]/10 border border-[#0070c0]/20 text-xs font-semibold tracking-wider text-[#0060a0]">
             SISTEMA ERP INDUSTRIAL
           </div>
-          <span className="hidden sm:inline text-xs font-medium text-[#0060a0]/70">
+          <span className="hidden sm:inline text-xs font-medium text-[#0060a0]/75">
             acquapack.co
           </span>
         </div>
 
-        {/* Centro: Logo real (/favicon.ico) con animación limpia de flotación, sombra y ondas */}
+        {/* Centro: Logo real (/favicon.ico) donde aterriza la animación de partículas */}
         <div className="relative z-10 my-8 lg:my-0 flex flex-col items-center justify-center text-center">
           <div className="relative flex flex-col items-center justify-center">
-            {/* Ondas suaves de agua expandiéndose desde el logo */}
+            {/* Ondas suaves de agua activadas al aterrizar el logo */}
             <div className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 lg:w-72 lg:h-72">
-              <span
-                className="animate-acquapack-ripple absolute inset-8 rounded-full border-2 border-[#0080c0]/35"
-                style={{ animationDelay: "0s" }}
-                aria-hidden="true"
-              />
-              <span
-                className="animate-acquapack-ripple absolute inset-8 rounded-full border-2 border-[#0090d0]/25"
-                style={{ animationDelay: "1.3s" }}
-                aria-hidden="true"
-              />
-              <span
-                className="animate-acquapack-ripple absolute inset-8 rounded-full border border-[#0070c0]/20"
-                style={{ animationDelay: "2.6s" }}
-                aria-hidden="true"
-              />
+              {introDone && (
+                <>
+                  <span
+                    className="animate-acquapack-ripple absolute inset-8 rounded-full border-2 border-[#0080c0]/35"
+                    style={{ animationDelay: "0s" }}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="animate-acquapack-ripple absolute inset-8 rounded-full border-2 border-[#0090d0]/25"
+                    style={{ animationDelay: "1.3s" }}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="animate-acquapack-ripple absolute inset-8 rounded-full border border-[#0070c0]/20"
+                    style={{ animationDelay: "2.6s" }}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
 
-              {/* Logo oficial ACQUAPACK S.A.S. (favicon.ico) flotando con suavidad */}
+              {/* Logo oficial ACQUAPACK S.A.S. (favicon.ico): destino exacto de las partículas */}
               <img
+                ref={logoRef}
                 src="/favicon.ico"
                 alt="Logo ACQUAPACK S.A.S."
-                className="animate-acquapack-float relative z-10 w-36 h-40 sm:w-44 sm:h-48 lg:w-52 lg:h-56 object-contain drop-shadow-[0_18px_28px_rgba(0,112,192,0.28)] select-none"
+                className={`${
+                  introDone ? "animate-acquapack-float" : ""
+                } ${
+                  logoLanded ? "opacity-100" : "opacity-0"
+                } relative z-10 w-36 h-40 sm:w-44 sm:h-48 lg:w-52 lg:h-56 object-contain drop-shadow-[0_18px_28px_rgba(0,112,192,0.28)] select-none`}
               />
             </div>
 
             {/* Sombra dinámica en el piso sincronizada con la flotación */}
             <div
-              className="animate-acquapack-shadow -mt-3 h-3.5 w-32 sm:w-36 rounded-full bg-[#0060a0]/30 blur-md"
+              className={`${
+                introDone ? "animate-acquapack-shadow" : ""
+              } ${
+                logoLanded ? "opacity-100" : "opacity-0"
+              } transition-opacity duration-300 -mt-3 h-3.5 w-32 sm:w-36 rounded-full bg-[#0060a0]/30 blur-md`}
               aria-hidden="true"
             />
           </div>
 
-          <div className="mt-7 max-w-md space-y-2">
+          <div
+            className={`mt-7 max-w-md space-y-2 transition-all duration-500 ${
+              logoLanded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
+            }`}
+          >
             <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-[#005a9c]">
               ACQUAPACK <span className="font-semibold text-[#0080c0]">S.A.S.</span>
             </h1>
@@ -219,61 +252,56 @@ const Login = () => {
         </div>
       </section>
 
-      {/* Panel Derecho: Formulario de Inicio de Sesión */}
-      <section className="relative lg:col-span-5 flex flex-col justify-between p-6 sm:p-10 lg:p-12 bg-background">
-        {/* Botón de cambio de tema */}
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={toggleDarkMode}
-            className="h-9 w-9 rounded-full"
-            aria-label="Cambiar tema de color"
-          >
-            {isDark ? (
-              <Sun className="h-4 w-4 text-amber-400" />
-            ) : (
-              <Moon className="h-4 w-4 text-slate-600" />
-            )}
-          </Button>
-        </div>
+      {/* Panel Derecho: Formulario de Inicio de Sesión fijo en modo oscuro (sin opción de cambio aquí) */}
+      <section className="dark relative lg:col-span-5 overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-12 bg-gradient-to-b from-[#0e1625] via-[#111927] to-[#0a101b] text-slate-100 lg:border-l border-[#0090d0]/20 shadow-[-16px_0_40px_rgba(2,8,20,0.35)]">
+        {/* Resplandor ambiental azul oscuro sutil */}
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#0070c0]/15 blur-3xl"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#0090d0]/10 blur-3xl"
+          aria-hidden="true"
+        />
+
+        {/* Espaciador superior limpio (modo oscuro bloqueado, sin botón de cambio de tema) */}
+        <div className="h-4" aria-hidden="true" />
 
         {/* Contenedor centrado del formulario */}
-        <div className="w-full max-w-md mx-auto my-auto py-6">
+        <div className="relative z-10 w-full max-w-md mx-auto my-auto py-6">
           <div className="mb-8 space-y-2">
             <div className="inline-flex items-center gap-2.5 mb-2">
               <img
                 src="/favicon.ico"
                 alt="ACQUAPACK S.A.S."
-                className="h-9 w-9 object-contain"
+                className="h-9 w-9 object-contain drop-shadow-[0_4px_10px_rgba(0,144,208,0.35)]"
               />
-              <span className="text-sm font-bold tracking-wider uppercase text-[#0070c0] dark:text-sky-400">
+              <span className="text-sm font-bold tracking-wider uppercase text-sky-400">
                 ACQUAPACK S.A.S.
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Iniciar Sesión
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-slate-400">
               Ingrese su número de documento y contraseña para acceder al ERP
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="documento" className="text-sm font-medium">
+              <Label htmlFor="documento" className="text-sm font-medium text-slate-200">
                 Documento
               </Label>
               <div className="relative">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   id="documento"
                   type="text"
                   placeholder="Ingrese su documento"
                   value={documento}
                   onChange={(e) => setDocumento(e.target.value)}
-                  className="h-11 pl-10 text-sm md:text-base focus-visible:ring-[#0070c0]"
+                  className="login-dark-input h-11 pl-10 text-sm md:text-base bg-[#162033]/90 border-slate-700/80 text-slate-100 placeholder:text-slate-500 focus-visible:ring-[#0090d0] focus-visible:border-[#0090d0] ring-offset-[#111927]"
                   disabled={loading}
                   autoComplete="username"
                 />
@@ -281,25 +309,25 @@ const Login = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm font-medium">
+              <Label htmlFor="password" className="text-sm font-medium text-slate-200">
                 Contraseña
               </Label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   id="password"
                   type={mostrarPassword ? "text" : "password"}
                   placeholder="Ingrese su contraseña"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 pl-10 pr-11 text-sm md:text-base focus-visible:ring-[#0070c0]"
+                  className="login-dark-input h-11 pl-10 pr-11 text-sm md:text-base bg-[#162033]/90 border-slate-700/80 text-slate-100 placeholder:text-slate-500 focus-visible:ring-[#0090d0] focus-visible:border-[#0090d0] ring-offset-[#111927]"
                   disabled={loading}
                   autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setMostrarPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100 transition-colors p-1"
                   tabIndex={-1}
                   aria-label={mostrarPassword ? "Ocultar contraseña" : "Ver contraseña"}
                 >
@@ -314,7 +342,7 @@ const Login = () => {
 
             <Button
               type="submit"
-              className="w-full h-11 text-sm md:text-base font-semibold bg-gradient-to-r from-[#0060a0] via-[#0070c0] to-[#0080c0] hover:from-[#005085] hover:via-[#0060a8] hover:to-[#0070b0] text-white shadow-lg shadow-[#0070c0]/25 transition-all"
+              className="w-full h-11 text-sm md:text-base font-semibold bg-gradient-to-r from-[#0060a0] via-[#0070c0] to-[#0090d0] hover:from-[#005085] hover:via-[#0064ad] hover:to-[#0080bd] text-white shadow-lg shadow-[#0070c0]/30 transition-all"
               disabled={loading}
             >
               {loading ? (
@@ -333,7 +361,7 @@ const Login = () => {
         </div>
 
         {/* Pie del panel derecho */}
-        <div className="text-center text-xs text-muted-foreground pt-4">
+        <div className="relative z-10 text-center text-xs text-slate-500 pt-4">
           © {new Date().getFullYear()} ACQUAPACK S.A.S. · Todos los derechos reservados
         </div>
       </section>
