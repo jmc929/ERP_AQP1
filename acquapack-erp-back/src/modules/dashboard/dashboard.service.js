@@ -46,7 +46,9 @@ class DashboardService {
 		const [
 			prodResumenRes,
 			prodPorTipoRes,
+			prodPorMaquinaRes,
 			prodUltimos7DiasRes,
+			prodUltimos7DiasDetalleRes,
 			parosRes,
 			usuariosActivosRes,
 			alertasUsuarios,
@@ -96,6 +98,30 @@ class DashboardService {
 				[fechaTurnoHoy, inicioMes]
 			),
 
+			// 2b. Producción por máquina individual (mes actual y hoy)
+			pool.query(
+				`
+				SELECT
+					m.id_maquina,
+					m.nombre AS maquina,
+					m.id_tipo_maquina,
+					COALESCE(tm.nombre, 'Sin tipo') AS tipo_maquina,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 2), 0) AS metros_hoy,
+					COUNT(DISTINCT p.id_produccion) AS registros_mes,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 5), 0) AS kilos_mes,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
+				FROM public.maquinas m
+				LEFT JOIN public.tipo_maquina tm ON m.id_tipo_maquina = tm.id_tipo_maquina
+				LEFT JOIN public.produccion p ON p.id_maquina = m.id_maquina AND p.fecha_turno >= $2::date
+				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
+				GROUP BY m.id_maquina, m.nombre, m.id_tipo_maquina, tm.nombre
+				ORDER BY tm.nombre ASC NULLS LAST, m.nombre ASC
+				`,
+				[fechaTurnoHoy, inicioMes]
+			),
+
 			// 3. Tendencia de producción últimos 7 días operativos
 			pool.query(
 				`
@@ -109,6 +135,26 @@ class DashboardService {
 				WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date
 				GROUP BY p.fecha_turno
 				ORDER BY p.fecha_turno ASC
+				`,
+				[hace6Dias, fechaTurnoHoy]
+			),
+
+			// 3b. Detalle diario últimos 7 días por máquina y tipo de máquina
+			pool.query(
+				`
+				SELECT
+					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') AS fecha,
+					p.id_maquina,
+					m.id_tipo_maquina,
+					COUNT(DISTINCT p.id_produccion) AS registros,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 5), 0) AS kilos,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros
+				FROM public.produccion p
+				LEFT JOIN public.maquinas m ON p.id_maquina = m.id_maquina
+				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
+				WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date
+				GROUP BY p.id_maquina, m.id_tipo_maquina, p.fecha_turno
+				ORDER BY p.fecha_turno ASC, p.id_maquina ASC
 				`,
 				[hace6Dias, fechaTurnoHoy]
 			),
@@ -295,7 +341,31 @@ class DashboardService {
 					kilos_mes: Math.round((parseFloat(r.kilos_mes) || 0) * 100) / 100,
 					metros_mes: Math.round((parseFloat(r.metros_mes) || 0) * 100) / 100,
 				})),
+				por_maquina: (prodPorMaquinaRes.rows || [])
+					.filter((r) => r && r.id_maquina != null)
+					.map((r) => ({
+						id_maquina: r.id_maquina,
+						maquina: r.maquina || `Máquina #${r.id_maquina}`,
+						id_tipo_maquina: r.id_tipo_maquina ?? null,
+						tipo_maquina: r.tipo_maquina || "Sin tipo",
+						registros_hoy: Number(r.registros_hoy) || 0,
+						kilos_hoy: Math.round((parseFloat(r.kilos_hoy) || 0) * 100) / 100,
+						metros_hoy: Math.round((parseFloat(r.metros_hoy) || 0) * 100) / 100,
+						registros_mes: Number(r.registros_mes) || 0,
+						kilos_mes: Math.round((parseFloat(r.kilos_mes) || 0) * 100) / 100,
+						metros_mes: Math.round((parseFloat(r.metros_mes) || 0) * 100) / 100,
+					})),
 				ultimos_7_dias: ultimos7Dias,
+				ultimos_7_dias_detalle: (prodUltimos7DiasDetalleRes.rows || [])
+					.filter((r) => r && r.fecha)
+					.map((r) => ({
+						fecha: r.fecha,
+						id_maquina: r.id_maquina ?? null,
+						id_tipo_maquina: r.id_tipo_maquina ?? null,
+						registros: Number(r.registros) || 0,
+						kilos: Math.round((parseFloat(r.kilos) || 0) * 100) / 100,
+						metros: Math.round((parseFloat(r.metros) || 0) * 100) / 100,
+					})),
 			},
 			usuarios: {
 				total_activos: Number(usuariosRow.total_activos) || 0,

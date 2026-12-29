@@ -53,6 +53,38 @@ describe("DashboardService - obtenerKpis", () => {
 					],
 				};
 			}
+			if (sql.includes("FROM public.maquinas m")) {
+				return {
+					rows: [
+						{
+							id_maquina: 3,
+							maquina: "Extrusora 1",
+							id_tipo_maquina: 1,
+							tipo_maquina: "Extrusora",
+							registros_hoy: "4",
+							kilos_hoy: "320.5",
+							metros_hoy: "1500",
+							registros_mes: "40",
+							kilos_mes: "3800.25",
+							metros_mes: "18200",
+						},
+					],
+				};
+			}
+			if (sql.includes("GROUP BY p.id_maquina, m.id_tipo_maquina, p.fecha_turno")) {
+				return {
+					rows: [
+						{
+							fecha: "2026-12-29",
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros: "4",
+							kilos: "320.5",
+							metros: "1500",
+						},
+					],
+				};
+			}
 			if (sql.includes("GROUP BY p.fecha_turno")) {
 				return {
 					rows: [
@@ -118,7 +150,14 @@ describe("DashboardService - obtenerKpis", () => {
 		assert.equal(kpis.produccion.paros_hoy, 1);
 		assert.equal(kpis.produccion.paros_mes, 7);
 		assert.equal(kpis.produccion.por_tipo_maquina.length, 1);
+		assert.equal(kpis.produccion.por_maquina.length, 1);
+		assert.equal(kpis.produccion.por_maquina[0].maquina, "Extrusora 1");
+		assert.equal(kpis.produccion.por_maquina[0].kilos_hoy, 320.5);
+		assert.equal(kpis.produccion.por_maquina[0].metros_hoy, 1500);
 		assert.equal(kpis.produccion.ultimos_7_dias.length, 7);
+		assert.equal(kpis.produccion.ultimos_7_dias_detalle.length, 1);
+		assert.equal(kpis.produccion.ultimos_7_dias_detalle[0].id_maquina, 3);
+		assert.equal(kpis.produccion.ultimos_7_dias_detalle[0].metros, 1500);
 		assert.equal(kpis.produccion.ultimos_7_dias[6].fecha, "2026-12-29");
 		assert.equal(kpis.produccion.ultimos_7_dias[6].kilos, 320.5);
 		assert.equal(kpis.produccion.ultimos_7_dias[0].kilos, 0); // día sin datos rellenado con 0

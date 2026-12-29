@@ -31,6 +31,16 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import UsuarioAlertasCard from "@/components/UsuarioAlertasCard";
 import { API_BASE_URL } from "@/config/api";
 
@@ -45,8 +55,30 @@ interface ProduccionTipoMaquina {
   metros_mes: number;
 }
 
+interface ProduccionMaquina {
+  id_maquina: number;
+  maquina: string;
+  id_tipo_maquina: number | null;
+  tipo_maquina: string;
+  registros_hoy: number;
+  kilos_hoy: number;
+  metros_hoy: number;
+  registros_mes: number;
+  kilos_mes: number;
+  metros_mes: number;
+}
+
 interface ProduccionDia {
   fecha: string;
+  registros: number;
+  kilos: number;
+  metros: number;
+}
+
+interface ProduccionDiaDetalle {
+  fecha: string;
+  id_maquina: number | null;
+  id_tipo_maquina: number | null;
   registros: number;
   kilos: number;
   metros: number;
@@ -72,7 +104,9 @@ interface DashboardKpis {
     paros_hoy: number;
     paros_mes: number;
     por_tipo_maquina: ProduccionTipoMaquina[];
+    por_maquina?: ProduccionMaquina[];
     ultimos_7_dias: ProduccionDia[];
+    ultimos_7_dias_detalle?: ProduccionDiaDetalle[];
   };
   usuarios: {
     total_activos: number;
@@ -155,12 +189,99 @@ const obtenerNombreUsuario = (): string => {
   }
 };
 
+interface SelectorFiltroMaquinaProps {
+  value: string;
+  onChange: (value: string) => void;
+  tiposMaquina: ProduccionTipoMaquina[];
+  maquinas: ProduccionMaquina[];
+  compact?: boolean;
+  ariaLabel?: string;
+}
+
+const SelectorFiltroMaquina = ({
+  value,
+  onChange,
+  tiposMaquina,
+  maquinas,
+  compact = false,
+  ariaLabel = "Filtrar por máquina",
+}: SelectorFiltroMaquinaProps) => (
+  <div
+    onClick={(e) => e.stopPropagation()}
+    onPointerDown={(e) => e.stopPropagation()}
+    onKeyDown={(e) => e.stopPropagation()}
+  >
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={ariaLabel}
+        className={
+          compact
+            ? "h-6 text-[11px] px-2 py-0 gap-1 w-auto min-w-[106px] max-w-[162px] bg-muted/60 hover:bg-muted border-border/70 font-medium"
+            : "h-7 text-xs px-2.5 py-0 gap-1.5 w-auto min-w-[140px] max-w-[205px] bg-background font-medium"
+        }
+      >
+        <SelectValue placeholder="Todas" />
+      </SelectTrigger>
+      <SelectContent
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <SelectItem value="all" className="text-xs">
+          {compact ? "Todas" : "Todas las máquinas"}
+        </SelectItem>
+
+        {tiposMaquina.length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel className="py-1 pl-2 pr-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Por tipo de máquina
+              </SelectLabel>
+              {tiposMaquina.map((tm) => (
+                <SelectItem
+                  key={`tipo:${tm.id_tipo_maquina}`}
+                  value={`tipo:${tm.id_tipo_maquina}`}
+                  className="text-xs"
+                >
+                  {tm.tipo_maquina}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
+
+        {maquinas.length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel className="py-1 pl-2 pr-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Por máquina
+              </SelectLabel>
+              {maquinas.map((m) => (
+                <SelectItem
+                  key={`maq:${m.id_maquina}`}
+                  value={`maq:${m.id_maquina}`}
+                  className="text-xs"
+                >
+                  {m.maquina}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
+      </SelectContent>
+    </Select>
+  </div>
+);
+
 const DashboardHome = () => {
   const navigate = useNavigate();
   const [kpis, setKpis] = useState<DashboardKpis | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [metricaGrafica, setMetricaGrafica] = useState<"kilos" | "metros">("kilos");
+  const [filtroMaquinaHoy, setFiltroMaquinaHoy] = useState<string>("all");
+  const [filtroMaquina7Dias, setFiltroMaquina7Dias] = useState<string>("all");
 
   const nombreUsuario = obtenerNombreUsuario();
 
@@ -221,7 +342,95 @@ const DashboardHome = () => {
 
   if (!kpis) return null;
 
-  const datosGrafica = kpis.produccion.ultimos_7_dias.map((d) => ({
+  const tiposMaquina = kpis.produccion.por_tipo_maquina || [];
+  const listaMaquinas = kpis.produccion.por_maquina || [];
+  const detalle7Dias = kpis.produccion.ultimos_7_dias_detalle || [];
+
+  // Resumen dinámico para la tarjeta "Producción Hoy" según su selector independiente
+  const resumenProduccionHoy = (() => {
+    if (filtroMaquinaHoy.startsWith("tipo:")) {
+      const idTipo = Number(filtroMaquinaHoy.slice(5));
+      const encontrado = tiposMaquina.find((t) => Number(t.id_tipo_maquina) === idTipo);
+      return (
+        encontrado || {
+          registros_hoy: 0,
+          kilos_hoy: 0,
+          metros_hoy: 0,
+          registros_mes: 0,
+          kilos_mes: 0,
+          metros_mes: 0,
+        }
+      );
+    }
+    if (filtroMaquinaHoy.startsWith("maq:")) {
+      const idMaq = Number(filtroMaquinaHoy.slice(4));
+      const encontrada = listaMaquinas.find((m) => Number(m.id_maquina) === idMaq);
+      return (
+        encontrada || {
+          registros_hoy: 0,
+          kilos_hoy: 0,
+          metros_hoy: 0,
+          registros_mes: 0,
+          kilos_mes: 0,
+          metros_mes: 0,
+        }
+      );
+    }
+    return {
+      registros_hoy: kpis.produccion.registros_hoy,
+      kilos_hoy: kpis.produccion.kilos_hoy,
+      metros_hoy: kpis.produccion.metros_hoy,
+      registros_mes: kpis.produccion.registros_mes,
+      kilos_mes: kpis.produccion.kilos_mes,
+      metros_mes: kpis.produccion.metros_mes,
+    };
+  })();
+
+  // Serie dinámica de los últimos 7 días según su selector independiente
+  const calcularSerie7Dias = (filtro: string) => {
+    if (filtro === "all") {
+      return kpis.produccion.ultimos_7_dias;
+    }
+    const esTipo = filtro.startsWith("tipo:");
+    const idBuscado = Number(filtro.slice(esTipo ? 5 : 4));
+
+    return kpis.produccion.ultimos_7_dias.map((diaBase) => {
+      let kilos = 0;
+      let metros = 0;
+      let registros = 0;
+      for (const item of detalle7Dias) {
+        if (item.fecha !== diaBase.fecha) continue;
+        const coincide = esTipo
+          ? Number(item.id_tipo_maquina) === idBuscado
+          : Number(item.id_maquina) === idBuscado;
+        if (coincide) {
+          kilos += item.kilos || 0;
+          metros += item.metros || 0;
+          registros += item.registros || 0;
+        }
+      }
+      return {
+        fecha: diaBase.fecha,
+        registros,
+        kilos: Math.round(kilos * 100) / 100,
+        metros: Math.round(metros * 100) / 100,
+      };
+    });
+  };
+
+  const handleCambioFiltro7Dias = (nuevoFiltro: string) => {
+    setFiltroMaquina7Dias(nuevoFiltro);
+    const serie = calcularSerie7Dias(nuevoFiltro);
+    const sumaKilos = serie.reduce((acc, d) => acc + d.kilos, 0);
+    const sumaMetros = serie.reduce((acc, d) => acc + d.metros, 0);
+    if (metricaGrafica === "kilos" && sumaKilos === 0 && sumaMetros > 0) {
+      setMetricaGrafica("metros");
+    } else if (metricaGrafica === "metros" && sumaMetros === 0 && sumaKilos > 0) {
+      setMetricaGrafica("kilos");
+    }
+  };
+
+  const datosGrafica = calcularSerie7Dias(filtroMaquina7Dias).map((d) => ({
     ...d,
     etiqueta: formatearDiaCorto(d.fecha),
   }));
@@ -311,17 +520,28 @@ const DashboardHome = () => {
         >
           <CardContent className="p-5">
             <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1 min-w-0">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Producción Hoy
-                </p>
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Producción Hoy
+                  </p>
+                  <SelectorFiltroMaquina
+                    value={filtroMaquinaHoy}
+                    onChange={setFiltroMaquinaHoy}
+                    tiposMaquina={tiposMaquina}
+                    maquinas={listaMaquinas}
+                    compact
+                    ariaLabel="Filtrar Producción Hoy por máquina"
+                  />
+                </div>
                 <p className="text-2xl font-bold text-foreground">
-                  {formatearNumero(kpis.produccion.kilos_hoy, 1)}{" "}
+                  {formatearNumero(resumenProduccionHoy.kilos_hoy, 1)}{" "}
                   <span className="text-sm font-medium text-muted-foreground">kg</span>
                 </p>
-                {kpis.produccion.metros_hoy > 0 && (
+                {(resumenProduccionHoy.metros_hoy > 0 ||
+                  (filtroMaquinaHoy !== "all" && resumenProduccionHoy.metros_mes > 0)) && (
                   <p className="text-sm font-semibold text-sky-600 dark:text-sky-400">
-                    +{formatearNumero(kpis.produccion.metros_hoy, 1)} m
+                    +{formatearNumero(resumenProduccionHoy.metros_hoy, 1)} m
                   </p>
                 )}
               </div>
@@ -331,12 +551,12 @@ const DashboardHome = () => {
             </div>
             <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
               <span>
-                Mes: <strong className="text-foreground">{formatearNumero(kpis.produccion.kilos_mes, 0)} kg</strong>
-                {kpis.produccion.metros_mes > 0
-                  ? ` · ${formatearNumero(kpis.produccion.metros_mes, 0)} m`
+                Mes: <strong className="text-foreground">{formatearNumero(resumenProduccionHoy.kilos_mes, 0)} kg</strong>
+                {resumenProduccionHoy.metros_mes > 0
+                  ? ` · ${formatearNumero(resumenProduccionHoy.metros_mes, 0)} m`
                   : ""}
               </span>
-              <span>{kpis.produccion.registros_hoy} reg. hoy</span>
+              <span>{resumenProduccionHoy.registros_hoy} reg. hoy</span>
             </div>
           </CardContent>
         </Card>
@@ -602,25 +822,34 @@ const DashboardHome = () => {
                 Agrupado por jornada operativa en hora Colombia (06:15 – 06:14)
               </p>
             </div>
-            <div className="flex gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant={metricaGrafica === "kilos" ? "default" : "outline"}
-                className="h-7 text-xs px-2.5"
-                onClick={() => setMetricaGrafica("kilos")}
-              >
-                Kilos
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={metricaGrafica === "metros" ? "default" : "outline"}
-                className="h-7 text-xs px-2.5"
-                onClick={() => setMetricaGrafica("metros")}
-              >
-                Metros
-              </Button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <SelectorFiltroMaquina
+                value={filtroMaquina7Dias}
+                onChange={handleCambioFiltro7Dias}
+                tiposMaquina={tiposMaquina}
+                maquinas={listaMaquinas}
+                ariaLabel="Filtrar últimos 7 días por máquina"
+              />
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={metricaGrafica === "kilos" ? "default" : "outline"}
+                  className="h-7 text-xs px-2.5"
+                  onClick={() => setMetricaGrafica("kilos")}
+                >
+                  Kilos
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={metricaGrafica === "metros" ? "default" : "outline"}
+                  className="h-7 text-xs px-2.5"
+                  onClick={() => setMetricaGrafica("metros")}
+                >
+                  Metros
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="pt-2">
