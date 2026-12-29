@@ -15,6 +15,7 @@ class NominaService {
 				SELECT 
 					n.id_nomina,
 					n.id_usuario_trabajador,
+					n.valor_base,
 					n.total_bruto_nomina,
 					n.periodo_inicio,
 					n.periodo_fin,
@@ -58,6 +59,7 @@ class NominaService {
 				SELECT 
 					n.id_nomina,
 					n.id_usuario_trabajador,
+					n.valor_base,
 					n.total_bruto_nomina,
 					n.periodo_inicio,
 					n.periodo_fin,
@@ -139,16 +141,31 @@ class NominaService {
 	 * @returns {Promise<Object>} Nómina creada
 	 */
 	async crearNomina(datosNomina) {
+		const rawValorBase =
+			datosNomina.valor_base === undefined ||
+			datosNomina.valor_base === null ||
+			datosNomina.valor_base === ""
+				? 0
+				: Number(datosNomina.valor_base);
+
+		if (!Number.isFinite(rawValorBase) || rawValorBase < 0) {
+			throw new Error("El valor base debe ser un número mayor o igual a 0");
+		}
+
+		const valorBase = Math.round(rawValorBase * 100) / 100;
+
 		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
 
 			// Calcular totales
-			const totalBrutoNomina = datosNomina.detalles_horas?.reduce((sum, detalle) => {
+			const totalHoras = datosNomina.detalles_horas?.reduce((sum, detalle) => {
 				const cantidadHoras = parseFloat(detalle.cantidad_horas) || 0;
 				const valorHora = parseFloat(detalle.valor_hora) || 0;
 				return sum + (cantidadHoras * valorHora);
 			}, 0) || 0;
+
+			const totalBrutoNomina = Math.round((valorBase + totalHoras) * 100) / 100;
 
 			const totalDeducciones = datosNomina.detalles_deducciones?.reduce((sum, deduccion) => {
 				return sum + (parseFloat(deduccion.valor_deduccion) || 0);
@@ -190,8 +207,9 @@ class NominaService {
 					total_pagar,
 					id_usuario_creador,
 					observaciones,
-					dias_trabajados
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+					dias_trabajados,
+					valor_base
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 				RETURNING id_nomina
 			`, [
 				datosNomina.id_usuario_trabajador,
@@ -205,7 +223,8 @@ class NominaService {
 				totalPagar,
 				datosNomina.id_usuario_creador,
 				datosNomina.observaciones || null,
-				diasTrabajados || null
+				diasTrabajados || null,
+				valorBase
 			]);
 
 			const idNomina = nominaResult.rows[0].id_nomina;

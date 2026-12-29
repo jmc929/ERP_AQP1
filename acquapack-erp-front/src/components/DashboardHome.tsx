@@ -1,0 +1,763 @@
+import { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Factory,
+  AlertTriangle,
+  ShieldCheck,
+  Timer,
+  CheckSquare,
+  TrendingUp,
+  ShoppingCart,
+  Receipt,
+  Wallet,
+  Package,
+  RefreshCw,
+  Clock,
+  ArrowRight,
+  Plus,
+  Users,
+  BarChart3,
+  Loader2,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import UsuarioAlertasCard from "@/components/UsuarioAlertasCard";
+import { API_BASE_URL } from "@/config/api";
+
+interface ProduccionTipoMaquina {
+  id_tipo_maquina: number;
+  tipo_maquina: string;
+  registros_hoy: number;
+  kilos_hoy: number;
+  metros_hoy: number;
+  registros_mes: number;
+  kilos_mes: number;
+  metros_mes: number;
+}
+
+interface ProduccionDia {
+  fecha: string;
+  registros: number;
+  kilos: number;
+  metros: number;
+}
+
+interface DashboardKpis {
+  fecha_hoy: string;
+  fecha_turno_hoy: string;
+  inicio_mes: string;
+  turno_actual: {
+    id_turno: number;
+    nombre: string;
+    horario: string | null;
+    fecha_turno: string;
+  } | null;
+  produccion: {
+    registros_hoy: number;
+    kilos_hoy: number;
+    metros_hoy: number;
+    registros_mes: number;
+    kilos_mes: number;
+    metros_mes: number;
+    paros_hoy: number;
+    paros_mes: number;
+    por_tipo_maquina: ProduccionTipoMaquina[];
+    ultimos_7_dias: ProduccionDia[];
+  };
+  usuarios: {
+    total_activos: number;
+    con_alertas: number;
+    alertas_alta: number;
+    alertas_media: number;
+    alertas: any[];
+  };
+  tareas: {
+    pendientes: number;
+    en_proceso: number;
+    terminadas: number;
+    activas_total: number;
+    mis_activas: number;
+  };
+  nomina: {
+    cantidad_mes: number;
+    total_pagado_mes: number;
+  };
+  comercial: {
+    ventas_cantidad_mes: number;
+    ventas_total_mes: number;
+    compras_cantidad_mes: number;
+    compras_total_mes: number;
+  };
+  cajas: {
+    cantidad_activas: number;
+    saldo_total: number;
+  };
+  inventario: {
+    productos_activos: number;
+    stock_bajo: number;
+  };
+}
+
+const MESES_CORTOS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
+const formatearMoneda = (valor: number) =>
+  new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(valor || 0);
+
+const formatearNumero = (valor: number, decimales = 0) =>
+  new Intl.NumberFormat("es-CO", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimales,
+  }).format(valor || 0);
+
+const formatearDiaCorto = (iso: string) => {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso;
+  const mes = MESES_CORTOS[Number(match[2]) - 1] || match[2];
+  return `${Number(match[3])} ${mes}`;
+};
+
+const obtenerNombreUsuario = (): string => {
+  try {
+    const raw = localStorage.getItem("usuario");
+    if (!raw) return "";
+    const parsed = JSON.parse(raw);
+    return parsed?.nombre || "";
+  } catch {
+    return "";
+  }
+};
+
+const DashboardHome = () => {
+  const navigate = useNavigate();
+  const [kpis, setKpis] = useState<DashboardKpis | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [metricaGrafica, setMetricaGrafica] = useState<"kilos" | "metros">("kilos");
+
+  const nombreUsuario = obtenerNombreUsuario();
+
+  const cargarKpis = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await fetch(`${API_BASE_URL}/api/dashboard/kpis`);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "No se pudieron cargar los KPIs");
+      }
+      setKpis(data.kpis);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al cargar el panel de inicio");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarKpis();
+  }, [cargarKpis]);
+
+  const fechaLegible = new Date().toLocaleDateString("es-CO", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  if (loading && !kpis) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm">Cargando indicadores de Acquapack ERP...</p>
+      </div>
+    );
+  }
+
+  if (error && !kpis) {
+    return (
+      <Card className="max-w-lg mx-auto mt-10">
+        <CardContent className="p-6 text-center space-y-4">
+          <AlertTriangle className="h-10 w-10 text-amber-500 mx-auto" />
+          <div>
+            <h3 className="font-semibold text-lg">No se pudieron cargar los KPIs</h3>
+            <p className="text-sm text-muted-foreground mt-1">{error}</p>
+          </div>
+          <Button onClick={cargarKpis} variant="outline" size="sm">
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Reintentar
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!kpis) return null;
+
+  const datosGrafica = kpis.produccion.ultimos_7_dias.map((d) => ({
+    ...d,
+    etiqueta: formatearDiaCorto(d.fecha),
+  }));
+
+  const maxPorMaquina = Math.max(
+    ...kpis.produccion.por_tipo_maquina.map((m) =>
+      metricaGrafica === "kilos" ? m.kilos_mes : m.metros_mes
+    ),
+    1
+  );
+
+  const accesosRapidos = [
+    {
+      label: "Agregar Producción",
+      icon: Plus,
+      path: "/dashboard/produccion/agregar",
+    },
+    {
+      label: "Hacer Nómina",
+      icon: Receipt,
+      path: "/dashboard/nomina/hacer-nomina",
+    },
+    {
+      label: "Ver Usuarios",
+      icon: Users,
+      path: "/dashboard/usuarios/ver-usuarios",
+    },
+    {
+      label: "Ingresar Factura",
+      icon: ShoppingCart,
+      path: "/dashboard/compras/ingresar-factura",
+    },
+    {
+      label: "Venta de Producto",
+      icon: TrendingUp,
+      path: "/dashboard/ventas/venta-producto",
+    },
+    {
+      label: "Catálogo / Stock",
+      icon: Package,
+      path: "/dashboard/productos/catalogo-general",
+      badge: kpis.inventario.stock_bajo > 0 ? `${kpis.inventario.stock_bajo} bajo` : undefined,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Encabezado de bienvenida + turno actual */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
+            {nombreUsuario ? `¡Hola, ${nombreUsuario}!` : "Panel de Control"}
+          </h2>
+          <p className="text-sm text-muted-foreground capitalize mt-0.5">
+            {fechaLegible}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {kpis.turno_actual && (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs sm:text-sm font-medium">
+              <Clock className="h-4 w-4 shrink-0" />
+              <span>
+                Turno {kpis.turno_actual.nombre} · Jornada {formatearDiaCorto(kpis.fecha_turno_hoy)}
+              </span>
+            </div>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={cargarKpis}
+            disabled={loading}
+            className="gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Actualizar
+          </Button>
+        </div>
+      </div>
+
+      {/* Fila 1: KPIs Operativos y Gestión Humana */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* KPI Producción */}
+        <Card
+          onClick={() => navigate("/dashboard/produccion/ver")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Producción Hoy
+                </p>
+                <p className="text-2xl font-bold text-foreground">
+                  {formatearNumero(kpis.produccion.kilos_hoy, 1)}{" "}
+                  <span className="text-sm font-medium text-muted-foreground">kg</span>
+                </p>
+                {kpis.produccion.metros_hoy > 0 && (
+                  <p className="text-sm font-semibold text-sky-600 dark:text-sky-400">
+                    +{formatearNumero(kpis.produccion.metros_hoy, 1)} m
+                  </p>
+                )}
+              </div>
+              <div className="p-2.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                <Factory className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Mes: <strong className="text-foreground">{formatearNumero(kpis.produccion.kilos_mes, 0)} kg</strong>
+                {kpis.produccion.metros_mes > 0
+                  ? ` · ${formatearNumero(kpis.produccion.metros_mes, 0)} m`
+                  : ""}
+              </span>
+              <span>{kpis.produccion.registros_hoy} reg. hoy</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* KPI Alertas de Usuarios */}
+        <Card
+          onClick={() => navigate("/dashboard/usuarios/ver-usuarios")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Alertas de Usuarios
+                </p>
+                <div className="flex items-baseline gap-2">
+                  <p className="text-2xl font-bold text-foreground">
+                    {kpis.usuarios.con_alertas}
+                  </p>
+                  <span className="text-xs text-muted-foreground">
+                    con pendientes
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {kpis.usuarios.alertas_alta > 0 && (
+                    <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                      {kpis.usuarios.alertas_alta} alta
+                    </Badge>
+                  )}
+                  {kpis.usuarios.alertas_media > 0 && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] px-1.5 py-0 border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-500/10"
+                    >
+                      {kpis.usuarios.alertas_media} media
+                    </Badge>
+                  )}
+                  {kpis.usuarios.con_alertas === 0 && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] px-1.5 py-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10"
+                    >
+                      Todo al día
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div
+                className={`p-2.5 rounded-lg shrink-0 ${
+                  kpis.usuarios.con_alertas > 0
+                    ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {kpis.usuarios.con_alertas > 0 ? (
+                  <AlertTriangle className="h-5 w-5" />
+                ) : (
+                  <ShieldCheck className="h-5 w-5" />
+                )}
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Personal activo: <strong className="text-foreground">{kpis.usuarios.total_activos}</strong>
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-primary">
+                Ver <ArrowRight className="h-3 w-3" />
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* KPI Paros de Máquina */}
+        <Card
+          onClick={() => navigate("/dashboard/produccion/ver-paros")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Paros de Máquina
+                </p>
+                <p className="text-2xl font-bold text-foreground">
+                  {kpis.produccion.paros_hoy}{" "}
+                  <span className="text-sm font-medium text-muted-foreground">hoy</span>
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+                <Timer className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Acumulado mes: <strong className="text-foreground">{kpis.produccion.paros_mes}</strong>
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-primary">
+                Ver paros <ArrowRight className="h-3 w-3" />
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* KPI Tareas */}
+        <Card
+          onClick={() => navigate("/dashboard/gestion-tareas")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Tareas Activas
+                </p>
+                <p className="text-2xl font-bold text-foreground">
+                  {kpis.tareas.activas_total}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {kpis.tareas.pendientes} pendientes · {kpis.tareas.en_proceso} en proceso
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+                <CheckSquare className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Asignadas a ti: <strong className="text-foreground">{kpis.tareas.mis_activas}</strong>
+              </span>
+              <span>{kpis.tareas.terminadas} hechas</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Fila 2: KPIs Comerciales, Nómina y Cajas (Mes Actual) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Ventas del mes */}
+        <Card
+          onClick={() => navigate("/dashboard/ventas/ver-ventas")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Ventas del Mes
+                </p>
+                <p className="text-xl md:text-2xl font-bold text-emerald-600 dark:text-emerald-400 truncate">
+                  {formatearMoneda(kpis.comercial.ventas_total_mes)}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+            </div>
+            <p className="mt-3 pt-2.5 border-t text-xs text-muted-foreground">
+              {kpis.comercial.ventas_cantidad_mes}{" "}
+              {kpis.comercial.ventas_cantidad_mes === 1 ? "venta registrada" : "ventas registradas"} este mes
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Compras del mes */}
+        <Card
+          onClick={() => navigate("/dashboard/compras/ver-factura")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Compras del Mes
+                </p>
+                <p className="text-xl md:text-2xl font-bold text-foreground truncate">
+                  {formatearMoneda(kpis.comercial.compras_total_mes)}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
+                <ShoppingCart className="h-5 w-5" />
+              </div>
+            </div>
+            <p className="mt-3 pt-2.5 border-t text-xs text-muted-foreground">
+              {kpis.comercial.compras_cantidad_mes}{" "}
+              {kpis.comercial.compras_cantidad_mes === 1 ? "factura" : "facturas"} este mes
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Nómina del mes */}
+        <Card
+          onClick={() => navigate("/dashboard/nomina/ver-nominas")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Nómina del Mes
+                </p>
+                <p className="text-xl md:text-2xl font-bold text-foreground truncate">
+                  {formatearMoneda(kpis.nomina.total_pagado_mes)}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400 shrink-0">
+                <Receipt className="h-5 w-5" />
+              </div>
+            </div>
+            <p className="mt-3 pt-2.5 border-t text-xs text-muted-foreground">
+              {kpis.nomina.cantidad_mes}{" "}
+              {kpis.nomina.cantidad_mes === 1 ? "nómina liquidada" : "nóminas liquidadas"} este mes
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Saldo en Cajas + Stock bajo */}
+        <Card
+          onClick={() => navigate("/dashboard/cajas/ver-cajas")}
+          className="cursor-pointer transition-all hover:shadow-md hover:border-primary/40"
+        >
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Saldo en Cajas
+                </p>
+                <p className="text-xl md:text-2xl font-bold text-foreground truncate">
+                  {formatearMoneda(kpis.cajas.saldo_total)}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 shrink-0">
+                <Wallet className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                {kpis.cajas.cantidad_activas}{" "}
+                {kpis.cajas.cantidad_activas === 1 ? "caja activa" : "cajas activas"}
+              </span>
+              {kpis.inventario.stock_bajo > 0 && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-500/10"
+                >
+                  {kpis.inventario.stock_bajo} stock bajo
+                </Badge>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Fila 3: Gráfica de Producción (7 días) + Desglose por Tipo de Máquina */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+            <div>
+              <CardTitle className="text-base sm:text-lg flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                Producción — Últimos 7 Días Operativos
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Agrupado por jornada operativa en hora Colombia (06:15 – 06:14)
+              </p>
+            </div>
+            <div className="flex gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={metricaGrafica === "kilos" ? "default" : "outline"}
+                className="h-7 text-xs px-2.5"
+                onClick={() => setMetricaGrafica("kilos")}
+              >
+                Kilos
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={metricaGrafica === "metros" ? "default" : "outline"}
+                className="h-7 text-xs px-2.5"
+                onClick={() => setMetricaGrafica("metros")}
+              >
+                Metros
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-2">
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={datosGrafica}
+                  margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" opacity={0.5} />
+                  <XAxis
+                    dataKey="etiqueta"
+                    tick={{ fontSize: 12 }}
+                    className="fill-muted-foreground"
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12 }}
+                    className="fill-muted-foreground"
+                    width={54}
+                  />
+                  <Tooltip
+                    formatter={(value: any) => [
+                      `${formatearNumero(Number(value), 1)} ${metricaGrafica === "kilos" ? "kg" : "m"}`,
+                      metricaGrafica === "kilos" ? "Kilos" : "Metros",
+                    ]}
+                    contentStyle={{
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar
+                    dataKey={metricaGrafica}
+                    fill={metricaGrafica === "kilos" ? "#0284c7" : "#10b981"}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={48}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Producción por tipo de máquina */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="text-base sm:text-lg">Por Tipo de Máquina</CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">Acumulado del mes</p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs h-7 px-2 text-primary"
+              onClick={() => navigate("/dashboard/produccion/informes")}
+            >
+              Informes
+              <ArrowRight className="h-3.5 w-3.5 ml-1" />
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {kpis.produccion.por_tipo_maquina.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">
+                Sin tipos de máquina registrados
+              </p>
+            ) : (
+              kpis.produccion.por_tipo_maquina.map((item) => {
+                const valorMes =
+                  metricaGrafica === "kilos" ? item.kilos_mes : item.metros_mes;
+                const valorHoy =
+                  metricaGrafica === "kilos" ? item.kilos_hoy : item.metros_hoy;
+                const unidad = metricaGrafica === "kilos" ? "kg" : "m";
+                const porcentaje = Math.min(100, Math.round((valorMes / maxPorMaquina) * 100));
+
+                return (
+                  <div key={item.id_tipo_maquina} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-sm gap-2">
+                      <span className="font-medium truncate">{item.tipo_maquina}</span>
+                      <span className="font-semibold shrink-0">
+                        {formatearNumero(valorMes, 1)} {unidad}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          metricaGrafica === "kilos" ? "bg-sky-500" : "bg-emerald-500"
+                        }`}
+                        style={{ width: `${valorMes > 0 ? Math.max(4, porcentaje) : 0}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Hoy: {formatearNumero(valorHoy, 1)} {unidad}</span>
+                      <span>{item.registros_mes} reg. mes</span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Fila 4: Alertas Documentales de Usuarios (componente reutilizable) */}
+      <UsuarioAlertasCard alertas={kpis.usuarios.alertas} />
+
+      {/* Fila 5: Accesos Rápidos */}
+      <Card>
+        <CardHeader className="py-3.5">
+          <CardTitle className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            Accesos Rápidos
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0 pb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {accesosRapidos.map((item) => (
+              <Button
+                key={item.path}
+                variant="outline"
+                onClick={() => navigate(item.path)}
+                className="h-auto py-3 px-3 flex flex-col items-center justify-center gap-1.5 text-center hover:border-primary/50 hover:bg-primary/5"
+              >
+                <item.icon className="h-5 w-5 text-primary" />
+                <span className="text-xs font-medium leading-tight">{item.label}</span>
+                {item.badge && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-500/10"
+                  >
+                    {item.badge}
+                  </Badge>
+                )}
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default DashboardHome;

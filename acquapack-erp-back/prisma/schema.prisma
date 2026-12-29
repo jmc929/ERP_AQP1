@@ -344,6 +344,7 @@ model movimientos_kardex {
 model nomina {
   id_nomina                                       Int                   @id @default(autoincrement())
   id_usuario_trabajador                           Int
+  valor_base                                      Decimal               @default(0) @db.Decimal(12, 2)
   total_bruto_nomina                              Decimal               @default(0) @db.Decimal(12, 2)
   periodo_inicio                                  DateTime              @db.Date
   periodo_fin                                     DateTime              @db.Date

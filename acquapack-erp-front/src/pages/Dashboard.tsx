@@ -9,20 +9,23 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, Timer, BarChart3, ClipboardList, MinusCircle } from "lucide-react";
+import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, ChevronDown, Timer, BarChart3, ClipboardList, MinusCircle, CalendarOff, HardHat, HeartHandshake, FileSignature } from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
+import DashboardHome from "@/components/DashboardHome";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { clearAuthSession, isSuperAdminUser } from "@/lib/auth";
 import { API_BASE_URL } from "@/config/api";
 
-type Module = "productos" | "compras" | "ventas" | "clientes" | "inventario" | "costos" | "cajas" | "nomina" | "produccion" | "conteo-inventario" | "gestion-tareas" | "usuarios" | "documentos" | "notas" | null;
+type Module = "gestion-humana" | "produccion" | "inventario" | "compras" | "ventas" | "cajas" | "gestion-tareas" | "notas" | "documentos" | "conteo-inventario" | null;
 
 interface ModuleOption {
   title: string;
   icon: React.ComponentType<{ className?: string }>;
   path: string;
+  badge?: string;
+  children?: ModuleOption[];
 }
 
 interface SearchResult {
@@ -35,63 +38,44 @@ interface SearchResult {
 }
 
 const modules = [
-  { id: "productos" as Module, name: "Productos", icon: Box },
-  { id: "compras" as Module, name: "Compras", icon: ShoppingCart },
-  { id: "ventas" as Module, name: "Ventas", icon: TrendingUp },
-  { id: "clientes" as Module, name: "Clientes", icon: User },
-  { id: "inventario" as Module, name: "Inventario", icon: Package },
-  { id: "costos" as Module, name: "Costos", icon: DollarSign },
-  { id: "cajas" as Module, name: "Cajas", icon: Wallet },
-  { id: "nomina" as Module, name: "Nómina", icon: Receipt },
+  { id: "gestion-humana" as Module, name: "Gestión Humana", icon: Users },
   { id: "produccion" as Module, name: "Producción", icon: Factory },
   { id: "conteo-inventario" as Module, name: "Conteo Fin de Año", icon: ClipboardList },
+  { id: "inventario" as Module, name: "Inventario y Productos", icon: Package },
+  { id: "compras" as Module, name: "Compras", icon: ShoppingCart },
+  { id: "ventas" as Module, name: "Ventas", icon: TrendingUp },
+  { id: "cajas" as Module, name: "Cajas", icon: Wallet },
   { id: "gestion-tareas" as Module, name: "Gestión de Tareas", icon: CheckSquare },
-  { id: "usuarios" as Module, name: "Usuarios", icon: Users },
-  { id: "documentos" as Module, name: "Documentos", icon: FileText },
   { id: "notas" as Module, name: "Notas", icon: StickyNote },
+  { id: "documentos" as Module, name: "Documentos", icon: FileText },
 ];
 
 const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
-  productos: [
-    { title: "Catálogo General", icon: BookOpen, path: "/dashboard/productos/catalogo-general" },
-    { title: "Crear / Editar Productos", icon: Edit, path: "/dashboard/productos/crear-editar" },
-    { title: "Ver Productos Archivados", icon: Archive, path: "/dashboard/productos/archivados" },
-    { title: "Configuración de Productos", icon: Cog, path: "/dashboard/productos/configuracion" },
-    { title: "Etiqueta y Códigos", icon: Tag, path: "/dashboard/productos/etiqueta-codigos" },
-    { title: "Productos x Proveedor", icon: Package, path: "/dashboard/compras/productos-x-proveedor" },
-  ],
-  compras: [
-    { title: "Ingresar Factura", icon: ShoppingCart, path: "/dashboard/compras/ingresar-factura" },
-    { title: "Ver Factura", icon: ShoppingCart, path: "/dashboard/compras/ver-factura" },
-    { title: "Gestionar Proveedores", icon: User, path: "/dashboard/compras/gestionar-proveedores" },
-    { title: "Configuración de Proveedores", icon: Cog, path: "/dashboard/compras/configuracion-proveedores" },
-    { title: "Productos x Proveedor", icon: Package, path: "/dashboard/compras/productos-x-proveedor" },
-  ],
-  ventas: [
-    { title: "Venta de Producto", icon: TrendingUp, path: "/dashboard/ventas/venta-producto" },
-    { title: "Ver Ventas", icon: TrendingUp, path: "/dashboard/ventas/ver-ventas" },
-  ],
-  clientes: [
-    { title: "Gestionar Clientes", icon: User, path: "/dashboard/clientes/gestionar-clientes" },
-    { title: "Configuración de Clientes", icon: Cog, path: "/dashboard/clientes/configuracion-clientes" },
-  ],
-  inventario: [
-    { title: "Ver Inventario (Bodegas)", icon: Package, path: "/dashboard/inventario/ver-inventario" },
-    { title: "Traslados entre Bodegas", icon: Package, path: "/dashboard/inventario/traslados-bodegas" },
-    { title: "Gestionar Bodegas", icon: Package, path: "/dashboard/inventario/gestionar-bodegas" },
-  ],
-  costos: [
-    { title: "Ver Costos por Productos", icon: DollarSign, path: "/dashboard/costos/ver-costos" },
-  ],
-  cajas: [
-    { title: "Ver Cajas", icon: Wallet, path: "/dashboard/cajas/ver-cajas" },
-    { title: "Hacer Movimientos", icon: Plus, path: "/dashboard/cajas/hacer-movimientos" },
-    { title: "Configuración de Cajas", icon: Cog, path: "/dashboard/cajas/configuracion" },
-  ],
-  nomina: [
-    { title: "Hacer Nómina", icon: Receipt, path: "/dashboard/nomina/hacer-nomina" },
-    { title: "Ver Nóminas", icon: Receipt, path: "/dashboard/nomina/ver-nominas" },
-    { title: "Configuración de Nómina", icon: Cog, path: "/dashboard/nomina/configuracion" },
+  "gestion-humana": [
+    {
+      title: "Usuarios",
+      icon: Users,
+      path: "/dashboard/gestion-humana/usuarios",
+      children: [
+        { title: "Crear Usuarios", icon: Users, path: "/dashboard/usuarios/crear-usuarios" },
+        { title: "Ver Usuarios", icon: Users, path: "/dashboard/usuarios/ver-usuarios" },
+        { title: "Configuración de Usuarios", icon: Cog, path: "/dashboard/usuarios/configuracion" },
+      ],
+    },
+    {
+      title: "Nómina",
+      icon: Receipt,
+      path: "/dashboard/gestion-humana/nomina",
+      children: [
+        { title: "Hacer Nómina", icon: Receipt, path: "/dashboard/nomina/hacer-nomina" },
+        { title: "Ver Nóminas", icon: Receipt, path: "/dashboard/nomina/ver-nominas" },
+        { title: "Configuración de Nómina", icon: Cog, path: "/dashboard/nomina/configuracion" },
+      ],
+    },
+    { title: "Ausentismo", icon: CalendarOff, path: "/dashboard/gestion-humana/ausentismo", badge: "En construcción" },
+    { title: "SST", icon: HardHat, path: "/dashboard/gestion-humana/sst", badge: "En construcción" },
+    { title: "Bienestar", icon: HeartHandshake, path: "/dashboard/gestion-humana/bienestar", badge: "En construcción" },
+    { title: "Contratación", icon: FileSignature, path: "/dashboard/gestion-humana/contratacion", badge: "En construcción" },
   ],
   produccion: [
     { title: "Agregar Producción", icon: Plus, path: "/dashboard/produccion/agregar" },
@@ -107,30 +91,86 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
     { title: "Corregir Conteo (Restar)", icon: MinusCircle, path: "/dashboard/conteo/corregir" },
     { title: "Resultados y Excel", icon: BarChart3, path: "/dashboard/conteo/resultados" },
   ],
+  inventario: [
+    {
+      title: "Productos",
+      icon: Box,
+      path: "/dashboard/inventario/productos",
+      children: [
+        { title: "Catálogo General", icon: BookOpen, path: "/dashboard/productos/catalogo-general" },
+        { title: "Crear / Editar Productos", icon: Edit, path: "/dashboard/productos/crear-editar" },
+        { title: "Ver Productos Archivados", icon: Archive, path: "/dashboard/productos/archivados" },
+        { title: "Configuración de Productos", icon: Cog, path: "/dashboard/productos/configuracion" },
+        { title: "Etiqueta y Códigos", icon: Tag, path: "/dashboard/productos/etiqueta-codigos" },
+      ],
+    },
+    {
+      title: "Bodegas",
+      icon: Package,
+      path: "/dashboard/inventario/bodegas",
+      children: [
+        { title: "Ver Inventario (Bodegas)", icon: Package, path: "/dashboard/inventario/ver-inventario" },
+        { title: "Traslados entre Bodegas", icon: Package, path: "/dashboard/inventario/traslados-bodegas" },
+        { title: "Gestionar Bodegas", icon: Package, path: "/dashboard/inventario/gestionar-bodegas" },
+      ],
+    },
+    { title: "Ver Costos por Productos", icon: DollarSign, path: "/dashboard/costos/ver-costos" },
+    {
+      title: "Conteo Fin de Año",
+      icon: ClipboardList,
+      path: "/dashboard/inventario/conteo",
+      children: [
+        { title: "Contar Inventario", icon: Plus, path: "/dashboard/conteo/contar" },
+        { title: "Corregir Conteo (Restar)", icon: MinusCircle, path: "/dashboard/conteo/corregir" },
+        { title: "Resultados y Excel", icon: BarChart3, path: "/dashboard/conteo/resultados" },
+      ],
+    },
+  ],
+  compras: [
+    { title: "Ingresar Factura", icon: ShoppingCart, path: "/dashboard/compras/ingresar-factura" },
+    { title: "Ver Factura", icon: ShoppingCart, path: "/dashboard/compras/ver-factura" },
+    { title: "Gestionar Proveedores", icon: User, path: "/dashboard/compras/gestionar-proveedores" },
+    { title: "Configuración de Proveedores", icon: Cog, path: "/dashboard/compras/configuracion-proveedores" },
+    { title: "Productos x Proveedor", icon: Package, path: "/dashboard/compras/productos-x-proveedor" },
+  ],
+  ventas: [
+    { title: "Venta de Producto", icon: TrendingUp, path: "/dashboard/ventas/venta-producto" },
+    { title: "Ver Ventas", icon: TrendingUp, path: "/dashboard/ventas/ver-ventas" },
+    { title: "Gestionar Clientes", icon: User, path: "/dashboard/clientes/gestionar-clientes" },
+    { title: "Configuración de Clientes", icon: Cog, path: "/dashboard/clientes/configuracion-clientes" },
+  ],
+  cajas: [
+    { title: "Ver Cajas", icon: Wallet, path: "/dashboard/cajas/ver-cajas" },
+    { title: "Hacer Movimientos", icon: Plus, path: "/dashboard/cajas/hacer-movimientos" },
+    { title: "Configuración de Cajas", icon: Cog, path: "/dashboard/cajas/configuracion" },
+  ],
   "gestion-tareas": [],
-  usuarios: [
-    { title: "Crear Usuarios", icon: Users, path: "/dashboard/usuarios/crear-usuarios" },
-    { title: "Ver Usuarios", icon: Users, path: "/dashboard/usuarios/ver-usuarios" },
-    { title: "Configuración de Usuarios", icon: Cog, path: "/dashboard/usuarios/configuracion" },
-  ],
-  documentos: [
-    { title: "Trabajadores", icon: Users, path: "/dashboard/documentos/gestionar?carpeta=trabajadores" },
-    { title: "Gestión Humana", icon: Users, path: "/dashboard/documentos/gestionar?carpeta=gestion-humana" },
-    { title: "SST", icon: Users, path: "/dashboard/documentos/gestionar?carpeta=sst" },
-    { title: "Facturas", icon: FileText, path: "/dashboard/documentos/gestionar?carpeta=facturas" },
-    { title: "Contratos", icon: FileText, path: "/dashboard/documentos/gestionar?carpeta=contratos" },
-    { title: "Certificados", icon: FileText, path: "/dashboard/documentos/gestionar?carpeta=certificados" },
-    { title: "Manuales", icon: FileText, path: "/dashboard/documentos/gestionar?carpeta=manuales" },
-    { title: "Otros", icon: FileText, path: "/dashboard/documentos/gestionar?carpeta=otros" },
-    { title: "Todos los Documentos", icon: FileText, path: "/dashboard/documentos/gestionar" },
-  ],
   notas: [],
+  documentos: [],
 };
+
+// Sub-opciones anidadas (derivadas de moduleOptions para búsqueda global y breadcrumb)
+const nestedModuleOptions: Array<{
+  moduleId: Exclude<Module, null>;
+  parentPath: string;
+  option: ModuleOption;
+}> = (Object.entries(moduleOptions) as Array<[Exclude<Module, null>, ModuleOption[]]>).flatMap(
+  ([moduleId, options]) =>
+    options.flatMap((opt) =>
+      (opt.children || []).map((child) => ({
+        moduleId,
+        parentPath: opt.path,
+        option: child,
+      }))
+    )
+);
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedModule, setSelectedModule] = useState<Module>(null);
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
+  const [expandedSubmodules, setExpandedSubmodules] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("sidebar-collapsed") === "true");
@@ -223,15 +263,48 @@ const Dashboard = () => {
     }
   }, [isSpecialProductionRole, location.pathname, selectedModule]);
 
-  // Mapeo de rutas a m?dulos y opciones
+  // Mapeo de rutas a módulos y opciones
   const routeToModuleAndOption = (pathname: string): { module: Module; option: string | null } => {
     const fullPath = pathname + location.search;
+
+    if (isSpecialProductionRole && pathname.startsWith("/dashboard/conteo")) {
+      const matchConteo = moduleOptions["conteo-inventario"].find((o) => pathname === o.path);
+      return { module: "conteo-inventario", option: matchConteo?.title ?? null };
+    }
+
     for (const [moduleId, options] of Object.entries(moduleOptions)) {
+      if (!isSpecialProductionRole && moduleId === "conteo-inventario") continue;
       for (const option of options) {
         if (fullPath === option.path) {
           return { module: moduleId as Module, option: option.title };
         }
       }
+    }
+    for (const entry of nestedModuleOptions) {
+      if (pathname === entry.option.path) {
+        return { module: entry.moduleId, option: entry.option.title };
+      }
+    }
+    if (
+      pathname.startsWith("/dashboard/usuarios") ||
+      pathname.startsWith("/dashboard/nomina") ||
+      pathname.startsWith("/dashboard/gestion-humana")
+    ) {
+      return { module: "gestion-humana", option: null };
+    }
+    if (
+      pathname.startsWith("/dashboard/productos") ||
+      pathname.startsWith("/dashboard/inventario") ||
+      pathname.startsWith("/dashboard/costos") ||
+      pathname.startsWith("/dashboard/conteo")
+    ) {
+      return { module: "inventario", option: null };
+    }
+    if (pathname.startsWith("/dashboard/clientes") || pathname.startsWith("/dashboard/ventas")) {
+      return { module: "ventas", option: null };
+    }
+    if (pathname.startsWith("/dashboard/documentos")) {
+      return { module: "documentos", option: null };
     }
     // Si no coincide exactamente con una opción, buscar el módulo base por la url
     for (const mod of modules) {
@@ -242,15 +315,35 @@ const Dashboard = () => {
     return { module: null, option: null };
   };
 
-  // Detectar si estamos en una p?gina de m?dulo para mantener el m?dulo seleccionado
+  // Detectar si estamos en una página de módulo para mantener el módulo seleccionado y desplegado en el sidebar
   useEffect(() => {
+    const navState = location.state as { selectedModule?: Module } | null;
+    if (location.pathname === "/dashboard" && navState && "selectedModule" in navState) {
+      const nextMod = navState.selectedModule ?? null;
+      setSelectedModule(nextMod);
+      if (nextMod) {
+        setExpandedModules((prev) => ({ ...prev, [nextMod]: true }));
+      }
+      return;
+    }
     const { module } = routeToModuleAndOption(location.pathname);
     if (module) {
       setSelectedModule(module);
-    } else if (location.pathname === "/dashboard") {
-      // Si estamos en /dashboard sin ruta anidada, no cambiar el m?dulo
+      setExpandedModules((prev) => (prev[module] ? prev : { ...prev, [module]: true }));
     }
-  }, [location.pathname]);
+    // Auto-desplegar el submódulo padre si la ruta actual corresponde a una opción anidada
+    const nestedMatch = nestedModuleOptions.find(
+      (entry) =>
+        location.pathname === entry.option.path ||
+        (entry.parentPath === "/dashboard/gestion-humana/usuarios" &&
+          location.pathname.startsWith("/dashboard/usuarios/"))
+    );
+    if (nestedMatch) {
+      setExpandedSubmodules((prev) =>
+        prev[nestedMatch.parentPath] ? prev : { ...prev, [nestedMatch.parentPath]: true }
+      );
+    }
+  }, [location.pathname, location.state, isSpecialProductionRole]);
 
   const handleLogout = () => {
     // Limpiar la sesión completa (token JWT y usuario)
@@ -285,7 +378,7 @@ const Dashboard = () => {
   const selectModule = (moduleId: Module) => {
     if (!moduleId) return;
     setSelectedModule(moduleId);
-    // Si el m?dulo no tiene opciones, navegar directamente
+    // Si el módulo no tiene opciones, navegar directamente
     if (moduleId === "gestion-tareas" && moduleOptions[moduleId].length === 0) {
       navigate("/dashboard/gestion-tareas");
     } else if (moduleId === "notas" && moduleOptions[moduleId].length === 0) {
@@ -293,7 +386,7 @@ const Dashboard = () => {
     } else if (moduleId === "documentos" && moduleOptions[moduleId].length === 0) {
       navigate("/dashboard/documentos/gestionar");
     } else if (location.pathname !== "/dashboard") {
-      // Si estamos en una opci?n y cambiamos de m?dulo, volver al dashboard para ver las opciones
+      // Si estamos en una opción y cambiamos de módulo, volver al dashboard para ver las opciones
       navigate("/dashboard");
     }
   };
@@ -304,10 +397,10 @@ const Dashboard = () => {
     const query = searchQuery.toLowerCase().trim();
     const results: SearchResult[] = [];
 
-    // Buscar en m?dulos
+    // Buscar en módulos visibles para el rol
     const filteredSearchModules = isSpecialProductionRole
       ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
-      : modules;
+      : modules.filter((m) => m.id !== "conteo-inventario");
 
     filteredSearchModules.forEach((module) => {
       if (module.name.toLowerCase().includes(query)) {
@@ -323,6 +416,7 @@ const Dashboard = () => {
     // Buscar en opciones de módulos
     Object.entries(moduleOptions).forEach(([moduleId, options]) => {
       if (isSpecialProductionRole && moduleId !== "produccion" && moduleId !== "conteo-inventario") return;
+      if (!isSpecialProductionRole && moduleId === "conteo-inventario") return;
 
       let filteredOptions = options;
       if (isSpecialProductionRole && moduleId === "produccion") {
@@ -352,6 +446,22 @@ const Dashboard = () => {
       });
     });
 
+    // Incluir sub-opciones anidadas de Gestión Humana e Inventario y Productos en búsqueda global
+    if (!isSpecialProductionRole) {
+      nestedModuleOptions.forEach(({ moduleId, option }, index) => {
+        if (option.title.toLowerCase().includes(query)) {
+          results.push({
+            type: "option",
+            moduleId,
+            optionIndex: index,
+            title: option.title,
+            icon: option.icon,
+            path: option.path,
+          });
+        }
+      });
+    }
+
     return results;
   };
 
@@ -361,7 +471,7 @@ const Dashboard = () => {
 
   const handleResultClick = (result: SearchResult) => {
     if (result.type === "module") {
-      setSelectedModule(result.moduleId);
+      selectModule(result.moduleId);
     } else {
       setSelectedModule(result.moduleId);
       if (result.path) {
@@ -398,93 +508,244 @@ const Dashboard = () => {
     };
   }, []);
 
-  const SidebarContent = () => (
-    <div className={`space-y-2 h-full flex flex-col justify-between ${isCollapsed ? "p-2" : "p-4"}`}>
-      <div className="space-y-2">
-        {/* Opción Inicio (ocultar si es rol especial) */}
-        {!isSpecialProductionRole && (
+  const getVisibleOptionsForModule = (moduleId: Exclude<Module, null>): ModuleOption[] => {
+    const options = moduleOptions[moduleId] || [];
+    if (isSpecialProductionRole && moduleId === "produccion") {
+      return options.filter((o) => o.title.toLowerCase().includes("agregar"));
+    }
+    if (isSpecialProductionRole && moduleId === "conteo-inventario") {
+      return options.filter(
+        (o) =>
+          o.path === "/dashboard/conteo/contar" ||
+          (permitirCorreccionOperarios && o.path === "/dashboard/conteo/corregir")
+      );
+    }
+    return options;
+  };
+
+  const SidebarContent = () => {
+    const allowedModules = isSpecialProductionRole
+      ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
+      : modules.filter((m) => m.id !== "conteo-inventario");
+
+    return (
+      <div className={`space-y-2 h-full flex flex-col justify-between ${isCollapsed ? "p-2" : "p-3.5"}`}>
+        <div className="space-y-1.5">
+          {/* Opción Inicio (ocultar si es rol especial) */}
+          {!isSpecialProductionRole && (
+            <button
+              onClick={() => {
+                setSelectedModule(null);
+                navigate("/dashboard");
+                if (isMobile) setSidebarOpen(false);
+              }}
+              className={`w-full flex items-center transition-all duration-200 ${
+                isCollapsed
+                  ? "justify-center p-3 rounded-lg"
+                  : "gap-3.5 px-4 py-3 rounded-lg"
+              } ${
+                selectedModule === null && location.pathname === "/dashboard"
+                  ? "bg-sidebar-active text-white shadow-md"
+                  : "text-sidebar-text hover:bg-sidebar-hover"
+              }`}
+              title={isCollapsed ? "Inicio" : undefined}
+            >
+              <Home className="h-5 w-5 flex-shrink-0" />
+              {!isCollapsed && <span className="font-medium text-base">Inicio</span>}
+            </button>
+          )}
+
+          {allowedModules.map((module) => {
+            if (!module.id) return null;
+            const visibleOptions = getVisibleOptionsForModule(module.id);
+            const hasChildren = visibleOptions.length > 0;
+            const isExpanded = Boolean(expandedModules[module.id]);
+            const isDirectActive =
+              selectedModule === module.id &&
+              (!hasChildren || location.pathname === "/dashboard");
+            const hasActiveDescendant =
+              selectedModule === module.id && hasChildren && location.pathname !== "/dashboard";
+
+            return (
+              <div key={module.id}>
+                <button
+                  onClick={() => {
+                    if (!hasChildren) {
+                      selectModule(module.id);
+                      if (isMobile) setSidebarOpen(false);
+                      return;
+                    }
+                    if (isCollapsed) {
+                      selectModule(module.id);
+                      return;
+                    }
+                    const nextExpanded = !isExpanded;
+                    setExpandedModules((prev) => ({ ...prev, [module.id!]: nextExpanded }));
+                    if (nextExpanded) {
+                      setSelectedModule(module.id);
+                    }
+                  }}
+                  className={`w-full flex items-center transition-all duration-200 ${
+                    isCollapsed
+                      ? "justify-center p-3 rounded-lg"
+                      : "gap-3.5 px-4 py-3 rounded-lg"
+                  } ${
+                    isDirectActive
+                      ? "bg-sidebar-active text-white shadow-md"
+                      : hasActiveDescendant
+                        ? "bg-sidebar-hover text-sky-300 font-semibold"
+                        : "text-sidebar-text hover:bg-sidebar-hover"
+                  }`}
+                  title={isCollapsed ? module.name : undefined}
+                  aria-expanded={hasChildren && !isCollapsed ? isExpanded : undefined}
+                >
+                  <module.icon className="h-5 w-5 flex-shrink-0" />
+                  {!isCollapsed && (
+                    <>
+                      <span className="font-medium text-base flex-1 text-left truncate">
+                        {module.name}
+                      </span>
+                      {hasChildren &&
+                        (isExpanded ? (
+                          <ChevronDown className="h-4 w-4 flex-shrink-0 opacity-75" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 flex-shrink-0 opacity-75" />
+                        ))}
+                    </>
+                  )}
+                </button>
+
+                {/* Opciones desplegables de nivel 2 */}
+                {!isCollapsed && hasChildren && isExpanded && (
+                  <div className="ml-4 mt-1.5 pl-3 border-l border-white/20 space-y-1">
+                    {visibleOptions.map((option) => {
+                      const subChildren = option.children || [];
+                      const hasSubChildren = subChildren.length > 0;
+                      const isSubExpanded = Boolean(expandedSubmodules[option.path]);
+                      const isOptionActive =
+                        location.pathname === option.path ||
+                        (option.path === "/dashboard/usuarios/ver-usuarios" &&
+                          (location.pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
+                            location.pathname.startsWith("/dashboard/usuarios/expediente")));
+                      const hasActiveSubChild =
+                        hasSubChildren &&
+                        subChildren.some(
+                          (c) =>
+                            location.pathname === c.path ||
+                            (c.path === "/dashboard/usuarios/ver-usuarios" &&
+                              (location.pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
+                                location.pathname.startsWith("/dashboard/usuarios/expediente")))
+                        );
+
+                      return (
+                        <div key={option.path}>
+                          <button
+                            onClick={() => {
+                              if (hasSubChildren) {
+                                setExpandedSubmodules((prev) => ({
+                                  ...prev,
+                                  [option.path]: !isSubExpanded,
+                                }));
+                                return;
+                              }
+                              setSelectedModule(module.id);
+                              navigate(option.path);
+                              if (isMobile) setSidebarOpen(false);
+                            }}
+                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm sm:text-[15px] transition-colors ${
+                              isOptionActive
+                                ? "bg-sidebar-active text-white font-medium shadow-sm"
+                                : hasActiveSubChild
+                                  ? "bg-sidebar-hover text-sky-300 font-semibold"
+                                  : "text-sidebar-text hover:bg-sidebar-hover"
+                            }`}
+                            aria-expanded={hasSubChildren ? isSubExpanded : undefined}
+                          >
+                            <option.icon className="h-[18px] w-[18px] flex-shrink-0 opacity-85" />
+                            <span className="flex-1 text-left truncate">{option.title}</span>
+                            {option.badge && !hasSubChildren && (
+                              <span
+                                className="h-2.5 w-2.5 rounded-full bg-amber-500 flex-shrink-0"
+                                title={option.badge}
+                              />
+                            )}
+                            {hasSubChildren &&
+                              (isSubExpanded ? (
+                                <ChevronDown className="h-4 w-4 flex-shrink-0 opacity-70" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4 flex-shrink-0 opacity-70" />
+                              ))}
+                          </button>
+
+                          {/* Sub-opciones desplegables de nivel 3 (Usuarios, Nómina, Productos, Bodegas, Conteo) */}
+                          {hasSubChildren && isSubExpanded && (
+                            <div className="ml-3.5 mt-1 pl-3 border-l border-white/15 space-y-1">
+                              {subChildren.map((child) => {
+                                const isChildActive =
+                                  location.pathname === child.path ||
+                                  (child.path === "/dashboard/usuarios/ver-usuarios" &&
+                                    (location.pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
+                                      location.pathname.startsWith("/dashboard/usuarios/expediente")));
+
+                                return (
+                                  <button
+                                    key={child.path}
+                                    onClick={() => {
+                                      setSelectedModule(module.id);
+                                      navigate(child.path);
+                                      if (isMobile) setSidebarOpen(false);
+                                    }}
+                                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${
+                                      isChildActive
+                                        ? "bg-sidebar-active text-white font-medium shadow-sm"
+                                        : "text-sidebar-text hover:bg-sidebar-hover"
+                                    }`}
+                                  >
+                                    <child.icon className="h-4 w-4 flex-shrink-0 opacity-80" />
+                                    <span className="flex-1 text-left truncate">{child.title}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Botón para contraer/expandir en desktop */}
+        {!isMobile && (
           <button
             onClick={() => {
-              setSelectedModule(null);
-              navigate("/dashboard");
-              if (isMobile) setSidebarOpen(false);
+              const newVal = !isSidebarCollapsed;
+              setIsSidebarCollapsed(newVal);
+              localStorage.setItem("sidebar-collapsed", String(newVal));
             }}
-            className={`w-full flex items-center transition-all duration-200 ${
-              isCollapsed 
-                ? "justify-center p-3 rounded-lg" 
-                : "gap-3 px-4 py-3 rounded-lg"
-            } ${
-              selectedModule === null && location.pathname === "/dashboard"
-                ? "bg-sidebar-active text-white shadow-md"
-                : "text-sidebar-text hover:bg-sidebar-hover"
+            className={`w-full flex items-center transition-all duration-200 text-sidebar-text hover:bg-sidebar-hover pt-2.5 border-t border-white/15 ${
+              isCollapsed
+                ? "justify-center p-3 rounded-lg"
+                : "gap-3.5 px-4 py-3 rounded-lg"
             }`}
-            title={isCollapsed ? "Inicio" : undefined}
+            title={isCollapsed ? "Expandir menú" : "Contraer menú"}
           >
-            <Home className="h-5 w-5 flex-shrink-0" />
-            {!isCollapsed && <span className="font-medium">Inicio</span>}
+            {isCollapsed ? (
+              <ChevronRight className="h-5 w-5 flex-shrink-0" />
+            ) : (
+              <>
+                <ChevronLeft className="h-5 w-5 flex-shrink-0" />
+                <span className="font-medium text-base">Contraer menú</span>
+              </>
+            )}
           </button>
         )}
-        
-        {(() => {
-          const allowedModules = isSpecialProductionRole
-            ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
-            : modules;
-          return allowedModules.map((module) => {
-            return (
-              <button
-                key={module.id}
-                onClick={() => {
-                  selectModule(module.id);
-                  if (isMobile) setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center transition-all duration-200 ${
-                  isCollapsed 
-                    ? "justify-center p-3 rounded-lg" 
-                    : "gap-3 px-4 py-3 rounded-lg"
-                } ${
-                  selectedModule === module.id
-                    ? "bg-sidebar-active text-white shadow-md"
-                    : "text-sidebar-text hover:bg-sidebar-hover"
-                }`}
-                title={isCollapsed ? module.name : undefined}
-              >
-                <module.icon className="h-5 w-5 flex-shrink-0" />
-                {!isCollapsed && (
-                  <span className="font-medium flex-1 text-left">{module.name}</span>
-                )}
-              </button>
-            );
-          });
-        })()}
       </div>
-
-      {/* Botón para contraer/expandir en desktop */}
-      {!isMobile && (
-        <button
-          onClick={() => {
-            const newVal = !isSidebarCollapsed;
-            setIsSidebarCollapsed(newVal);
-            localStorage.setItem("sidebar-collapsed", String(newVal));
-          }}
-          className={`w-full flex items-center transition-all duration-200 text-sidebar-text hover:bg-sidebar-hover ${
-            isCollapsed 
-              ? "justify-center p-3 rounded-lg" 
-              : "gap-3 px-4 py-3 rounded-lg"
-          }`}
-          title={isCollapsed ? "Expandir menú" : "Contraer menú"}
-        >
-          {isCollapsed ? (
-            <ChevronRight className="h-5 w-5 flex-shrink-0" />
-          ) : (
-            <>
-              <ChevronLeft className="h-5 w-5 flex-shrink-0" />
-              <span className="font-medium">Contraer menú</span>
-            </>
-          )}
-        </button>
-      )}
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -499,7 +760,7 @@ const Dashboard = () => {
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0 bg-sidebar-bg border-r border-border">
+              <SheetContent side="left" className="w-80 p-0 bg-sidebar-bg border-r border-border overflow-y-auto">
                 <SidebarContent />
               </SheetContent>
             </Sheet>
@@ -536,7 +797,7 @@ const Dashboard = () => {
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium text-foreground">{result.title}</div>
                             <div className="text-xs text-muted-foreground">
-                              {result.type === "module" ? "M?dulo" : "Opci?n"}
+                              {result.type === "module" ? "Módulo" : "Opción"}
                             </div>
                           </div>
                         </button>
@@ -589,7 +850,7 @@ const Dashboard = () => {
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium text-foreground">{result.title}</div>
                             <div className="text-xs text-muted-foreground">
-                              {result.type === "module" ? "M?dulo" : "Opci?n"}
+                              {result.type === "module" ? "Módulo" : "Opción"}
                             </div>
                           </div>
                         </button>
@@ -654,9 +915,9 @@ const Dashboard = () => {
 
       {/* Main Content */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar - M?dulos - Solo visible en desktop */}
+        {/* Sidebar - Módulos - Solo visible en desktop */}
         {!isMobile && (
-          <aside className={`bg-sidebar-bg border-r border-border overflow-y-auto transition-all duration-300 flex-shrink-0 ${isCollapsed ? "w-16" : "w-64"}`}>
+          <aside className={`bg-sidebar-bg border-r border-border overflow-y-auto transition-all duration-300 flex-shrink-0 ${isCollapsed ? "w-16" : "w-80"}`}>
             <SidebarContent />
           </aside>
         )}
@@ -667,18 +928,22 @@ const Dashboard = () => {
           {location.pathname !== "/dashboard" ? (
             <Outlet />
           ) : !selectedModule ? (
-            <div className="h-full flex items-center justify-center py-12 md:py-0">
-              <p className="text-lg md:text-2xl text-muted-foreground font-light text-center px-4">
-                Seleccione m?dulo para ver m?s informaci?n
-              </p>
-            </div>
+            isSpecialProductionRole ? (
+              <div className="h-full flex items-center justify-center py-12 md:py-0">
+                <p className="text-lg md:text-2xl text-muted-foreground font-light text-center px-4">
+                  Seleccione módulo para ver más información
+                </p>
+              </div>
+            ) : (
+              <DashboardHome />
+            )
           ) : moduleOptions[selectedModule].length === 0 ? (
             (selectedModule === "gestion-tareas" || selectedModule === "notas" || selectedModule === "documentos") ? (
               <Outlet />
             ) : (
               <div className="h-full flex items-center justify-center py-12 md:py-0">
                 <p className="text-lg md:text-2xl text-muted-foreground font-light text-center px-4">
-                  Este m?dulo a?n no tiene opciones disponibles
+                  Este módulo aún no tiene opciones disponibles
                 </p>
               </div>
             )
@@ -702,6 +967,7 @@ const Dashboard = () => {
                     key={index}
                     title={option.title}
                     icon={option.icon}
+                    badge={option.badge}
                     onClick={handleClick}
                   />
                 );

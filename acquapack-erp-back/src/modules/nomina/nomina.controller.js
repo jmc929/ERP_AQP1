@@ -104,6 +104,13 @@ async function crearNomina(req, res) {
 		});
 	} catch (error) {
 		logger.error({ err: error }, "Error en crearNomina controller");
+		if (error.message && error.message.includes("valor base")) {
+			return res.status(400).json({
+				success: false,
+				error: "Datos inválidos",
+				message: error.message
+			});
+		}
 		res.status(500).json({
 			success: false,
 			error: "Error interno del servidor",

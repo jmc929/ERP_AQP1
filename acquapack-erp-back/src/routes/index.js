@@ -22,6 +22,7 @@ const { notasRoutes } = require("../modules/notas");
 const { cajasRouter } = require("../modules/cajas");
 const { configuracionCajasRouter } = require("../modules/configuracion-cajas");
 const { conteoInventarioRouter } = require("../modules/conteo-inventario");
+const { dashboardRouter } = require("../modules/dashboard");
 const { logger } = require("../common/logger");
 const { requireAuth, denyOperarioOnly } = require("../common/middlewares/auth");
 
@@ -55,9 +56,10 @@ routes.use("/ventas", requireAuth, denyOperarioOnly, ventasRouter);
 routes.use("/notas", requireAuth, denyOperarioOnly, notasRoutes);
 routes.use("/cajas", requireAuth, denyOperarioOnly, cajasRouter);
 routes.use("/configuracion-cajas", requireAuth, denyOperarioOnly, configuracionCajasRouter);
+routes.use("/dashboard", requireAuth, denyOperarioOnly, dashboardRouter);
 
 // Log para verificar que las rutas se cargaron
-logger.info("Rutas cargadas: /health, /compras, /auth, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /configuracion-produccion, /produccion, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /conteo-inventario");
+logger.info("Rutas cargadas: /health, /compras, /auth, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /configuracion-produccion, /produccion, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /conteo-inventario, /dashboard");
 
 module.exports = { routes };
 

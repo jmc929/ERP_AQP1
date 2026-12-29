@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
-import { Eye, Loader2, FileDown, Mail } from "lucide-react";
+import { Eye, Loader2, FileDown, Mail, ChevronDown, ChevronRight, Calendar } from "lucide-react";
 import SearchBar from "@/components/SearchBar";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
@@ -51,6 +51,7 @@ interface Nomina {
   periodo_fin: string;
   fecha_nomina: string;
   id_estado: number;
+  valor_base?: number;
   total_bruto_nomina: number;
   total_deducciones: number;
   valor_auxilio_transporte: number;
@@ -69,9 +70,96 @@ interface NominaCompleta extends Nomina {
   detalles_deducciones: DetalleDeduccion[];
 }
 
+interface GrupoNomina {
+  key: string;
+  titulo: string;
+  subtitulo: string;
+  ordenFecha: string;
+  nominas: Nomina[];
+  totalPagar: number;
+}
+
+const MESES_ES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+const extraerFechaISO = (fecha: string): string => {
+  if (!fecha) return "";
+  const match = String(fecha).match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return String(fecha);
+  return d.toISOString().slice(0, 10);
+};
+
+const formatearFechaISO = (iso: string): string => {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso || "-";
+  return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const obtenerInfoGrupoNomina = (nomina: Nomina) => {
+  const ini = extraerFechaISO(nomina.periodo_inicio);
+  const fin = extraerFechaISO(nomina.periodo_fin);
+  const mIni = ini.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const mFin = fin.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+  if (mIni && mFin && mIni[1] === mFin[1] && mIni[2] === mFin[2]) {
+    const anio = mIni[1];
+    const mes = mIni[2];
+    const mesNombre = MESES_ES[Number(mes) - 1] || mes;
+    const diaIni = Number(mIni[3]);
+    const diaFin = Number(mFin[3]);
+
+    if (diaFin <= 15) {
+      return {
+        key: `${anio}-${mes}-Q1`,
+        titulo: `1ª Quincena — ${mesNombre} ${anio}`,
+        subtitulo: `1 al 15 de ${mesNombre.toLowerCase()} de ${anio}`,
+        ordenFecha: `${anio}-${mes}-15`,
+      };
+    }
+
+    if (diaIni >= 16) {
+      return {
+        key: `${anio}-${mes}-Q2`,
+        titulo: `2ª Quincena — ${mesNombre} ${anio}`,
+        subtitulo: `16 al fin de ${mesNombre.toLowerCase()} de ${anio}`,
+        ordenFecha: `${anio}-${mes}-31`,
+      };
+    }
+
+    return {
+      key: `${anio}-${mes}-MES`,
+      titulo: `Mes completo — ${mesNombre} ${anio}`,
+      subtitulo: `${formatearFechaISO(ini)} al ${formatearFechaISO(fin)}`,
+      ordenFecha: `${anio}-${mes}-30`,
+    };
+  }
+
+  return {
+    key: `PERIODO-${ini}_${fin}`,
+    titulo: `Período ${formatearFechaISO(ini)} - ${formatearFechaISO(fin)}`,
+    subtitulo: "Período personalizado",
+    ordenFecha: fin || ini || "0000-00-00",
+  };
+};
+
 const VerNominas = () => {
   const { toast } = useToast();
   const [busqueda, setBusqueda] = useState("");
+  const [gruposAbiertos, setGruposAbiertos] = useState<Record<string, boolean>>({});
   const [mostrarDialogo, setMostrarDialogo] = useState(false);
   const [nominaCompleta, setNominaCompleta] = useState<NominaCompleta | null>(null);
   const [nominas, setNominas] = useState<Nomina[]>([]);
@@ -113,14 +201,75 @@ const VerNominas = () => {
     cargarNominas();
   }, [toast]);
 
-  // Filtrar nóminas según búsqueda
-  const nominasFiltradas = nominas.filter((nomina) =>
-    nomina.id_nomina.toString().includes(busqueda) ||
-    nomina.fecha_nomina.includes(busqueda) ||
-    (nomina.nombre_trabajador && nomina.nombre_trabajador.toLowerCase().includes(busqueda.toLowerCase())) ||
-    nomina.periodo_inicio.includes(busqueda) ||
-    nomina.periodo_fin.includes(busqueda)
-  );
+  // Filtrar nóminas según búsqueda (incluye título de quincena/mes)
+  const nominasFiltradas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return nominas;
+    return nominas.filter((nomina) => {
+      const infoGrupo = obtenerInfoGrupoNomina(nomina);
+      return (
+        nomina.id_nomina.toString().includes(q) ||
+        (nomina.fecha_nomina || "").toLowerCase().includes(q) ||
+        (nomina.nombre_trabajador || "").toLowerCase().includes(q) ||
+        (nomina.periodo_inicio || "").toLowerCase().includes(q) ||
+        (nomina.periodo_fin || "").toLowerCase().includes(q) ||
+        infoGrupo.titulo.toLowerCase().includes(q) ||
+        infoGrupo.subtitulo.toLowerCase().includes(q)
+      );
+    });
+  }, [nominas, busqueda]);
+
+  // Agrupar nóminas filtradas por quincena / período (más reciente primero)
+  const gruposNominas = useMemo<GrupoNomina[]>(() => {
+    const mapa = new Map<string, GrupoNomina>();
+
+    for (const nomina of nominasFiltradas) {
+      const info = obtenerInfoGrupoNomina(nomina);
+      const existente = mapa.get(info.key);
+      const totalNomina = parseFloat(nomina.total_pagar as any) || 0;
+
+      if (existente) {
+        existente.nominas.push(nomina);
+        existente.totalPagar += totalNomina;
+      } else {
+        mapa.set(info.key, {
+          key: info.key,
+          titulo: info.titulo,
+          subtitulo: info.subtitulo,
+          ordenFecha: info.ordenFecha,
+          nominas: [nomina],
+          totalPagar: totalNomina,
+        });
+      }
+    }
+
+    return Array.from(mapa.values()).sort((a, b) =>
+      b.ordenFecha.localeCompare(a.ordenFecha)
+    );
+  }, [nominasFiltradas]);
+
+  const toggleGrupo = (key: string, estaAbiertoActual: boolean) => {
+    setGruposAbiertos((prev) => ({
+      ...prev,
+      [key]: !estaAbiertoActual,
+    }));
+  };
+
+  const todosAbiertos =
+    gruposNominas.length > 0 &&
+    gruposNominas.every((g) => Boolean(gruposAbiertos[g.key]));
+
+  const toggleTodosGrupos = () => {
+    if (todosAbiertos) {
+      setGruposAbiertos({});
+    } else {
+      const nuevoEstado: Record<string, boolean> = {};
+      gruposNominas.forEach((g) => {
+        nuevoEstado[g.key] = true;
+      });
+      setGruposAbiertos(nuevoEstado);
+    }
+  };
 
   const handleVerDetalle = async (idNomina: number) => {
     try {
@@ -259,8 +408,6 @@ const VerNominas = () => {
         ["Documento:", nominaCompleta.documento_trabajador || "N/A"],
         ["Período:", `${formatearFechaCorta(nominaCompleta.periodo_inicio)} - ${formatearFechaCorta(nominaCompleta.periodo_fin)}`],
         ["Fecha Nómina:", formatearFechaCorta(nominaCompleta.fecha_nomina)],
-        ["Estado:", nominaCompleta.estado_nombre || "N/A"],
-        ["Creado por:", nominaCompleta.nombre_creador || "N/A"],
       ];
 
       infoGeneral.forEach(([label, value]) => {
@@ -283,105 +430,6 @@ const VerNominas = () => {
       }
 
       yPos += 5;
-
-      // Verificar si necesitamos nueva página
-      if (yPos > pageHeight - 60) {
-        doc.addPage();
-        yPos = margin;
-      }
-
-      // Detalles de Horas
-      if (nominaCompleta.detalles_horas && nominaCompleta.detalles_horas.length > 0) {
-        doc.setFontSize(12);
-        doc.setFont("helvetica", "bold");
-        doc.text("DETALLE DE HORAS", margin, yPos);
-        yPos += 8;
-
-        // Encabezados de tabla
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "bold");
-        // Anchos de columna: Tipo Hora, Horario, Recargo, Valor Hora, Cant. Horas
-        // Ancho disponible: pageWidth (210mm) - 2*margin (40mm) = 170mm
-        // Reducimos un poco las columnas para dejar más espacio para Total
-        const colWidths = [45, 24, 24, 38, 24];
-        const totalColWidth = colWidths.reduce((sum, width) => sum + width, 0);
-        const totalColWidthAvailable = pageWidth - 2 * margin;
-        const spaceForTotal = 55; // Espacio fijo para Total (aumentado)
-        const spacingBetween = 5; // Espacio entre Cant. Horas y Total
-        
-        const headers = ["Tipo Hora", "Horario", "Recargo", "Valor Hora", "Cant. Horas", "Total"];
-        let xPos = margin;
-        
-        // Dibujar las primeras 5 columnas
-        headers.slice(0, 5).forEach((header, index) => {
-          doc.text(header, xPos, yPos);
-          xPos += colWidths[index];
-        });
-        
-        // Dibujar "Total" alineado a la derecha, dejando espacio suficiente
-        const totalXPos = pageWidth - margin;
-        doc.text("Total", totalXPos, yPos, { align: "right" });
-        yPos += 6;
-
-        // Línea bajo encabezados
-        doc.line(margin, yPos, pageWidth - margin, yPos);
-        yPos += 5;
-
-        // Filas de datos
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        nominaCompleta.detalles_horas.forEach((detalle) => {
-          if (yPos > pageHeight - 40) {
-            doc.addPage();
-            yPos = margin;
-          }
-
-          xPos = margin;
-          const rowData = [
-            detalle.tipo_hora_nombre || "N/A",
-            detalle.horario || "-",
-            detalle.recargo || "-",
-            formatearMoneda(parseFloat(detalle.valor_hora as any) || 0),
-            (parseFloat(detalle.cantidad_horas as any) || 0).toFixed(2),
-            formatearMoneda(parseFloat(detalle.total as any) || 0),
-          ];
-
-          // Dibujar las primeras 5 columnas con límites estrictos
-          rowData.slice(0, 5).forEach((data, index) => {
-            // Limitar el ancho del texto para que no se sobreponga
-            const maxWidth = colWidths[index] - 5; // Dejamos 5mm de margen
-            const text = doc.splitTextToSize(data, maxWidth);
-            doc.text(text, xPos, yPos);
-            xPos += colWidths[index];
-          });
-          
-          // Dibujar "Total" alineado a la derecha con espacio suficiente
-          // Asegurarnos de que haya al menos 5mm de espacio entre Cant. Horas y Total
-          doc.text(rowData[5], totalXPos, yPos, { align: "right" });
-          
-          // Calcular altura necesaria para la fila
-          const maxLines = Math.max(...rowData.slice(0, 5).map((data, index) => {
-            const maxWidth = colWidths[index] - 5;
-            return doc.splitTextToSize(data, maxWidth).length;
-          }));
-          
-          yPos += Math.max(8, maxLines * 4); // Mínimo 8mm, más si hay múltiples líneas
-        });
-
-        // Total bruto
-        yPos += 3;
-        doc.line(margin, yPos, pageWidth - margin, yPos);
-        yPos += 5;
-        doc.setFont("helvetica", "bold");
-        doc.text("Total Bruto Nómina:", pageWidth - margin - 60, yPos, { align: "right" });
-        doc.text(
-          formatearMoneda(parseFloat(nominaCompleta.total_bruto_nomina as any) || 0),
-          pageWidth - margin,
-          yPos,
-          { align: "right" }
-        );
-        yPos += 10;
-      }
 
       // Verificar si necesitamos nueva página
       if (yPos > pageHeight - 60) {
@@ -622,78 +670,146 @@ const VerNominas = () => {
       <PageTitle title="Ver Nóminas" />
 
       <div className="space-y-4">
-        <SearchBar
-          placeholder="Buscar por ID, trabajador, período o fecha..."
-          value={busqueda}
-          onChange={setBusqueda}
-        />
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <div className="flex-1">
+            <SearchBar
+              placeholder="Buscar por ID, trabajador, quincena, período o fecha..."
+              value={busqueda}
+              onChange={setBusqueda}
+            />
+          </div>
+          {!loading && gruposNominas.length > 0 && !busqueda.trim() && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleTodosGrupos}
+              className="shrink-0"
+            >
+              {todosAbiertos ? "Contraer todo" : "Expandir todo"}
+            </Button>
+          )}
+        </div>
 
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              {loading ? (
-                <div className="flex justify-center items-center p-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : nominasFiltradas.length === 0 ? (
-                <div className="text-center p-8 text-muted-foreground">
-                  {busqueda ? "No se encontraron nóminas con ese criterio" : "No hay nóminas registradas"}
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ID</TableHead>
-                      <TableHead>Trabajador</TableHead>
-                      <TableHead>Período</TableHead>
-                      <TableHead>Fecha Nómina</TableHead>
-                      <TableHead>Estado</TableHead>
-                      <TableHead className="text-right">Total a Pagar</TableHead>
-                      <TableHead className="w-[50px]"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {nominasFiltradas.map((nomina) => (
-                      <TableRow key={nomina.id_nomina}>
-                        <TableCell className="font-medium">{nomina.id_nomina}</TableCell>
-                        <TableCell>{nomina.nombre_trabajador || "N/A"}</TableCell>
-                        <TableCell>
-                          {formatearFecha(nomina.periodo_inicio)} - {formatearFecha(nomina.periodo_fin)}
-                        </TableCell>
-                        <TableCell>{formatearFecha(nomina.fecha_nomina)}</TableCell>
-                        <TableCell>
-                          <span
-                            className="px-2 py-1 rounded text-xs font-medium"
-                            style={{
-                              backgroundColor: nomina.estado_color
-                                ? `${nomina.estado_color}20`
-                                : "#f3f4f6",
-                              color: nomina.estado_color || "#6b7280",
-                            }}
-                          >
-                            {nomina.estado_nombre || "N/A"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {formatearMoneda(nomina.total_pagar)}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleVerDetalle(nomina.id_nomina)}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        {loading ? (
+          <Card>
+            <CardContent className="p-0">
+              <div className="flex justify-center items-center p-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            </CardContent>
+          </Card>
+        ) : gruposNominas.length === 0 ? (
+          <Card>
+            <CardContent className="p-0">
+              <div className="text-center p-8 text-muted-foreground">
+                {busqueda ? "No se encontraron nóminas con ese criterio" : "No hay nóminas registradas"}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {gruposNominas.map((grupo) => {
+              const estaAbierto = busqueda.trim().length > 0
+                ? gruposAbiertos[grupo.key] !== false
+                : Boolean(gruposAbiertos[grupo.key]);
+
+              return (
+                <Card key={grupo.key} className="overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => toggleGrupo(grupo.key, estaAbierto)}
+                    className="w-full flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
+                    aria-expanded={estaAbierto}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {estaAbierto ? (
+                        <ChevronDown className="h-5 w-5 text-muted-foreground shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+                      )}
+                      <Calendar className="h-4 w-4 text-primary shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-base leading-tight">
+                          {grupo.titulo}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {grupo.subtitulo}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 ml-auto">
+                      <span className="px-2.5 py-1 rounded-full bg-muted text-xs font-medium text-muted-foreground">
+                        {grupo.nominas.length}{" "}
+                        {grupo.nominas.length === 1 ? "nómina" : "nóminas"}
+                      </span>
+                      <span className="font-semibold text-sm sm:text-base text-green-600 dark:text-green-400">
+                        {formatearMoneda(grupo.totalPagar)}
+                      </span>
+                    </div>
+                  </button>
+
+                  {estaAbierto && (
+                    <CardContent className="p-0 border-t">
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>ID</TableHead>
+                              <TableHead>Trabajador</TableHead>
+                              <TableHead>Período</TableHead>
+                              <TableHead>Fecha Nómina</TableHead>
+                              <TableHead>Estado</TableHead>
+                              <TableHead className="text-right">Total a Pagar</TableHead>
+                              <TableHead className="w-[50px]"></TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {grupo.nominas.map((nomina) => (
+                              <TableRow key={nomina.id_nomina}>
+                                <TableCell className="font-medium">{nomina.id_nomina}</TableCell>
+                                <TableCell>{nomina.nombre_trabajador || "N/A"}</TableCell>
+                                <TableCell>
+                                  {formatearFecha(nomina.periodo_inicio)} - {formatearFecha(nomina.periodo_fin)}
+                                </TableCell>
+                                <TableCell>{formatearFecha(nomina.fecha_nomina)}</TableCell>
+                                <TableCell>
+                                  <span
+                                    className="px-2 py-1 rounded text-xs font-medium"
+                                    style={{
+                                      backgroundColor: nomina.estado_color
+                                        ? `${nomina.estado_color}20`
+                                        : "#f3f4f6",
+                                      color: nomina.estado_color || "#6b7280",
+                                    }}
+                                  >
+                                    {nomina.estado_nombre || "N/A"}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="text-right font-medium">
+                                  {formatearMoneda(nomina.total_pagar)}
+                                </TableCell>
+                                <TableCell>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleVerDetalle(nomina.id_nomina)}
+                                  >
+                                    <Eye className="h-4 w-4" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </CardContent>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Dialog con detalles */}
@@ -897,6 +1013,14 @@ const VerNominas = () => {
 
               {/* Resumen Final */}
               <div className="border-t pt-4 space-y-2">
+                {parseFloat(nominaCompleta.valor_base as any) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Salario Base:</span>
+                    <span className="font-medium">
+                      {formatearMoneda(parseFloat(nominaCompleta.valor_base as any) || 0)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Total Bruto Nómina:</span>
                   <span className="font-medium">

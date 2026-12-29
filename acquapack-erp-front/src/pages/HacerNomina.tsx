@@ -95,6 +95,7 @@ const HacerNomina = () => {
   const [idEstado, setIdEstado] = useState<string>("");
   const [valorAuxilioTransporte, setValorAuxilioTransporte] = useState("249095");
   const [diasTrabajados, setDiasTrabajados] = useState("");
+  const [valorBase, setValorBase] = useState("");
   const [observaciones, setObservaciones] = useState("");
   
   // Búsqueda de trabajadores
@@ -347,8 +348,17 @@ const HacerNomina = () => {
   };
 
   // Calcular totales
-  const calcularTotalBrutoNomina = () => {
+  const calcularValorBase = () => {
+    const val = parseFloat(valorBase);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  };
+
+  const calcularTotalHoras = () => {
     return filasHoras.reduce((sum, fila) => sum + fila.total, 0);
+  };
+
+  const calcularTotalBrutoNomina = () => {
+    return calcularValorBase() + calcularTotalHoras();
   };
 
   const calcularTotalDeducciones = () => {
@@ -441,7 +451,7 @@ const HacerNomina = () => {
         });
       }
     }
-  }, [filasHoras, tiposDeduccion]); // Se actualiza cuando cambian las horas o los tipos de deducción
+  }, [valorBase, filasHoras, tiposDeduccion]); // Se actualiza cuando cambia el salario base, las horas o los tipos de deducción
 
   // Guardar nómina
   const handleGuardar = async () => {
@@ -482,15 +492,26 @@ const HacerNomina = () => {
       return;
     }
 
-    // Validar que haya al menos una fila de horas con datos
+    // Validar salario base y horas
+    const valorBaseNum = valorBase.trim() === "" ? 0 : parseFloat(valorBase);
+    if (!Number.isFinite(valorBaseNum) || valorBaseNum < 0) {
+      toast({
+        title: "Error",
+        description: "El salario base debe ser un valor mayor o igual a 0",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validar que haya salario base o al menos una fila de horas con datos
     const filasHorasValidas = filasHoras.filter(
       (f) => f.id_tipo_hora && f.cantidad_horas && parseFloat(f.cantidad_horas) > 0
     );
 
-    if (filasHorasValidas.length === 0) {
+    if (valorBaseNum <= 0 && filasHorasValidas.length === 0) {
       toast({
         title: "Error",
-        description: "Debe agregar al menos una hora con tipo y cantidad",
+        description: "Debe ingresar un salario base o agregar al menos una hora con tipo y cantidad",
         variant: "destructive",
       });
       return;
@@ -528,6 +549,7 @@ const HacerNomina = () => {
           fecha_nomina: fechaNomina,
           id_estado: parseInt(idEstado),
           id_usuario_creador: usuarioLogueado?.id_usuarios || null,
+          valor_base: valorBaseNum,
           detalles_horas: detallesHoras,
           detalles_deducciones: detallesDeducciones,
           valor_auxilio_transporte: parseFloat(valorAuxilioTransporte) || 249095,
@@ -555,6 +577,7 @@ const HacerNomina = () => {
       setIdEstado("");
       setValorAuxilioTransporte("249095");
       setDiasTrabajados("");
+      setValorBase("");
       setObservaciones("");
       setFilasHoras([
         {
@@ -739,6 +762,22 @@ const HacerNomina = () => {
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="flex justify-between">
+                <span className="font-medium">Salario Base:</span>
+                <span className="font-bold">
+                  ${calcularValorBase().toLocaleString("es-CO", {
+                    minimumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-medium">Total Horas:</span>
+                <span className="font-bold">
+                  ${calcularTotalHoras().toLocaleString("es-CO", {
+                    minimumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+              <div className="flex justify-between border-t pt-2">
                 <span className="font-medium">Total Bruto Nómina:</span>
                 <span className="font-bold">
                   ${calcularTotalBrutoNomina().toLocaleString("es-CO", {
@@ -774,6 +813,31 @@ const HacerNomina = () => {
           </Card>
         </div>
       </div>
+
+      {/* Salario Base (Opcional) */}
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Salario Base (Opcional)</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Para trabajadores con salario fijo o que combinan salario base con horas extras. Déjelo vacío o en 0 si la nómina es solo por horas.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <div className="max-w-sm">
+            <Label htmlFor="salario-base">Valor Base del Período (COP)</Label>
+            <Input
+              id="salario-base"
+              type="number"
+              min="0"
+              step="0.01"
+              value={valorBase}
+              onChange={(e) => setValorBase(e.target.value)}
+              placeholder="Ej: 750000"
+              className="mt-1"
+            />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Tabla de Horas */}
       <Card className="mt-6">
@@ -854,10 +918,10 @@ const HacerNomina = () => {
               ))}
               <TableRow className="font-bold bg-muted">
                 <TableCell colSpan={4} className="text-right">
-                  Total Bruto Nómina:
+                  Total Horas:
                 </TableCell>
                 <TableCell>
-                  ${calcularTotalBrutoNomina().toLocaleString("es-CO", {
+                  ${calcularTotalHoras().toLocaleString("es-CO", {
                     minimumFractionDigits: 2,
                   })}
                 </TableCell>
