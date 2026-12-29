@@ -352,7 +352,7 @@ async function enviarNominaPorEmail(req, res) {
 						
 						<div class="footer">
 							<p>Este es un mensaje automático, por favor no responda a este correo.</p>
-							<p>&copy; ${new Date().getFullYear()} Acquapack ERP. Todos los derechos reservados.</p>
+							<p>&copy; ${new Date().getFullYear()} ACQUAPACK S.A.S. Todos los derechos reservados.</p>
 						</div>
 					</div>
 				</div>

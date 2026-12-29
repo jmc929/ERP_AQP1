@@ -357,7 +357,7 @@ const Dashboard = () => {
 
   const getDisplayTitle = () => {
     if (location.pathname === "/dashboard" && !selectedModule) {
-      return "ERP_ACQUAPACK";
+      return "ERP ACQUAPACK S.A.S.";
     }
     
     const { module, option } = routeToModuleAndOption(location.pathname);
@@ -369,10 +369,10 @@ const Dashboard = () => {
     
     if (selectedModule) {
       const module = modules.find(m => m.id === selectedModule);
-      return module?.name.toUpperCase() || "ERP_ACQUAPACK";
+      return module?.name.toUpperCase() || "ERP ACQUAPACK S.A.S.";
     }
     
-    return "ERP_ACQUAPACK";
+    return "ERP ACQUAPACK S.A.S.";
   };
 
   const selectModule = (moduleId: Module) => {

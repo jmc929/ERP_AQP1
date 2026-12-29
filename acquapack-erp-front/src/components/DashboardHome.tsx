@@ -196,7 +196,7 @@ const DashboardHome = () => {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm">Cargando indicadores de Acquapack ERP...</p>
+        <p className="text-sm">Cargando indicadores de ACQUAPACK S.A.S. ERP...</p>
       </div>
     );
   }

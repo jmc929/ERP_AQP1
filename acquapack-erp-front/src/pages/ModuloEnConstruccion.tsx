@@ -318,7 +318,7 @@ const ModuloEnConstruccion = ({
             </Button>
             <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground px-3 py-2 rounded-md bg-muted">
               <Wrench className="h-3.5 w-3.5" />
-              Acquapack ERP · En desarrollo
+              ACQUAPACK S.A.S. · En desarrollo
             </div>
           </div>
         </CardContent>
