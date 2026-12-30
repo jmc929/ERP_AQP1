@@ -19,7 +19,7 @@ const { requirePermission, requireAnyPermission } = require("../../common/middle
 
 const uploadExcel = multer({
 	storage: multer.memoryStorage(),
-	limits: { fileSize: 8 * 1024 * 1024 },
+	limits: { fileSize: 5 * 1024 * 1024 },
 	fileFilter: (_req, file, cb) => {
 		const nombre = String(file?.originalname || "").toLowerCase();
 		if (nombre.endsWith(".xlsx") || nombre.endsWith(".csv") || nombre.endsWith(".txt")) {

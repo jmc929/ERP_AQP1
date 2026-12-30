@@ -22,6 +22,14 @@ function errorHandler(err, _req, res, _next) {
 		});
 	}
 
+	if (err?.type === "entity.too.large") {
+		return res.status(413).json({
+			success: false,
+			error: "PayloadTooLarge",
+			message: "La solicitud excede el tamaño máximo permitido",
+		});
+	}
+
 	logger.error({ err }, "Unhandled error");
 	return res.status(500).json({ error: "InternalServerError" });
 }

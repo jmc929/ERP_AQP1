@@ -48,6 +48,18 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 		assert.ok(response.body.timestamp);
 	});
 
+	it("rechaza con 413 los cuerpos JSON que superan 1 MB", async () => {
+		// Arrange
+		const body = { documento: "x".repeat(1024 * 1024), password: "demo" };
+
+		// Act
+		const response = await client.request("POST", "/api/auth/login", { body });
+
+		// Assert
+		assert.equal(response.status, 413);
+		assert.equal(response.body.error, "PayloadTooLarge");
+	});
+
 	it("GET /api/auth/test fue eliminado y responde 404", async () => {
 		// Arrange
 		const endpoint = "/api/auth/test";
