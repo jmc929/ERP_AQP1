@@ -32,6 +32,7 @@ import { API_BASE_URL } from "@/config/api";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import UsuarioAlertasCard from "@/components/UsuarioAlertasCard";
+import { usePermisos } from "@/hooks/use-permisos";
 
 interface Rol {
   id_rol: number;
@@ -75,6 +76,9 @@ interface Estado {
 const VerUsuarios = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { tienePermiso } = usePermisos();
+  const puedeEditarUsuarios = tienePermiso("gestion_humana.usuarios.editar");
+  const puedeVerExpediente = tienePermiso("gestion_humana.usuarios.expediente");
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [usuarioSeleccionado, setUsuarioSeleccionado] = useState<UsuarioCompleto | null>(null);
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -396,30 +400,43 @@ const VerUsuarios = () => {
                 </Badge>
               </TableCell>
               <TableCell>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/dashboard/usuarios/expediente/${usuario.id_usuarios}`)}
-                  className="h-8 text-xs gap-1.5"
-                >
-                  <FolderOpen className="h-3.5 w-3.5 text-primary" />
-                  <span>Expediente</span>
-                  {totalPend > 0 ? (
-                    <Badge
-                      variant={tieneAlta ? "destructive" : "secondary"}
-                      className="text-[11px] px-1.5 py-0 ml-0.5"
-                    >
-                      {totalPend} pend.
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className="text-[11px] px-1.5 py-0 ml-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
-                    >
-                      Al día
-                    </Badge>
-                  )}
-                </Button>
+                {puedeVerExpediente ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate(`/dashboard/usuarios/expediente/${usuario.id_usuarios}`)}
+                    className="h-8 text-xs gap-1.5"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5 text-primary" />
+                    <span>Expediente</span>
+                    {totalPend > 0 ? (
+                      <Badge
+                        variant={tieneAlta ? "destructive" : "secondary"}
+                        className="text-[11px] px-1.5 py-0 ml-0.5"
+                      >
+                        {totalPend} pend.
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="text-[11px] px-1.5 py-0 ml-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                      >
+                        Al día
+                      </Badge>
+                    )}
+                  </Button>
+                ) : totalPend > 0 ? (
+                  <Badge variant={tieneAlta ? "destructive" : "secondary"} className="text-xs">
+                    {totalPend} pend.
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                  >
+                    Al día
+                  </Badge>
+                )}
               </TableCell>
             </TableRow>
           );
@@ -648,66 +665,75 @@ const VerUsuarios = () => {
                 </CardContent>
               </Card>
 
-              <Separator />
+              {/* Cambiar Estado (solo si tiene permiso de edición de usuarios) */}
+              {puedeEditarUsuarios && (
+                <>
+                  <Separator />
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Cambiar Estado</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="flex items-center gap-4">
+                        <div className="flex-1">
+                          <Label htmlFor="estado">Estado Actual</Label>
+                          <Select value={nuevoEstado} onValueChange={setNuevoEstado}>
+                            <SelectTrigger id="estado">
+                              <SelectValue placeholder="Seleccione un estado" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {estados.map((estado) => (
+                                <SelectItem key={estado.id_estado} value={estado.id_estado.toString()}>
+                                  {estado.nombre}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <Button
+                          onClick={handleActualizarEstado}
+                          disabled={actualizandoEstado || !nuevoEstado}
+                        >
+                          {actualizandoEstado ? "Actualizando..." : "Actualizar Estado"}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </>
+              )}
 
-              {/* Cambiar Estado */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Cambiar Estado</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center gap-4">
-                    <div className="flex-1">
-                      <Label htmlFor="estado">Estado Actual</Label>
-                      <Select value={nuevoEstado} onValueChange={setNuevoEstado}>
-                        <SelectTrigger id="estado">
-                          <SelectValue placeholder="Seleccione un estado" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {estados.map((estado) => (
-                            <SelectItem key={estado.id_estado} value={estado.id_estado.toString()}>
-                              {estado.nombre}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <Button
-                      onClick={handleActualizarEstado}
-                      disabled={actualizandoEstado || !nuevoEstado}
-                    >
-                      {actualizandoEstado ? "Actualizando..." : "Actualizar Estado"}
-                    </Button>
+              {/* Botones de acción: Expediente + Editar */}
+              {(puedeVerExpediente || puedeEditarUsuarios) && (
+                <>
+                  <Separator />
+                  <div className="flex flex-wrap justify-end gap-3">
+                    {puedeVerExpediente && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setMostrarModal(false);
+                          navigate(`/dashboard/usuarios/expediente/${usuarioSeleccionado.id_usuarios}`);
+                        }}
+                      >
+                        <FolderOpen className="h-4 w-4 mr-2" />
+                        Abrir Expediente Documental
+                      </Button>
+                    )}
+                    {puedeEditarUsuarios && (
+                      <Button
+                        onClick={() => {
+                          setMostrarModal(false);
+                          navigate(`/dashboard/usuarios/editar-usuarios/${usuarioSeleccionado.id_usuarios}`);
+                        }}
+                        variant="default"
+                      >
+                        <Edit className="h-4 w-4 mr-2" />
+                        Editar Usuario
+                      </Button>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
-
-              {/* Botones de acción: Expediente + Editar (solo super admin) */}
-              <Separator />
-              <div className="flex flex-wrap justify-end gap-3">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setMostrarModal(false);
-                    navigate(`/dashboard/usuarios/expediente/${usuarioSeleccionado.id_usuarios}`);
-                  }}
-                >
-                  <FolderOpen className="h-4 w-4 mr-2" />
-                  Abrir Expediente Documental
-                </Button>
-                {esSuperAdministrador && (
-                  <Button
-                    onClick={() => {
-                      setMostrarModal(false);
-                      navigate(`/dashboard/usuarios/editar-usuarios/${usuarioSeleccionado.id_usuarios}`);
-                    }}
-                    variant="default"
-                  >
-                    <Edit className="h-4 w-4 mr-2" />
-                    Editar Usuario
-                  </Button>
-                )}
-              </div>
+                </>
+              )}
             </div>
           )}
         </DialogContent>

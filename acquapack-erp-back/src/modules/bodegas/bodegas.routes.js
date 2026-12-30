@@ -8,27 +8,68 @@ const {
 	cambiarEstadoBodega,
 	obtenerProductosPorBodega,
 	realizarTraslado,
-	obtenerMovimientosKardex
+	obtenerMovimientosKardex,
 } = require("./bodegas.controller");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+
+const PERMISOS_LECTURA_BODEGAS = [
+	"inventario.bodegas.ver_inventario",
+	"inventario.bodegas.traslados",
+	"inventario.bodegas.gestionar",
+	"inventario.bodegas.ajustes",
+];
 
 const bodegasRoutes = express.Router();
 
-// Rutas para bodegas
-// IMPORTANTE: Las rutas más específicas deben ir ANTES de las genéricas
 // Rutas sin parámetros primero
-bodegasRoutes.get("/catalogos", obtenerCatalogos);
-bodegasRoutes.post("/traslado", realizarTraslado);
-bodegasRoutes.get("/", obtenerBodegas);
-bodegasRoutes.post("/", crearBodega);
+bodegasRoutes.get(
+	"/catalogos",
+	requireAnyPermission(PERMISOS_LECTURA_BODEGAS),
+	obtenerCatalogos
+);
+bodegasRoutes.post(
+	"/traslado",
+	requirePermission("inventario.bodegas.traslados"),
+	realizarTraslado
+);
+bodegasRoutes.get("/", requireAnyPermission(PERMISOS_LECTURA_BODEGAS), obtenerBodegas);
+bodegasRoutes.post(
+	"/",
+	requirePermission("inventario.bodegas.gestionar"),
+	crearBodega
+);
 
-// Rutas con sub-rutas específicas (más específicas primero)
-bodegasRoutes.get("/:id/movimientos-kardex", obtenerMovimientosKardex);
-bodegasRoutes.get("/:id/productos", obtenerProductosPorBodega);
-bodegasRoutes.patch("/:id/estado", cambiarEstadoBodega);
+// Rutas con sub-rutas específicas
+bodegasRoutes.get(
+	"/:id/movimientos-kardex",
+	requirePermission("inventario.bodegas.ver_inventario"),
+	obtenerMovimientosKardex
+);
+bodegasRoutes.get(
+	"/:id/productos",
+	requireAnyPermission([
+		"inventario.bodegas.ver_inventario",
+		"inventario.bodegas.traslados",
+		"inventario.bodegas.ajustes",
+	]),
+	obtenerProductosPorBodega
+);
+bodegasRoutes.patch(
+	"/:id/estado",
+	requirePermission("inventario.bodegas.gestionar"),
+	cambiarEstadoBodega
+);
 
 // Rutas genéricas con parámetros al final
-bodegasRoutes.get("/:id", obtenerBodegaPorId);
-bodegasRoutes.put("/:id", actualizarBodega);
+bodegasRoutes.get(
+	"/:id",
+	requireAnyPermission(PERMISOS_LECTURA_BODEGAS),
+	obtenerBodegaPorId
+);
+bodegasRoutes.put(
+	"/:id",
+	requirePermission("inventario.bodegas.gestionar"),
+	actualizarBodega
+);
 
 module.exports = { bodegasRoutes };
-

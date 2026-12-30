@@ -23,8 +23,9 @@ const { cajasRouter } = require("../modules/cajas");
 const { configuracionCajasRouter } = require("../modules/configuracion-cajas");
 const { conteoInventarioRouter } = require("../modules/conteo-inventario");
 const { dashboardRouter } = require("../modules/dashboard");
+const { nivelesAccesoRouter } = require("../modules/niveles-acceso");
 const { logger } = require("../common/logger");
-const { requireAuth, denyOperarioOnly } = require("../common/middlewares/auth");
+const { requireAuth, requirePermission } = require("../common/middlewares/auth");
 
 const routes = express.Router();
 
@@ -32,34 +33,67 @@ const routes = express.Router();
 routes.use("/health", healthRouter);
 routes.use("/auth", authRouter);
 
-// Rutas autenticadas con acceso parcial para operarios de planta (RBAC granular dentro del router)
+// Módulo de Niveles de Acceso (incluye /mis-permisos para todo autenticado y gestión protegida)
+routes.use("/niveles-acceso", requireAuth, nivelesAccesoRouter);
+
+// Módulos con RBAC granular por endpoint dentro de su router
 routes.use("/produccion", requireAuth, produccionRouter);
 routes.use("/configuracion-produccion", requireAuth, configuracionProduccionRouter);
 routes.use("/conteo-inventario", requireAuth, conteoInventarioRouter);
+routes.use("/compras", requireAuth, comprasRouter);
+routes.use("/usuarios", requireAuth, usuariosRouter);
+routes.use("/productos", requireAuth, productosRouter);
+routes.use("/configuracion-productos", requireAuth, configuracionProductosRouter);
+routes.use("/configuracion-usuarios", requireAuth, configuracionUsuariosRoutes);
+routes.use("/configuracion-nomina", requireAuth, configuracionNominaRouter);
+routes.use("/nomina", requireAuth, nominaRouter);
+routes.use("/tareas", requireAuth, tareasRoutes);
+routes.use("/bodegas", requireAuth, bodegasRoutes);
+routes.use("/ventas", requireAuth, ventasRouter);
+routes.use("/notas", requireAuth, notasRoutes);
+routes.use("/cajas", requireAuth, cajasRouter);
 
-// Rutas administrativas (requieren JWT y bloquean perfil exclusivo de operario de planta)
-routes.use("/compras", requireAuth, denyOperarioOnly, comprasRouter);
-routes.use("/usuarios", requireAuth, denyOperarioOnly, usuariosRouter);
-routes.use("/productos", requireAuth, denyOperarioOnly, productosRouter);
-routes.use("/configuracion-productos", requireAuth, denyOperarioOnly, configuracionProductosRouter);
-routes.use("/configuracion-usuarios", requireAuth, denyOperarioOnly, configuracionUsuariosRoutes);
-routes.use("/configuracion-proveedores", requireAuth, denyOperarioOnly, configuracionProveedoresRoutes);
-routes.use("/configuracion-clientes", requireAuth, denyOperarioOnly, configuracionClientesRoutes);
-routes.use("/configuracion-nomina", requireAuth, denyOperarioOnly, configuracionNominaRouter);
-routes.use("/nomina", requireAuth, denyOperarioOnly, nominaRouter);
-routes.use("/tareas", requireAuth, denyOperarioOnly, tareasRoutes);
-routes.use("/proveedores", requireAuth, denyOperarioOnly, proveedoresRoutes);
-routes.use("/clientes", requireAuth, denyOperarioOnly, clientesRoutes);
-routes.use("/bodegas", requireAuth, denyOperarioOnly, bodegasRoutes);
-routes.use("/inventario", requireAuth, denyOperarioOnly, inventarioRouter);
-routes.use("/ventas", requireAuth, denyOperarioOnly, ventasRouter);
-routes.use("/notas", requireAuth, denyOperarioOnly, notasRoutes);
-routes.use("/cajas", requireAuth, denyOperarioOnly, cajasRouter);
-routes.use("/configuracion-cajas", requireAuth, denyOperarioOnly, configuracionCajasRouter);
-routes.use("/dashboard", requireAuth, denyOperarioOnly, dashboardRouter);
+// Módulos con permiso único de pantalla/submódulo
+routes.use(
+	"/configuracion-proveedores",
+	requireAuth,
+	requirePermission("compras.configuracion_proveedores"),
+	configuracionProveedoresRoutes
+);
+routes.use(
+	"/configuracion-clientes",
+	requireAuth,
+	requirePermission("ventas.configuracion_clientes"),
+	configuracionClientesRoutes
+);
+routes.use(
+	"/proveedores",
+	requireAuth,
+	requirePermission("compras.gestionar_proveedores"),
+	proveedoresRoutes
+);
+routes.use(
+	"/clientes",
+	requireAuth,
+	requirePermission("ventas.gestionar_clientes"),
+	clientesRoutes
+);
+routes.use(
+	"/inventario",
+	requireAuth,
+	requirePermission("inventario.bodegas.ajustes"),
+	inventarioRouter
+);
+routes.use(
+	"/configuracion-cajas",
+	requireAuth,
+	requirePermission("cajas.configuracion"),
+	configuracionCajasRouter
+);
+routes.use("/dashboard", requireAuth, requirePermission("inicio"), dashboardRouter);
 
-// Log para verificar que las rutas se cargaron
-logger.info("Rutas cargadas: /health, /compras, /auth, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /configuracion-produccion, /produccion, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /conteo-inventario, /dashboard");
+logger.info(
+	"Rutas cargadas con RBAC dinámico (Niveles de Acceso): /health, /auth, /niveles-acceso, /produccion, /configuracion-produccion, /conteo-inventario, /compras, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /dashboard"
+);
 
 module.exports = { routes };
-

@@ -4,6 +4,7 @@ import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
 import ModuleCard from "@/components/ModuleCard";
 import { Button } from "@/components/ui/button";
+import { usePermisos } from "@/hooks/use-permisos";
 
 interface SubmoduloOption {
   title: string;
@@ -39,7 +40,11 @@ interface GestionHumanaSubmoduloProps {
 
 const GestionHumanaSubmodulo = ({ tipo }: GestionHumanaSubmoduloProps) => {
   const navigate = useNavigate();
+  const { puedeAccederRuta } = usePermisos();
   const config = SUBMODULOS[tipo];
+  const opcionesVisibles = config.opciones.filter((option) =>
+    puedeAccederRuta(option.path)
+  );
 
   return (
     <PageContainer>
@@ -59,7 +64,7 @@ const GestionHumanaSubmodulo = ({ tipo }: GestionHumanaSubmoduloProps) => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-        {config.opciones.map((option) => (
+        {opcionesVisibles.map((option) => (
           <ModuleCard
             key={option.path}
             title={option.title}

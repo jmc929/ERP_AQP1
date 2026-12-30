@@ -5,6 +5,7 @@ import { Plus, Trash2, ChevronLeft, ChevronRight, Pencil, Check, X } from "lucid
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/api";
+import { usePermisos } from "@/hooks/use-permisos";
 
 export interface Tarea {
   id: number;
@@ -43,6 +44,8 @@ const TareaKanban = ({
   onTareasChange,
 }: TareaKanbanProps) => {
   const { toast } = useToast();
+  const { tienePermiso } = usePermisos();
+  const puedeGestionarTareas = tienePermiso("gestion_tareas.gestionar");
   const [nuevaTarea, setNuevaTarea] = useState("");
   const [loading, setLoading] = useState(false);
   const [editandoTareaId, setEditandoTareaId] = useState<number | null>(null);
@@ -327,24 +330,26 @@ const TareaKanban = ({
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Formulario para agregar tarea */}
-        <div className="flex gap-2">
-          <Input
-            placeholder="Agregar nueva tarea..."
-            value={nuevaTarea}
-            onChange={(e) => setNuevaTarea(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !loading) {
-                handleAgregarTarea();
-              }
-            }}
-            className="flex-1"
-            disabled={loading}
-          />
-          <Button onClick={handleAgregarTarea} className="flex items-center gap-2" disabled={loading}>
-            <Plus className="h-4 w-4" />
-            Agregar
-          </Button>
-        </div>
+        {puedeGestionarTareas && (
+          <div className="flex gap-2">
+            <Input
+              placeholder="Agregar nueva tarea..."
+              value={nuevaTarea}
+              onChange={(e) => setNuevaTarea(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !loading) {
+                  handleAgregarTarea();
+                }
+              }}
+              className="flex-1"
+              disabled={loading}
+            />
+            <Button onClick={handleAgregarTarea} className="flex items-center gap-2" disabled={loading}>
+              <Plus className="h-4 w-4" />
+              Agregar
+            </Button>
+          </div>
+        )}
 
         {/* Board Kanban */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
@@ -426,37 +431,39 @@ const TareaKanban = ({
                             Creado por: {tarea.nombre_usuario_creador}
                           </p>
                         )}
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex gap-2">
+                        {puedeGestionarTareas && (
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEditarTarea(tarea)}
+                                className="h-7 text-muted-foreground hover:text-foreground"
+                                disabled={loading}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEliminarTarea(tarea.id)}
+                                className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                disabled={loading}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              onClick={() => handleEditarTarea(tarea)}
-                              className="h-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => handleMoverTarea(tarea.id, ESTADOS.EN_PROCESO, "derecha")}
                               disabled={loading}
+                              className="h-7"
                             >
-                              <Pencil className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEliminarTarea(tarea.id)}
-                              className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              disabled={loading}
-                            >
-                              <Trash2 className="h-3 w-3" />
+                              <ChevronRight className="h-4 w-4" />
                             </Button>
                           </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleMoverTarea(tarea.id, ESTADOS.EN_PROCESO, "derecha")}
-                            disabled={loading}
-                            className="h-7"
-                          >
-                            <ChevronRight className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        )}
                       </>
                     )}
                   </div>
@@ -543,46 +550,48 @@ const TareaKanban = ({
                             Creado por: {tarea.nombre_usuario_creador}
                           </p>
                         )}
-                        <div className="flex items-center justify-between gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleMoverTarea(tarea.id, ESTADOS.POR_HACER, "izquierda")}
-                            disabled={loading}
-                            className="h-7"
-                          >
-                            <ChevronLeft className="h-4 w-4" />
-                          </Button>
-                          <div className="flex gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEditarTarea(tarea)}
-                              className="h-7 text-muted-foreground hover:text-foreground"
-                              disabled={loading}
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEliminarTarea(tarea.id)}
-                              className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              disabled={loading}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
+                        {puedeGestionarTareas && (
+                          <div className="flex items-center justify-between gap-2">
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => handleMoverTarea(tarea.id, ESTADOS.TERMINADO, "derecha")}
+                              onClick={() => handleMoverTarea(tarea.id, ESTADOS.POR_HACER, "izquierda")}
                               disabled={loading}
                               className="h-7"
                             >
-                              <ChevronRight className="h-4 w-4" />
+                              <ChevronLeft className="h-4 w-4" />
                             </Button>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEditarTarea(tarea)}
+                                className="h-7 text-muted-foreground hover:text-foreground"
+                                disabled={loading}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEliminarTarea(tarea.id)}
+                                className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                disabled={loading}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleMoverTarea(tarea.id, ESTADOS.TERMINADO, "derecha")}
+                                disabled={loading}
+                                className="h-7"
+                              >
+                                <ChevronRight className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </>
                     )}
                   </div>
@@ -669,37 +678,39 @@ const TareaKanban = ({
                             Creado por: {tarea.nombre_usuario_creador}
                           </p>
                         )}
-                        <div className="flex items-center justify-between gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleMoverTarea(tarea.id, ESTADOS.EN_PROCESO, "izquierda")}
-                            disabled={loading}
-                            className="h-7"
-                          >
-                            <ChevronLeft className="h-4 w-4" />
-                          </Button>
-                          <div className="flex gap-2">
+                        {puedeGestionarTareas && (
+                          <div className="flex items-center justify-between gap-2">
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              onClick={() => handleEditarTarea(tarea)}
-                              className="h-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => handleMoverTarea(tarea.id, ESTADOS.EN_PROCESO, "izquierda")}
                               disabled={loading}
+                              className="h-7"
                             >
-                              <Pencil className="h-3 w-3" />
+                              <ChevronLeft className="h-4 w-4" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEliminarTarea(tarea.id)}
-                              className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              disabled={loading}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEditarTarea(tarea)}
+                                className="h-7 text-muted-foreground hover:text-foreground"
+                                disabled={loading}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEliminarTarea(tarea.id)}
+                                className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                disabled={loading}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </>
                     )}
                   </div>

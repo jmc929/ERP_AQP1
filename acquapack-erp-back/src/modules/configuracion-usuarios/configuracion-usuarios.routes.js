@@ -35,64 +35,84 @@ const {
 	obtenerTiposDocumentoUsuario,
 	crearTipoDocumentoUsuario,
 	actualizarTipoDocumentoUsuario,
-	eliminarTipoDocumentoUsuario
+	eliminarTipoDocumentoUsuario,
 } = require("./configuracion-usuarios.controller");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+
+const permConfig = requirePermission("gestion_humana.usuarios.configuracion");
 
 const configuracionUsuariosRoutes = express.Router();
 
-// Rutas para Tipo Identificación
-configuracionUsuariosRoutes.get("/tipo-identificacion", obtenerTiposIdentificacion);
-configuracionUsuariosRoutes.post("/tipo-identificacion", crearTipoIdentificacion);
-configuracionUsuariosRoutes.put("/tipo-identificacion/:id", actualizarTipoIdentificacion);
-configuracionUsuariosRoutes.delete("/tipo-identificacion/:id", eliminarTipoIdentificacion);
+// Rutas de lectura compartidas con Crear/Editar Usuarios, Expediente y Niveles de Acceso
+configuracionUsuariosRoutes.get(
+	"/rol",
+	requireAnyPermission([
+		"gestion_humana.usuarios.configuracion",
+		"gestion_humana.usuarios.crear",
+		"gestion_humana.usuarios.editar",
+		"gestion_humana.niveles_acceso",
+	]),
+	obtenerRoles
+);
+configuracionUsuariosRoutes.get(
+	"/tipo-documento-usuario",
+	requireAnyPermission([
+		"gestion_humana.usuarios.configuracion",
+		"gestion_humana.usuarios.crear",
+		"gestion_humana.usuarios.expediente",
+	]),
+	obtenerTiposDocumentoUsuario
+);
 
-// Rutas para Tipo Contrato
-configuracionUsuariosRoutes.get("/tipo-contrato", obtenerTiposContrato);
-configuracionUsuariosRoutes.post("/tipo-contrato", crearTipoContrato);
-configuracionUsuariosRoutes.put("/tipo-contrato/:id", actualizarTipoContrato);
-configuracionUsuariosRoutes.delete("/tipo-contrato/:id", eliminarTipoContrato);
+// Resto de catálogos de configuración de usuarios
+configuracionUsuariosRoutes.get("/tipo-identificacion", permConfig, obtenerTiposIdentificacion);
+configuracionUsuariosRoutes.post("/tipo-identificacion", permConfig, crearTipoIdentificacion);
+configuracionUsuariosRoutes.put("/tipo-identificacion/:id", permConfig, actualizarTipoIdentificacion);
+configuracionUsuariosRoutes.delete("/tipo-identificacion/:id", permConfig, eliminarTipoIdentificacion);
 
-// Rutas para Estado Civil
-configuracionUsuariosRoutes.get("/estado-civil", obtenerEstadosCiviles);
-configuracionUsuariosRoutes.post("/estado-civil", crearEstadoCivil);
-configuracionUsuariosRoutes.put("/estado-civil/:id", actualizarEstadoCivil);
-configuracionUsuariosRoutes.delete("/estado-civil/:id", eliminarEstadoCivil);
+configuracionUsuariosRoutes.get("/tipo-contrato", permConfig, obtenerTiposContrato);
+configuracionUsuariosRoutes.post("/tipo-contrato", permConfig, crearTipoContrato);
+configuracionUsuariosRoutes.put("/tipo-contrato/:id", permConfig, actualizarTipoContrato);
+configuracionUsuariosRoutes.delete("/tipo-contrato/:id", permConfig, eliminarTipoContrato);
 
-// Rutas para ARL
-configuracionUsuariosRoutes.get("/arl", obtenerArls);
-configuracionUsuariosRoutes.post("/arl", crearArl);
-configuracionUsuariosRoutes.put("/arl/:id", actualizarArl);
-configuracionUsuariosRoutes.delete("/arl/:id", eliminarArl);
+configuracionUsuariosRoutes.get("/estado-civil", permConfig, obtenerEstadosCiviles);
+configuracionUsuariosRoutes.post("/estado-civil", permConfig, crearEstadoCivil);
+configuracionUsuariosRoutes.put("/estado-civil/:id", permConfig, actualizarEstadoCivil);
+configuracionUsuariosRoutes.delete("/estado-civil/:id", permConfig, eliminarEstadoCivil);
 
-// Rutas para EPS
-configuracionUsuariosRoutes.get("/eps", obtenerEpss);
-configuracionUsuariosRoutes.post("/eps", crearEps);
-configuracionUsuariosRoutes.put("/eps/:id", actualizarEps);
-configuracionUsuariosRoutes.delete("/eps/:id", eliminarEps);
+configuracionUsuariosRoutes.get("/arl", permConfig, obtenerArls);
+configuracionUsuariosRoutes.post("/arl", permConfig, crearArl);
+configuracionUsuariosRoutes.put("/arl/:id", permConfig, actualizarArl);
+configuracionUsuariosRoutes.delete("/arl/:id", permConfig, eliminarArl);
 
-// Rutas para Caja Compensación
-configuracionUsuariosRoutes.get("/caja-compensacion", obtenerCajasCompensacion);
-configuracionUsuariosRoutes.post("/caja-compensacion", crearCajaCompensacion);
-configuracionUsuariosRoutes.put("/caja-compensacion/:id", actualizarCajaCompensacion);
-configuracionUsuariosRoutes.delete("/caja-compensacion/:id", eliminarCajaCompensacion);
+configuracionUsuariosRoutes.get("/eps", permConfig, obtenerEpss);
+configuracionUsuariosRoutes.post("/eps", permConfig, crearEps);
+configuracionUsuariosRoutes.put("/eps/:id", permConfig, actualizarEps);
+configuracionUsuariosRoutes.delete("/eps/:id", permConfig, eliminarEps);
 
-// Rutas para Fondo Pensiones
-configuracionUsuariosRoutes.get("/fondo-pensiones", obtenerFondosPensiones);
-configuracionUsuariosRoutes.post("/fondo-pensiones", crearFondoPensiones);
-configuracionUsuariosRoutes.put("/fondo-pensiones/:id", actualizarFondoPensiones);
-configuracionUsuariosRoutes.delete("/fondo-pensiones/:id", eliminarFondoPensiones);
+configuracionUsuariosRoutes.get("/caja-compensacion", permConfig, obtenerCajasCompensacion);
+configuracionUsuariosRoutes.post("/caja-compensacion", permConfig, crearCajaCompensacion);
+configuracionUsuariosRoutes.put("/caja-compensacion/:id", permConfig, actualizarCajaCompensacion);
+configuracionUsuariosRoutes.delete("/caja-compensacion/:id", permConfig, eliminarCajaCompensacion);
 
-// Rutas para Roles
-configuracionUsuariosRoutes.get("/rol", obtenerRoles);
-configuracionUsuariosRoutes.post("/rol", crearRol);
-configuracionUsuariosRoutes.put("/rol/:id", actualizarRol);
-configuracionUsuariosRoutes.delete("/rol/:id", eliminarRol);
+configuracionUsuariosRoutes.get("/fondo-pensiones", permConfig, obtenerFondosPensiones);
+configuracionUsuariosRoutes.post("/fondo-pensiones", permConfig, crearFondoPensiones);
+configuracionUsuariosRoutes.put("/fondo-pensiones/:id", permConfig, actualizarFondoPensiones);
+configuracionUsuariosRoutes.delete("/fondo-pensiones/:id", permConfig, eliminarFondoPensiones);
 
-// Rutas para Tipos de Documento de Usuario
-configuracionUsuariosRoutes.get("/tipo-documento-usuario", obtenerTiposDocumentoUsuario);
-configuracionUsuariosRoutes.post("/tipo-documento-usuario", crearTipoDocumentoUsuario);
-configuracionUsuariosRoutes.put("/tipo-documento-usuario/:id", actualizarTipoDocumentoUsuario);
-configuracionUsuariosRoutes.delete("/tipo-documento-usuario/:id", eliminarTipoDocumentoUsuario);
+configuracionUsuariosRoutes.post(
+	"/rol",
+	requireAnyPermission([
+		"gestion_humana.usuarios.configuracion",
+		"gestion_humana.niveles_acceso",
+	]),
+	crearRol
+);
+configuracionUsuariosRoutes.put("/rol/:id", permConfig, actualizarRol);
+configuracionUsuariosRoutes.delete("/rol/:id", permConfig, eliminarRol);
+
+configuracionUsuariosRoutes.post("/tipo-documento-usuario", permConfig, crearTipoDocumentoUsuario);
+configuracionUsuariosRoutes.put("/tipo-documento-usuario/:id", permConfig, actualizarTipoDocumentoUsuario);
+configuracionUsuariosRoutes.delete("/tipo-documento-usuario/:id", permConfig, eliminarTipoDocumentoUsuario);
 
 module.exports = { configuracionUsuariosRoutes };
-

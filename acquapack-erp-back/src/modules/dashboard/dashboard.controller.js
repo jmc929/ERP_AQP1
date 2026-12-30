@@ -1,8 +1,10 @@
 const dashboardService = require("./dashboard.service");
+const { isSuperAdmin, resolveRequestPermissions } = require("../../common/middlewares/auth");
 const { logger } = require("../../common/logger");
 
 /**
- * Obtiene el resumen consolidado de KPIs para el Inicio del ERP
+ * Obtiene el resumen consolidado de KPIs para el Inicio del ERP,
+ * filtrando automáticamente los bloques según los permisos efectivos del rol del usuario.
  */
 async function obtenerKpis(req, res) {
 	try {
@@ -20,7 +22,19 @@ async function obtenerKpis(req, res) {
 			});
 		}
 
-		const kpis = await dashboardService.obtenerKpis(idUsuarioActual, fechaQuery);
+		let permisosSet = null;
+		if (req.user && !isSuperAdmin(req.user)) {
+			const info = await resolveRequestPermissions(req);
+			if (!info.es_super_admin) {
+				permisosSet = info.permisosSet;
+			}
+		}
+
+		const kpis = await dashboardService.obtenerKpis(
+			idUsuarioActual,
+			fechaQuery,
+			permisosSet
+		);
 		res.json({
 			success: true,
 			kpis,

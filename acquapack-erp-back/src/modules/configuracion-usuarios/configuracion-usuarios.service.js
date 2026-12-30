@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const nivelesAccesoService = require("../niveles-acceso/niveles-acceso.service");
 
 /**
  * Servicio para operaciones de configuración de usuarios
@@ -688,6 +689,7 @@ class ConfiguracionUsuariosService {
 			);
 
 			logger.info({ rolId: result.rows[0].id_rol }, "Rol creado exitosamente");
+			nivelesAccesoService.invalidarCachePermisos();
 			return result.rows[0];
 		} catch (error) {
 			logger.error({ err: error }, "Error al crear rol");
@@ -723,6 +725,7 @@ class ConfiguracionUsuariosService {
 			);
 
 			logger.info({ rolId: id }, "Rol actualizado exitosamente");
+			nivelesAccesoService.invalidarCachePermisos();
 			return result.rows[0];
 		} catch (error) {
 			logger.error({ err: error }, "Error al actualizar rol");
@@ -742,6 +745,7 @@ class ConfiguracionUsuariosService {
 			}
 
 			logger.info({ rolId: id }, "Rol eliminado exitosamente");
+			nivelesAccesoService.invalidarCachePermisos();
 			return true;
 		} catch (error) {
 			logger.error({ err: error }, "Error al eliminar rol");

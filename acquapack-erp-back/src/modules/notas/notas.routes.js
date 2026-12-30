@@ -5,17 +5,20 @@ const {
 	obtenerNotaPorId,
 	crearNota,
 	actualizarNota,
-	eliminarNota
+	eliminarNota,
 } = require("./notas.controller");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+
+const permVerNotas = requireAnyPermission(["notas.ver", "notas.gestionar"]);
+const permGestionarNotas = requirePermission("notas.gestionar");
 
 const notasRoutes = express.Router();
 
-notasRoutes.get("/", obtenerTodasLasNotas);
-notasRoutes.get("/usuario/:idUsuario", obtenerNotasPorUsuario);
-notasRoutes.get("/:id", obtenerNotaPorId);
-notasRoutes.post("/", crearNota);
-notasRoutes.put("/:id", actualizarNota);
-notasRoutes.delete("/:id", eliminarNota);
+notasRoutes.get("/", permVerNotas, obtenerTodasLasNotas);
+notasRoutes.get("/usuario/:idUsuario", permVerNotas, obtenerNotasPorUsuario);
+notasRoutes.get("/:id", permVerNotas, obtenerNotaPorId);
+notasRoutes.post("/", permGestionarNotas, crearNota);
+notasRoutes.put("/:id", permGestionarNotas, actualizarNota);
+notasRoutes.delete("/:id", permGestionarNotas, eliminarNota);
 
 module.exports = { notasRoutes };
-

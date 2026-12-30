@@ -23,6 +23,7 @@ import { Plus, Edit, Trash2, Search, ArrowLeft } from "lucide-react";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
 import UsuarioNotasCard from "@/components/UsuarioNotasCard";
+import { usePermisos } from "@/hooks/use-permisos";
 
 interface Nota {
   id_notas: number;
@@ -44,6 +45,8 @@ interface Usuario {
 
 const GestionarNotas = () => {
   const { toast } = useToast();
+  const { tienePermiso } = usePermisos();
+  const puedeGestionarNotas = tienePermiso("notas.gestionar");
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [usuarioSeleccionado, setUsuarioSeleccionado] = useState<Usuario | null>(null);
   const [mostrarDialogoUsuario, setMostrarDialogoUsuario] = useState(false);
@@ -438,13 +441,15 @@ const GestionarNotas = () => {
             </DialogHeader>
             
             <div className="space-y-4">
-              <Button
-                onClick={() => abrirDialogoNota()}
-                className="w-full"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Nueva Nota
-              </Button>
+              {puedeGestionarNotas && (
+                <Button
+                  onClick={() => abrirDialogoNota()}
+                  className="w-full"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Nueva Nota
+                </Button>
+              )}
 
               {usuarioSeleccionado.notas.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
@@ -458,25 +463,27 @@ const GestionarNotas = () => {
                       className="hover:shadow-lg transition-shadow cursor-pointer"
                       onClick={() => abrirDialogoVerNota(nota)}
                     >
-                      <CardHeader>
-                        <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => abrirDialogoNota(nota)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEliminar(nota.id_notas)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="space-y-3">
+                      {puedeGestionarNotas && (
+                        <CardHeader>
+                          <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => abrirDialogoNota(nota)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEliminar(nota.id_notas)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </CardHeader>
+                      )}
+                      <CardContent className={`space-y-3 ${!puedeGestionarNotas ? "pt-6" : ""}`}>
                         {/* Primero el título */}
                         <h3 className="text-base font-semibold text-foreground">
                           {nota.titulo}
@@ -575,15 +582,17 @@ const GestionarNotas = () => {
               >
                 Cerrar
               </Button>
-              <Button 
-                onClick={() => {
-                  setMostrarDialogoVerNota(false);
-                  abrirDialogoNota(notaParaVer);
-                }}
-              >
-                <Edit className="mr-2 h-4 w-4" />
-                Editar
-              </Button>
+              {puedeGestionarNotas && (
+                <Button 
+                  onClick={() => {
+                    setMostrarDialogoVerNota(false);
+                    abrirDialogoNota(notaParaVer);
+                  }}
+                >
+                  <Edit className="mr-2 h-4 w-4" />
+                  Editar
+                </Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>

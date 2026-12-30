@@ -52,7 +52,9 @@ import ResultadosConteo from "./pages/ResultadosConteo";
 import GestionHumanaSubmodulo from "./pages/GestionHumanaSubmodulo";
 import InventarioSubmodulo from "./pages/InventarioSubmodulo";
 import ModuloEnConstruccion from "./pages/ModuloEnConstruccion";
+import NivelesAcceso from "./pages/NivelesAcceso";
 import NotFound from "./pages/NotFound";
+import { PermisosProvider } from "./hooks/use-permisos";
 
 const queryClient = new QueryClient();
 
@@ -79,7 +81,9 @@ const App = () => {
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <PermisosProvider>
+                    <Dashboard />
+                  </PermisosProvider>
                 </ProtectedRoute>
               }
             >
@@ -119,6 +123,7 @@ const App = () => {
               <Route path="nomina/configuracion" element={<ConfiguracionNomina />} />
               <Route path="gestion-humana/usuarios" element={<GestionHumanaSubmodulo tipo="usuarios" />} />
               <Route path="gestion-humana/nomina" element={<GestionHumanaSubmodulo tipo="nomina" />} />
+              <Route path="gestion-humana/niveles-de-acceso" element={<NivelesAcceso />} />
               <Route
                 path="gestion-humana/ausentismo"
                 element={

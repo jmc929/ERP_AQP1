@@ -356,4 +356,75 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 		assert.equal(json.success, false);
 		assert.match(json.message, /Solo se permiten archivos PDF o imágenes/);
 	});
+
+	it("Niveles de Acceso: requirePermission aplica interruptores dinámicos de BD (403 si apagado, 200 si encendido)", async (t) => {
+		// Arrange: usuario con rol personalizado que solo tiene activo "cajas.ver" (sin "gestion_humana.nomina.ver")
+		const rolPersonalizadoHeaders = buildBearerHeader({
+			id: 42,
+			roles: [{ id_rol: 15, nombre_rol: "Tesorero" }],
+		});
+
+		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("__permisos_query")) {
+				return {
+					rows: [
+						{
+							__permisos_query: true,
+							roles: [{ id_rol: 15, nombre_rol: "Tesorero" }],
+							codigos: ["cajas", "cajas.ver"],
+						},
+					],
+				};
+			}
+			if (sql.includes("FROM public.cajas")) {
+				return { rows: [{ id_caja: 1, nombre: "Caja Principal", saldo_actual: "500000" }] };
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		const misPermisosRes = await client.request("GET", "/api/niveles-acceso/mis-permisos", {
+			headers: rolPersonalizadoHeaders,
+		});
+		const cajasRes = await client.request("GET", "/api/cajas", {
+			headers: rolPersonalizadoHeaders,
+		});
+		const nominaBloqueadaRes = await client.request("GET", "/api/nomina", {
+			headers: rolPersonalizadoHeaders,
+		});
+		const matrizBloqueadaRes = await client.request("GET", "/api/niveles-acceso", {
+			headers: rolPersonalizadoHeaders,
+		});
+
+		// Assert
+		assert.equal(misPermisosRes.status, 200);
+		assert.deepEqual(misPermisosRes.body.permisos, ["cajas", "cajas.ver"]);
+		assert.equal(cajasRes.status, 200);
+		assert.equal(nominaBloqueadaRes.status, 403);
+		assert.equal(matrizBloqueadaRes.status, 403);
+	});
+
+	it("GET /api/niveles-acceso devuelve árbol de 64 permisos y roles detallados a Super Administrador", async (t) => {
+		// Arrange
+		const superHeaders = buildBearerHeader({ id: 1 });
+		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("FROM public.rol")) {
+				return { rows: [{ id_rol: 1, nombre: "Super Administrador" }] };
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		const res = await client.request("GET", "/api/niveles-acceso", {
+			headers: superHeaders,
+		});
+
+		// Assert
+		assert.equal(res.status, 200);
+		assert.equal(res.body.success, true);
+		assert.equal(res.body.total_permisos_catalogo, 64);
+		assert.equal(res.body.arbol.length, 10);
+		assert.equal(res.body.roles.length, 1);
+		assert.equal(res.body.roles[0].es_super_admin, true);
+	});
 });

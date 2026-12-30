@@ -355,4 +355,50 @@ describe("DashboardService - obtenerKpis", () => {
 		assert.equal(kpis.produccion.por_turno["2"].kilos_hoy, 520);
 		assert.equal(kpis.produccion.ultimos_7_dias[6].fecha, "2026-12-20");
 	});
+
+	it("omite consultas SQL y devuelve null en bloques no autorizados cuando recibe permisosSet restringido", async (t) => {
+		// Arrange
+		let consultoNomina = false;
+		let consultoVentas = false;
+		let consultoAlertas = false;
+
+		t.mock.method(produccionService, "determinarTurnoPorHora", async () => {
+			throw new Error("No debería consultar turno si no tiene producción ni paros");
+		});
+		t.mock.method(usuariosService, "obtenerAlertasUsuarios", async () => {
+			consultoAlertas = true;
+			return [];
+		});
+
+		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("FROM public.nomina")) consultoNomina = true;
+			if (sql.includes("FROM public.salidas")) consultoVentas = true;
+			if (sql.includes("FROM public.cajas c")) {
+				return { rows: [{ cantidad_activas: "2", saldo_total: "3500000" }] };
+			}
+			return { rows: [] };
+		});
+
+		const permisosTesoreria = new Set(["inicio", "cajas", "cajas.ver"]);
+
+		// Act
+		const kpis = await dashboardService.obtenerKpis(12, null, permisosTesoreria);
+
+		// Assert
+		assert.equal(consultoNomina, false);
+		assert.equal(consultoVentas, false);
+		assert.equal(consultoAlertas, false);
+		assert.equal(kpis.produccion, null);
+		assert.equal(kpis.usuarios, null);
+		assert.equal(kpis.nomina, null);
+		assert.equal(kpis.comercial, null);
+		assert.equal(kpis.tareas, null);
+		assert.equal(kpis.inventario, null);
+		assert.deepEqual(kpis.cajas, {
+			cantidad_activas: 2,
+			saldo_total: 3500000,
+		});
+		assert.equal(kpis.bloques_autorizados.cajas, true);
+		assert.equal(kpis.bloques_autorizados.nomina, false);
+	});
 });

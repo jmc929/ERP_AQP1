@@ -14,31 +14,55 @@ const {
 	actualizarProduccion,
 	crearParo,
 	obtenerParosFiltrados,
-	obtenerInformeProduccion
+	obtenerInformeProduccion,
 } = require("./produccion.controller");
 
-const { denyOperarioOnly } = require("../../common/middlewares/auth");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+
+const PERMISOS_CUALQUIERA_PRODUCCION = [
+	"produccion",
+	"produccion.agregar",
+	"produccion.paro_maquina",
+	"produccion.ver",
+	"produccion.informes",
+	"produccion.ver_paros",
+	"produccion.corregir",
+	"produccion.configuracion",
+];
 
 const produccionRoutes = express.Router();
 
-// Catálogos y registro operativo (permitidos también para operarios de planta)
-produccionRoutes.get("/turnos", obtenerTurnos);
-produccionRoutes.get("/turno-actual", determinarTurno);
-produccionRoutes.get("/medidas", obtenerMedidas);
-produccionRoutes.get("/maquinas", obtenerMaquinas);
-produccionRoutes.get("/productos", obtenerProductos);
-produccionRoutes.get("/usuarios", obtenerUsuarios);
-produccionRoutes.get("/catalogos", obtenerCatalogos);
-produccionRoutes.post("/", crearProduccion);
-produccionRoutes.post("/paros", crearParo);
+// Catálogos operativos (accesibles con cualquier permiso del módulo de producción)
+produccionRoutes.get("/turnos", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), obtenerTurnos);
+produccionRoutes.get("/turno-actual", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), determinarTurno);
+produccionRoutes.get("/medidas", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), obtenerMedidas);
+produccionRoutes.get("/maquinas", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), obtenerMaquinas);
+produccionRoutes.get("/productos", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), obtenerProductos);
+produccionRoutes.get("/usuarios", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), obtenerUsuarios);
+produccionRoutes.get("/catalogos", requireAnyPermission(PERMISOS_CUALQUIERA_PRODUCCION), obtenerCatalogos);
 
-// Supervisión, informes y corrección (solo roles administrativos)
-produccionRoutes.get("/paros", denyOperarioOnly, obtenerParosFiltrados);
-produccionRoutes.get("/informes", denyOperarioOnly, obtenerInformeProduccion);
-produccionRoutes.get("/filtradas", denyOperarioOnly, obtenerProduccionesFiltradas);
-produccionRoutes.get("/", denyOperarioOnly, obtenerProducciones);
-produccionRoutes.get("/:id", denyOperarioOnly, obtenerProduccionPorId);
-produccionRoutes.put("/:id", denyOperarioOnly, actualizarProduccion);
+// Registro operativo en planta
+produccionRoutes.post("/", requirePermission("produccion.agregar"), crearProduccion);
+produccionRoutes.post("/paros", requirePermission("produccion.paro_maquina"), crearParo);
+
+// Supervisión, informes y corrección
+produccionRoutes.get("/paros", requirePermission("produccion.ver_paros"), obtenerParosFiltrados);
+produccionRoutes.get("/informes", requirePermission("produccion.informes"), obtenerInformeProduccion);
+produccionRoutes.get(
+	"/filtradas",
+	requireAnyPermission(["produccion.ver", "produccion.corregir"]),
+	obtenerProduccionesFiltradas
+);
+produccionRoutes.get(
+	"/",
+	requireAnyPermission(["produccion.ver", "produccion.corregir"]),
+	obtenerProducciones
+);
+produccionRoutes.get(
+	"/:id",
+	requireAnyPermission(["produccion.ver", "produccion.corregir"]),
+	obtenerProduccionPorId
+);
+produccionRoutes.put("/:id", requirePermission("produccion.corregir"), actualizarProduccion);
 
 module.exports = { produccionRoutes };
-

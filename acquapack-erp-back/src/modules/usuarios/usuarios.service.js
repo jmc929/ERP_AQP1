@@ -2,6 +2,7 @@ const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
 const { hashPassword } = require("../../common/security/password");
 const usuariosDocumentosService = require("./usuarios-documentos.service");
+const nivelesAccesoService = require("../niveles-acceso/niveles-acceso.service");
 
 /**
  * Servicio para operaciones relacionadas con usuarios
@@ -121,6 +122,7 @@ class UsuariosService {
 			}
 
 			await client.query("COMMIT");
+			nivelesAccesoService.invalidarCachePermisos();
 
 			logger.info({ 
 				usuarioId: usuarioCreado.id_usuarios, 
@@ -342,6 +344,7 @@ class UsuariosService {
 			}
 
 			logger.info({ idUsuario, idEstado, esActivo }, "Estado de usuario actualizado");
+			nivelesAccesoService.invalidarCachePermisos();
 
 			return result.rows[0];
 		} catch (error) {
@@ -464,6 +467,7 @@ class UsuariosService {
 			}
 
 			await client.query("COMMIT");
+			nivelesAccesoService.invalidarCachePermisos();
 
 			logger.info({ 
 				usuarioId: idUsuario, 

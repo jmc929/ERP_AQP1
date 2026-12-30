@@ -16,7 +16,7 @@ import PageTitle from "@/components/PageTitle";
 import FormCard from "@/components/FormCard";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/api";
-import { getStoredUser, isSuperAdminUser } from "@/lib/auth";
+import { usePermisos } from "@/hooks/use-permisos";
 
 interface Catalogos {
   tiposIdentificacion: Array<{ id_tipo_identificacion: number; nombre: string }>;
@@ -34,6 +34,9 @@ const EditarUsuarios = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { tienePermiso } = usePermisos();
+  const puedeEditarUsuarios = tienePermiso("gestion_humana.usuarios.editar");
+  const puedeVerExpediente = tienePermiso("gestion_humana.usuarios.expediente");
   const [loading, setLoading] = useState(false);
   const [cargandoUsuario, setCargandoUsuario] = useState(true);
   const [catalogos, setCatalogos] = useState<Catalogos | null>(null);
@@ -74,21 +77,21 @@ const EditarUsuarios = () => {
   const [rolesSeleccionados, setRolesSeleccionados] = useState<string[]>([]);
   const [idEstado, setIdEstado] = useState("");
 
-  // Guard de rol: solo Super Administrador puede editar usuarios
+  // Guard de permiso: requiere permiso de edición de usuarios (o Super Administrador)
   useEffect(() => {
-    if (!isSuperAdminUser(getStoredUser())) {
+    if (!puedeEditarUsuarios) {
       toast({
         title: "Acceso denegado",
-        description: "Solo un Super Administrador puede editar usuarios",
+        description: "No tienes permiso para editar usuarios",
         variant: "destructive",
       });
       navigate("/dashboard/usuarios/ver-usuarios", { replace: true });
     }
-  }, [navigate, toast]);
+  }, [puedeEditarUsuarios, navigate, toast]);
 
   // Cargar catálogos y usuario
   useEffect(() => {
-    if (!isSuperAdminUser(getStoredUser())) {
+    if (!puedeEditarUsuarios) {
       return;
     }
     const cargarDatos = async () => {
@@ -566,14 +569,18 @@ const EditarUsuarios = () => {
 
         {/* Botones de acción */}
         <div className="flex flex-wrap justify-between gap-4">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => navigate(`/dashboard/usuarios/expediente/${id}`)}
-            disabled={loading}
-          >
-            Abrir Expediente Documental
-          </Button>
+          {puedeVerExpediente ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => navigate(`/dashboard/usuarios/expediente/${id}`)}
+              disabled={loading}
+            >
+              Abrir Expediente Documental
+            </Button>
+          ) : (
+            <div />
+          )}
           <div className="flex gap-4">
             <Button 
               type="button" 

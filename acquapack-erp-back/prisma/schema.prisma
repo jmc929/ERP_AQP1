@@ -500,9 +500,10 @@ model retefuente {
 }
 
 model rol {
-  id_rol         Int              @id @default(autoincrement())
-  nombre         String?          @db.VarChar(150)
-  usuarios_x_rol usuarios_x_rol[]
+  id_rol           Int                @id @default(autoincrement())
+  nombre           String?            @db.VarChar(150)
+  usuarios_x_rol   usuarios_x_rol[]
+  tbl_rol_permisos tbl_rol_permisos[]
 }
 
 model salidas {
@@ -815,5 +816,35 @@ model tbl_conteo_movimientos {
   @@index([id_conteo_producto], map: "idx_conteo_mov_producto")
   @@index([id_usuario], map: "idx_conteo_mov_usuario")
   @@index([fecha_hora], map: "idx_conteo_mov_fecha")
+}
+
+model tbl_permisos {
+  id_permiso       Int                @id @default(autoincrement())
+  codigo           String             @unique @db.VarChar(120)
+  codigo_padre     String?            @db.VarChar(120)
+  nivel            Int                @default(1)
+  nombre           String             @db.VarChar(160)
+  descripcion      String?            @db.VarChar(300)
+  ruta             String?            @db.VarChar(200)
+  orden            Int                @default(0)
+  activo           Boolean            @default(true)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  tbl_rol_permisos tbl_rol_permisos[]
+
+  @@index([codigo_padre], map: "idx_permisos_codigo_padre")
+  @@index([orden], map: "idx_permisos_orden")
+}
+
+model tbl_rol_permisos {
+  id_rol_permiso Int          @id @default(autoincrement())
+  id_rol         Int
+  id_permiso     Int
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  rol            rol          @relation(fields: [id_rol], references: [id_rol], onDelete: Cascade, onUpdate: NoAction, map: "fk_rol_permisos_rol")
+  permiso        tbl_permisos @relation(fields: [id_permiso], references: [id_permiso], onDelete: Cascade, onUpdate: NoAction, map: "fk_rol_permisos_permiso")
+
+  @@unique([id_rol, id_permiso], map: "uq_rol_permiso")
+  @@index([id_rol], map: "idx_rol_permisos_rol")
+  @@index([id_permiso], map: "idx_rol_permisos_permiso")
 }
 

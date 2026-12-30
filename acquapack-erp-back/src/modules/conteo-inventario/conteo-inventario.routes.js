@@ -15,12 +15,12 @@ const {
 	exportarExcelResultados,
 	exportarExcelFormatoImportacion,
 } = require("./conteo-inventario.controller");
-const { denyOperarioOnly } = require("../../common/middlewares/auth");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
 
 const uploadExcel = multer({
 	storage: multer.memoryStorage(),
 	limits: { fileSize: 10 * 1024 * 1024 },
-	fileFilter: (req, file, cb) => {
+	fileFilter: (_req, file, cb) => {
 		const nombre = String(file?.originalname || "").toLowerCase();
 		if (nombre.endsWith(".xlsx") || nombre.endsWith(".csv") || nombre.endsWith(".txt")) {
 			return cb(null, true);
@@ -33,20 +33,44 @@ const uploadExcel = multer({
 
 const conteoInventarioRoutes = express.Router();
 
-// Rutas accesibles para operarios y administradores (JWT ya verificado en routes/index.js)
+// Configuración consultable por sesión autenticada (usado por Dashboard y pantallas de conteo)
 conteoInventarioRoutes.get("/config", obtenerConfig);
-conteoInventarioRoutes.get("/productos", buscarProductos);
+conteoInventarioRoutes.get(
+	"/productos",
+	requireAnyPermission([
+		"inventario.conteo.contar",
+		"inventario.conteo.corregir",
+		"inventario.conteo.resultados",
+	]),
+	buscarProductos
+);
 // Permite operarios únicamente cuando config.permitir_agregar_operarios = true
-conteoInventarioRoutes.post("/productos", agregarProducto);
-conteoInventarioRoutes.post("/contar", registrarConteo);
+conteoInventarioRoutes.post(
+	"/productos",
+	requireAnyPermission(["inventario.conteo.contar", "inventario.conteo.resultados"]),
+	agregarProducto
+);
+conteoInventarioRoutes.post(
+	"/contar",
+	requirePermission("inventario.conteo.contar"),
+	registrarConteo
+);
 // Permite operarios únicamente cuando config.permitir_correccion_operarios = true
-conteoInventarioRoutes.post("/corregir", registrarCorreccion);
+conteoInventarioRoutes.post(
+	"/corregir",
+	requirePermission("inventario.conteo.corregir"),
+	registrarCorreccion
+);
 
-// Rutas exclusivas de administración
-conteoInventarioRoutes.put("/config", denyOperarioOnly, actualizarConfig);
+// Rutas de supervisión, consolidado y Excel del conteo
+conteoInventarioRoutes.put(
+	"/config",
+	requirePermission("inventario.conteo.resultados"),
+	actualizarConfig
+);
 conteoInventarioRoutes.post(
 	"/importar-excel",
-	denyOperarioOnly,
+	requirePermission("inventario.conteo.resultados"),
 	(req, res, next) => {
 		uploadExcel.single("archivo")(req, res, (err) => {
 			if (err) {
@@ -60,15 +84,35 @@ conteoInventarioRoutes.post(
 	},
 	importarExcel
 );
-conteoInventarioRoutes.get("/plantilla-excel", denyOperarioOnly, descargarPlantillaExcel);
-conteoInventarioRoutes.get("/resumen", denyOperarioOnly, obtenerResumen);
-conteoInventarioRoutes.get("/movimientos", denyOperarioOnly, obtenerMovimientos);
-conteoInventarioRoutes.get("/exportar-excel", denyOperarioOnly, exportarExcelResultados);
+conteoInventarioRoutes.get(
+	"/plantilla-excel",
+	requirePermission("inventario.conteo.resultados"),
+	descargarPlantillaExcel
+);
+conteoInventarioRoutes.get(
+	"/resumen",
+	requirePermission("inventario.conteo.resultados"),
+	obtenerResumen
+);
+conteoInventarioRoutes.get(
+	"/movimientos",
+	requirePermission("inventario.conteo.resultados"),
+	obtenerMovimientos
+);
+conteoInventarioRoutes.get(
+	"/exportar-excel",
+	requirePermission("inventario.conteo.resultados"),
+	exportarExcelResultados
+);
 conteoInventarioRoutes.get(
 	"/exportar-formato-importacion",
-	denyOperarioOnly,
+	requirePermission("inventario.conteo.resultados"),
 	exportarExcelFormatoImportacion
 );
-conteoInventarioRoutes.delete("/reiniciar", denyOperarioOnly, reiniciarConteo);
+conteoInventarioRoutes.delete(
+	"/reiniciar",
+	requirePermission("inventario.conteo.resultados"),
+	reiniciarConteo
+);
 
 module.exports = { conteoInventarioRoutes };

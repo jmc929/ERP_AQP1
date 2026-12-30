@@ -3,6 +3,12 @@ const { env } = require("../../config/env");
 const { logger } = require("../../common/logger");
 const { hashPassword, verifyPassword } = require("../../common/security/password");
 const { signToken } = require("../../common/security/jwt");
+const nivelesAccesoService = require("../niveles-acceso/niveles-acceso.service");
+const {
+	TODOS_LOS_CODIGOS_PERMISOS,
+	normalizarCodigosPermisos,
+	esNombreRolSuperAdmin,
+} = require("../niveles-acceso/permisos.catalogo");
 
 function esUsuarioActivo(usuario) {
 	if (usuario.estado_nombre !== undefined && usuario.estado_nombre !== null) {
@@ -42,7 +48,18 @@ async function login(req, res) {
 						)
 					) FILTER (WHERE r.id_rol IS NOT NULL),
 					'[]'::json
-				) as roles
+				) as roles,
+				true as __has_permisos_col,
+				COALESCE(
+					(
+						SELECT ARRAY_AGG(DISTINCT p.codigo)
+						FROM public.usuarios_x_rol uxr_p
+						JOIN public.tbl_rol_permisos rp ON rp.id_rol = uxr_p.id_rol
+						JOIN public.tbl_permisos p ON p.id_permiso = rp.id_permiso AND p.activo = true
+						WHERE uxr_p.id_usuarios = u.id_usuarios
+					),
+					ARRAY[]::varchar[]
+				) as permisos_codigos
 			FROM usuarios u
 			LEFT JOIN public.estado e ON u.id_estado = e.id_estado
 			LEFT JOIN usuarios_x_rol uxr ON u.id_usuarios = uxr.id_usuarios
@@ -95,6 +112,20 @@ async function login(req, res) {
 		}
 
 		const roles = typeof fila.roles === "string" ? JSON.parse(fila.roles) : (fila.roles || []);
+		const esSuperAdmin = roles.some((r) =>
+			esNombreRolSuperAdmin(r?.nombre_rol || r?.nombre)
+		);
+
+		let permisos;
+		if (esSuperAdmin) {
+			permisos = [...TODOS_LOS_CODIGOS_PERMISOS];
+		} else if (fila.__has_permisos_col === true) {
+			permisos = normalizarCodigosPermisos(
+				Array.isArray(fila.permisos_codigos) ? fila.permisos_codigos : []
+			);
+		} else {
+			permisos = nivelesAccesoService.obtenerPermisosFallbackPorRoles(roles).permisos;
+		}
 
 		const usuario = {
 			id_usuarios: fila.id_usuarios,
@@ -104,6 +135,8 @@ async function login(req, res) {
 			correo_electronico: fila.correo_electronico,
 			id_estado: fila.id_estado,
 			roles,
+			es_super_admin: esSuperAdmin,
+			permisos,
 		};
 
 		const token = signToken(

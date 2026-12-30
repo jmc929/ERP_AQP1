@@ -17,6 +17,8 @@ export interface StoredUsuario {
   correo_electronico?: string;
   id_estado?: number;
   roles?: StoredRol[];
+  es_super_admin?: boolean;
+  permisos?: string[];
 }
 
 export function getAuthToken(): string | null {
@@ -38,6 +40,22 @@ export function setAuthSession(token: string, usuario: StoredUsuario): void {
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(usuario));
 }
 
+export function updateStoredUserPermisos(
+  permisos: string[],
+  roles?: StoredRol[],
+  esSuperAdmin?: boolean
+): void {
+  const current = getStoredUser();
+  if (!current) return;
+  const updated: StoredUsuario = {
+    ...current,
+    permisos,
+    ...(Array.isArray(roles) ? { roles } : {}),
+    ...(typeof esSuperAdmin === "boolean" ? { es_super_admin: esSuperAdmin } : {}),
+  };
+  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
+}
+
 export function clearAuthSession(): void {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(USER_STORAGE_KEY);
@@ -47,7 +65,10 @@ export function hasValidSession(): boolean {
   return Boolean(getAuthToken() && getStoredUser());
 }
 
-export function isSuperAdminUser(usuario: StoredUsuario | null): boolean {
+export function isSuperAdminUser(usuario?: StoredUsuario | null): boolean {
+  if (usuario?.es_super_admin === true) {
+    return true;
+  }
   const roles = Array.isArray(usuario?.roles) ? usuario.roles : [];
   return roles.some((rol) => {
     const nombre = String(rol?.nombre_rol || rol?.nombre || "").toLowerCase().trim();

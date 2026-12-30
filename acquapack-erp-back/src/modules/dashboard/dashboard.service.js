@@ -51,14 +51,41 @@ function esFechaISOValida(valor) {
  */
 class DashboardService {
 	/**
-	 * Obtiene todos los KPIs operativos, comerciales y de gestión humana en una sola consulta paralela
+	 * Obtiene todos los KPIs operativos, comerciales y de gestión humana en una sola consulta paralela.
+	 * Si se proporciona `permisosSet` (usuario no Super Admin), omite la consulta SQL y devuelve `null`
+	 * en los bloques para los cuales el usuario no tiene permiso.
 	 * @param {number|null} idUsuarioActual - ID del usuario autenticado
 	 * @param {string|null} fechaFiltro - Fecha operativa opcional (YYYY-MM-DD) seleccionada en el calendario
+	 * @param {Set<string>|null} permisosSet - Conjunto de permisos activos del usuario (null = acceso total)
 	 * @returns {Promise<Object>}
 	 */
-	async obtenerKpis(idUsuarioActual = null, fechaFiltro = null) {
+	async obtenerKpis(idUsuarioActual = null, fechaFiltro = null, permisosSet = null) {
+		const tienePermiso = (...codigos) =>
+			!permisosSet || codigos.some((c) => permisosSet.has(c));
+
+		const bloquesAutorizados = {
+			produccion: tienePermiso("produccion.ver", "produccion.informes", "produccion.corregir"),
+			paros: tienePermiso("produccion.ver_paros"),
+			usuarios: tienePermiso("gestion_humana.usuarios.ver", "gestion_humana.usuarios.expediente"),
+			tareas: tienePermiso("gestion_tareas.ver", "gestion_tareas.gestionar"),
+			nomina: tienePermiso("gestion_humana.nomina.ver"),
+			ventas: tienePermiso("ventas.ver_ventas"),
+			compras: tienePermiso("compras.ver_factura"),
+			cajas: tienePermiso("cajas.ver"),
+			inventario: tienePermiso(
+				"inventario.productos.catalogo",
+				"inventario.bodegas.ver_inventario",
+				"inventario.costos"
+			),
+		};
+
+		const consultarTurnoYCalendario =
+			bloquesAutorizados.produccion || bloquesAutorizados.paros;
+
 		const fechaCalendarioHoy = obtenerFechaColombiaISO();
-		const turnoActual = await produccionService.determinarTurnoPorHora().catch(() => null);
+		const turnoActual = consultarTurnoYCalendario
+			? await produccionService.determinarTurnoPorHora().catch(() => null)
+			: null;
 		const fechaTurnoRealHoy = turnoActual?.fecha_turno || fechaCalendarioHoy;
 		const tieneFechaFiltro = esFechaISOValida(fechaFiltro);
 		const fechaTurnoHoy = tieneFechaFiltro ? fechaFiltro : fechaTurnoRealHoy;
@@ -72,6 +99,7 @@ class DashboardService {
 		const hace6Dias = restarDiasISO(fechaTurnoHoy, 6);
 		const hace7Dias = restarDiasISO(fechaTurnoHoy, 7);
 		const fechaDesdeProd = ayerTurno < inicioMes ? ayerTurno : inicioMes;
+		const emptyRes = Promise.resolve({ rows: [] });
 
 		const [
 			turnosRes,
@@ -92,16 +120,21 @@ class DashboardService {
 			stockBajoRes,
 		] = await Promise.all([
 			// 0. Catálogo de turnos configurados
-			pool.query(
-				`
+			consultarTurnoYCalendario
+				? pool
+						.query(
+							`
 				SELECT id_turno, nombre, horario
 				FROM public.turno
 				ORDER BY id_turno ASC
 				`
-			).catch(() => ({ rows: [] })),
+						)
+						.catch(() => ({ rows: [] }))
+				: emptyRes,
 			// 1. Producción del día consultado (fecha_turno) y mes correspondiente
-			pool.query(
-				`
+			bloquesAutorizados.produccion
+				? pool.query(
+						`
 				SELECT
 					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
@@ -113,12 +146,14 @@ class DashboardService {
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
 				WHERE p.fecha_turno >= $2::date AND p.fecha_turno < $3::date
 				`,
-				[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
-			),
+						[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 2. Producción por tipo de máquina (mes correspondiente y día consultado)
-			pool.query(
-				`
+			bloquesAutorizados.produccion
+				? pool.query(
+						`
 				SELECT
 					tm.id_tipo_maquina,
 					tm.nombre AS tipo_maquina,
@@ -138,12 +173,14 @@ class DashboardService {
 				GROUP BY tm.id_tipo_maquina, tm.nombre
 				ORDER BY kilos_mes DESC, metros_mes DESC, tm.nombre ASC
 				`,
-				[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
-			),
+						[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 2b. Producción por máquina individual (mes correspondiente y día consultado)
-			pool.query(
-				`
+			bloquesAutorizados.produccion
+				? pool.query(
+						`
 				SELECT
 					m.id_maquina,
 					m.nombre AS maquina,
@@ -165,12 +202,14 @@ class DashboardService {
 				GROUP BY m.id_maquina, m.nombre, m.id_tipo_maquina, tm.nombre
 				ORDER BY tm.nombre ASC NULLS LAST, m.nombre ASC
 				`,
-				[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
-			),
+						[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 2c. Producción desglosada por turno y máquina (día consultado, día previo y mes)
-			pool.query(
-				`
+			bloquesAutorizados.produccion
+				? pool.query(
+						`
 				SELECT
 					p.id_turno,
 					p.id_maquina,
@@ -190,12 +229,14 @@ class DashboardService {
 				WHERE p.fecha_turno >= $4::date AND p.fecha_turno < $5::date
 				GROUP BY p.id_turno, m.id_tipo_maquina, p.id_maquina
 				`,
-				[fechaTurnoHoy, ayerTurno, inicioMes, fechaDesdeProd, inicioSiguienteMes]
-			),
+						[fechaTurnoHoy, ayerTurno, inicioMes, fechaDesdeProd, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 3. Tendencia de producción últimos 7 días operativos
-			pool.query(
-				`
+			bloquesAutorizados.produccion
+				? pool.query(
+						`
 				SELECT
 					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') AS fecha,
 					COUNT(DISTINCT p.id_produccion) AS registros,
@@ -207,12 +248,14 @@ class DashboardService {
 				GROUP BY p.fecha_turno
 				ORDER BY p.fecha_turno ASC
 				`,
-				[hace6Dias, fechaTurnoHoy]
-			),
+						[hace6Dias, fechaTurnoHoy]
+					)
+				: emptyRes,
 
 			// 3b. Detalle diario últimos días por turno, máquina y tipo de máquina
-			pool.query(
-				`
+			bloquesAutorizados.produccion
+				? pool.query(
+						`
 				SELECT
 					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') AS fecha,
 					p.id_turno,
@@ -228,12 +271,15 @@ class DashboardService {
 				GROUP BY p.id_turno, p.id_maquina, m.id_tipo_maquina, p.fecha_turno
 				ORDER BY p.fecha_turno ASC, p.id_maquina ASC
 				`,
-				[hace7Dias, fechaTurnoHoy]
-			),
+						[hace7Dias, fechaTurnoHoy]
+					)
+				: emptyRes,
 
 			// 4. Paros de máquina del día consultado, por turno (regla Colombia 06:15–18:14 / 18:15–06:14) y mes
-			pool.query(
-				`
+			bloquesAutorizados.paros
+				? pool
+						.query(
+							`
 				SELECT
 					COUNT(*) FILTER (WHERE fecha_paro = $1::date) AS paros_hoy,
 					COUNT(*) FILTER (WHERE fecha_paro >= $2::date AND fecha_paro < $6::date) AS paros_mes,
@@ -260,25 +306,32 @@ class DashboardService {
 				FROM public.tbl_paros
 				WHERE fecha_paro >= $3::date AND fecha_paro <= ($6::date + INTERVAL '1 day')::date
 				`,
-				[fechaParoDiaRef, inicioMes, fechaDesdeProd, fechaTurnoHoy, ayerTurno, inicioSiguienteMes]
-			).catch(() => ({ rows: [{ paros_hoy: 0, paros_mes: 0 }] })),
+							[fechaParoDiaRef, inicioMes, fechaDesdeProd, fechaTurnoHoy, ayerTurno, inicioSiguienteMes]
+						)
+						.catch(() => ({ rows: [{ paros_hoy: 0, paros_mes: 0 }] }))
+				: emptyRes,
 
 			// 5. Usuarios activos
-			pool.query(
-				`
+			bloquesAutorizados.usuarios
+				? pool.query(
+						`
 				SELECT COUNT(*) AS total_activos
 				FROM public.usuarios u
 				LEFT JOIN public.estado e ON u.id_estado = e.id_estado
 				WHERE e.nombre ILIKE '%activo%' OR u.id_estado = 1
 				`
-			),
+					)
+				: emptyRes,
 
 			// 6. Alertas documentales de usuarios (reutiliza servicio oficial)
-			usuariosService.obtenerAlertasUsuarios().catch(() => []),
+			bloquesAutorizados.usuarios
+				? usuariosService.obtenerAlertasUsuarios().catch(() => [])
+				: Promise.resolve([]),
 
 			// 7. Tareas (pendientes, en proceso, terminadas y del usuario actual)
-			pool.query(
-				`
+			bloquesAutorizados.tareas
+				? pool.query(
+						`
 				SELECT
 					COUNT(*) FILTER (WHERE id_estado = 21) AS pendientes,
 					COUNT(*) FILTER (WHERE id_estado = 22) AS en_proceso,
@@ -286,48 +339,56 @@ class DashboardService {
 					COUNT(*) FILTER (WHERE id_estado IN (21, 22) AND id_usuarios = $1) AS mis_activas
 				FROM public.tareas
 				`,
-				[idUsuarioActual || -1]
-			),
+						[idUsuarioActual || -1]
+					)
+				: emptyRes,
 
 			// 8. Nóminas del mes correspondiente
-			pool.query(
-				`
+			bloquesAutorizados.nomina
+				? pool.query(
+						`
 				SELECT
 					COUNT(*) AS cantidad_mes,
 					COALESCE(SUM(total_pagar), 0) AS total_pagado_mes
 				FROM public.nomina
 				WHERE fecha_nomina >= $1::date AND fecha_nomina < $2::date
 				`,
-				[inicioMes, inicioSiguienteMes]
-			),
+						[inicioMes, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 9. Ventas / salidas del mes correspondiente
-			pool.query(
-				`
+			bloquesAutorizados.ventas
+				? pool.query(
+						`
 				SELECT
 					COUNT(*) AS cantidad_mes,
 					COALESCE(SUM(total_factura), 0) AS total_mes
 				FROM public.salidas
 				WHERE fecha_creacion >= $1::date AND fecha_creacion < $2::date
 				`,
-				[inicioMes, inicioSiguienteMes]
-			),
+						[inicioMes, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 10. Compras / facturas del mes correspondiente
-			pool.query(
-				`
+			bloquesAutorizados.compras
+				? pool.query(
+						`
 				SELECT
 					COUNT(*) AS cantidad_mes,
 					COALESCE(SUM(total_factura), 0) AS total_mes
 				FROM public.facturas
 				WHERE fecha_creacion >= $1::date AND fecha_creacion < $2::date
 				`,
-				[inicioMes, inicioSiguienteMes]
-			),
+						[inicioMes, inicioSiguienteMes]
+					)
+				: emptyRes,
 
 			// 11. Saldo total en cajas activas
-			pool.query(
-				`
+			bloquesAutorizados.cajas
+				? pool.query(
+						`
 				SELECT
 					COUNT(*) AS cantidad_activas,
 					COALESCE(SUM(c.saldo_actual), 0) AS saldo_total
@@ -335,11 +396,13 @@ class DashboardService {
 				LEFT JOIN public.estado e ON c.id_estado = e.id_estado
 				WHERE e.nombre ILIKE '%activo%' OR c.id_estado = 1
 				`
-			),
+					)
+				: emptyRes,
 
 			// 12. Productos activos y alertas de stock bajo
-			pool.query(
-				`
+			bloquesAutorizados.inventario
+				? pool.query(
+						`
 				SELECT
 					COUNT(*) AS total_activos,
 					COUNT(*) FILTER (
@@ -350,7 +413,8 @@ class DashboardService {
 				LEFT JOIN public.estado e ON p.id_estado = e.id_estado
 				WHERE e.nombre ILIKE '%activo%' OR p.id_estado IN (1, 2)
 				`
-			),
+					)
+				: emptyRes,
 		]);
 
 		// Construir serie completa de los últimos 7 días (sin huecos en días sin producción)
@@ -673,6 +737,7 @@ class DashboardService {
 			fecha_consultada: fechaTurnoHoy,
 			es_fecha_personalizada: esFechaPersonalizada,
 			inicio_mes: inicioMes,
+			bloques_autorizados: bloquesAutorizados,
 			turno_actual: turnoActual
 				? {
 						id_turno: turnoActual.id_turno,
@@ -682,56 +747,101 @@ class DashboardService {
 					}
 				: null,
 			turnos_disponibles: turnosDisponibles,
-			produccion: {
-				registros_hoy: Number(prodRow.registros_hoy) || 0,
-				kilos_hoy: redondear2(parseFloat(prodRow.kilos_hoy)),
-				metros_hoy: redondear2(parseFloat(prodRow.metros_hoy)),
-				registros_mes: Number(prodRow.registros_mes) || 0,
-				kilos_mes: redondear2(parseFloat(prodRow.kilos_mes)),
-				metros_mes: redondear2(parseFloat(prodRow.metros_mes)),
-				paros_hoy: Number(parosRow.paros_hoy) || 0,
-				paros_mes: Number(parosRow.paros_mes) || 0,
-				por_tipo_maquina: tiposCatalogo,
-				por_maquina: maquinasCatalogo,
-				ultimos_7_dias: ultimos7Dias,
-				ultimos_7_dias_detalle: todosDetallesDias.filter(
-					(d) => d.fecha >= hace6Dias && d.fecha <= fechaTurnoHoy
-				),
-				por_turno: vistasPorTurno,
-			},
-			usuarios: {
-				total_activos: Number(usuariosRow.total_activos) || 0,
-				con_alertas: alertasLista.length,
-				alertas_alta: alertasAlta,
-				alertas_media: alertasMedia,
-				alertas: alertasLista,
-			},
-			tareas: {
-				pendientes: Number(tareasRow.pendientes) || 0,
-				en_proceso: Number(tareasRow.en_proceso) || 0,
-				terminadas: Number(tareasRow.terminadas) || 0,
-				activas_total:
-					(Number(tareasRow.pendientes) || 0) + (Number(tareasRow.en_proceso) || 0),
-				mis_activas: Number(tareasRow.mis_activas) || 0,
-			},
-			nomina: {
-				cantidad_mes: Number(nominaRow.cantidad_mes) || 0,
-				total_pagado_mes: Math.round((parseFloat(nominaRow.total_pagado_mes) || 0) * 100) / 100,
-			},
-			comercial: {
-				ventas_cantidad_mes: Number(ventasRow.cantidad_mes) || 0,
-				ventas_total_mes: Math.round((parseFloat(ventasRow.total_mes) || 0) * 100) / 100,
-				compras_cantidad_mes: Number(comprasRow.cantidad_mes) || 0,
-				compras_total_mes: Math.round((parseFloat(comprasRow.total_mes) || 0) * 100) / 100,
-			},
-			cajas: {
-				cantidad_activas: Number(cajasRow.cantidad_activas) || 0,
-				saldo_total: Math.round((parseFloat(cajasRow.saldo_total) || 0) * 100) / 100,
-			},
-			inventario: {
-				productos_activos: Number(stockRow.total_activos) || 0,
-				stock_bajo: Number(stockRow.stock_bajo) || 0,
-			},
+			produccion:
+				bloquesAutorizados.produccion || bloquesAutorizados.paros
+					? {
+							registros_hoy: bloquesAutorizados.produccion
+								? Number(prodRow.registros_hoy) || 0
+								: 0,
+							kilos_hoy: bloquesAutorizados.produccion
+								? redondear2(parseFloat(prodRow.kilos_hoy))
+								: 0,
+							metros_hoy: bloquesAutorizados.produccion
+								? redondear2(parseFloat(prodRow.metros_hoy))
+								: 0,
+							registros_mes: bloquesAutorizados.produccion
+								? Number(prodRow.registros_mes) || 0
+								: 0,
+							kilos_mes: bloquesAutorizados.produccion
+								? redondear2(parseFloat(prodRow.kilos_mes))
+								: 0,
+							metros_mes: bloquesAutorizados.produccion
+								? redondear2(parseFloat(prodRow.metros_mes))
+								: 0,
+							paros_hoy: bloquesAutorizados.paros
+								? Number(parosRow.paros_hoy) || 0
+								: 0,
+							paros_mes: bloquesAutorizados.paros
+								? Number(parosRow.paros_mes) || 0
+								: 0,
+							por_tipo_maquina: bloquesAutorizados.produccion ? tiposCatalogo : [],
+							por_maquina: bloquesAutorizados.produccion ? maquinasCatalogo : [],
+							ultimos_7_dias: bloquesAutorizados.produccion ? ultimos7Dias : [],
+							ultimos_7_dias_detalle: bloquesAutorizados.produccion
+								? todosDetallesDias.filter(
+										(d) => d.fecha >= hace6Dias && d.fecha <= fechaTurnoHoy
+									)
+								: [],
+							por_turno: vistasPorTurno,
+						}
+					: null,
+			usuarios: bloquesAutorizados.usuarios
+				? {
+						total_activos: Number(usuariosRow.total_activos) || 0,
+						con_alertas: alertasLista.length,
+						alertas_alta: alertasAlta,
+						alertas_media: alertasMedia,
+						alertas: alertasLista,
+					}
+				: null,
+			tareas: bloquesAutorizados.tareas
+				? {
+						pendientes: Number(tareasRow.pendientes) || 0,
+						en_proceso: Number(tareasRow.en_proceso) || 0,
+						terminadas: Number(tareasRow.terminadas) || 0,
+						activas_total:
+							(Number(tareasRow.pendientes) || 0) +
+							(Number(tareasRow.en_proceso) || 0),
+						mis_activas: Number(tareasRow.mis_activas) || 0,
+					}
+				: null,
+			nomina: bloquesAutorizados.nomina
+				? {
+						cantidad_mes: Number(nominaRow.cantidad_mes) || 0,
+						total_pagado_mes:
+							Math.round((parseFloat(nominaRow.total_pagado_mes) || 0) * 100) / 100,
+					}
+				: null,
+			comercial:
+				bloquesAutorizados.ventas || bloquesAutorizados.compras
+					? {
+							ventas_cantidad_mes: bloquesAutorizados.ventas
+								? Number(ventasRow.cantidad_mes) || 0
+								: null,
+							ventas_total_mes: bloquesAutorizados.ventas
+								? Math.round((parseFloat(ventasRow.total_mes) || 0) * 100) / 100
+								: null,
+							compras_cantidad_mes: bloquesAutorizados.compras
+								? Number(comprasRow.cantidad_mes) || 0
+								: null,
+							compras_total_mes: bloquesAutorizados.compras
+								? Math.round((parseFloat(comprasRow.total_mes) || 0) * 100) / 100
+								: null,
+						}
+					: null,
+			cajas: bloquesAutorizados.cajas
+				? {
+						cantidad_activas: Number(cajasRow.cantidad_activas) || 0,
+						saldo_total:
+							Math.round((parseFloat(cajasRow.saldo_total) || 0) * 100) / 100,
+					}
+				: null,
+			inventario: bloquesAutorizados.inventario
+				? {
+						productos_activos: Number(stockRow.total_activos) || 0,
+						stock_bajo: Number(stockRow.stock_bajo) || 0,
+					}
+				: null,
 		};
 	}
 }

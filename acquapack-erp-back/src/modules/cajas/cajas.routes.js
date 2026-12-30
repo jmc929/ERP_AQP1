@@ -6,18 +6,21 @@ const {
 	obtenerHistorialCaja,
 	obtenerTodosLosMovimientos,
 	obtenerTiposMovimiento,
-	crearMovimientoCaja
+	crearMovimientoCaja,
 } = require("./cajas.controller");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+
+const permVerCajas = requirePermission("cajas.ver");
+const permMovimientosCaja = requirePermission("cajas.movimientos");
 
 const cajasRoutes = express.Router();
 
-cajasRoutes.get("/", obtenerCajas);
-cajasRoutes.get("/tipos-movimiento", obtenerTiposMovimiento);
-cajasRoutes.post("/movimientos", crearMovimientoCaja);
-cajasRoutes.get("/:id", obtenerCajaPorId);
-cajasRoutes.get("/:id/movimientos", obtenerMovimientosCaja);
-cajasRoutes.get("/:id/historial", obtenerHistorialCaja);
-cajasRoutes.get("/movimientos/todos", obtenerTodosLosMovimientos);
+cajasRoutes.get("/", requireAnyPermission(["cajas.ver", "cajas.movimientos"]), obtenerCajas);
+cajasRoutes.get("/tipos-movimiento", permMovimientosCaja, obtenerTiposMovimiento);
+cajasRoutes.post("/movimientos", permMovimientosCaja, crearMovimientoCaja);
+cajasRoutes.get("/movimientos/todos", permVerCajas, obtenerTodosLosMovimientos);
+cajasRoutes.get("/:id", permVerCajas, obtenerCajaPorId);
+cajasRoutes.get("/:id/movimientos", permVerCajas, obtenerMovimientosCaja);
+cajasRoutes.get("/:id/historial", permVerCajas, obtenerHistorialCaja);
 
 module.exports = { cajasRoutes };
-

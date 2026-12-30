@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useNavigate, Outlet, useLocation } from "react-router-dom";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -9,16 +9,68 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { User, ShoppingCart, TrendingUp, Package, DollarSign, Settings, LogOut, Home, Search, Box, Users, CheckSquare, BookOpen, Edit, Cog, Tag, Archive, FileText, StickyNote, Menu, Receipt, Factory, Plus, Wallet, Sun, Moon, ChevronLeft, ChevronRight, ChevronDown, Timer, BarChart3, ClipboardList, MinusCircle, CalendarOff, HardHat, HeartHandshake, FileSignature } from "lucide-react";
+import {
+  User,
+  ShoppingCart,
+  TrendingUp,
+  Package,
+  DollarSign,
+  LogOut,
+  Home,
+  Search,
+  Box,
+  Users,
+  CheckSquare,
+  BookOpen,
+  Edit,
+  Cog,
+  Tag,
+  Archive,
+  FileText,
+  StickyNote,
+  Menu,
+  Receipt,
+  Factory,
+  Plus,
+  Wallet,
+  Sun,
+  Moon,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Timer,
+  BarChart3,
+  ClipboardList,
+  MinusCircle,
+  CalendarOff,
+  HardHat,
+  HeartHandshake,
+  FileSignature,
+  ShieldCheck,
+  Lock,
+} from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
 import DashboardHome from "@/components/DashboardHome";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { clearAuthSession, isSuperAdminUser } from "@/lib/auth";
+import { useToast } from "@/hooks/use-toast";
+import { clearAuthSession } from "@/lib/auth";
+import { usePermisos } from "@/hooks/use-permisos";
 import { API_BASE_URL } from "@/config/api";
 
-type Module = "gestion-humana" | "produccion" | "inventario" | "compras" | "ventas" | "cajas" | "gestion-tareas" | "notas" | "documentos" | "conteo-inventario" | null;
+type Module =
+  | "gestion-humana"
+  | "produccion"
+  | "inventario"
+  | "compras"
+  | "ventas"
+  | "cajas"
+  | "gestion-tareas"
+  | "notas"
+  | "documentos"
+  | "conteo-inventario"
+  | null;
 
 interface ModuleOption {
   title: string;
@@ -71,6 +123,11 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
         { title: "Ver Nóminas", icon: Receipt, path: "/dashboard/nomina/ver-nominas" },
         { title: "Configuración de Nómina", icon: Cog, path: "/dashboard/nomina/configuracion" },
       ],
+    },
+    {
+      title: "Niveles de Acceso",
+      icon: ShieldCheck,
+      path: "/dashboard/gestion-humana/niveles-de-acceso",
     },
     { title: "Ausentismo", icon: CalendarOff, path: "/dashboard/gestion-humana/ausentismo", badge: "En construcción" },
     { title: "SST", icon: HardHat, path: "/dashboard/gestion-humana/sst", badge: "En construcción" },
@@ -149,7 +206,7 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
   documentos: [],
 };
 
-// Sub-opciones anidadas (derivadas de moduleOptions para búsqueda global y breadcrumb)
+// Sub-opciones anidadas (derivadas de moduleOptions para breadcrumb y auto-expansión)
 const nestedModuleOptions: Array<{
   moduleId: Exclude<Module, null>;
   parentPath: string;
@@ -165,386 +222,61 @@ const nestedModuleOptions: Array<{
     )
 );
 
-const Dashboard = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [selectedModule, setSelectedModule] = useState<Module>(null);
-  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
-  const [expandedSubmodules, setExpandedSubmodules] = useState<Record<string, boolean>>({});
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("sidebar-collapsed") === "true");
-  const searchRef = useRef<HTMLDivElement>(null);
-  const isMobile = useIsMobile();
-  const isCollapsed = isSidebarCollapsed && !isMobile;
-  const [userRoles, setUserRoles] = useState<number[]>([]);
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-  const [permitirCorreccionOperarios, setPermitirCorreccionOperarios] = useState(false);
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
+interface DashboardSidebarProps {
+  isCollapsed: boolean;
+  isMobile: boolean;
+  puedeVerInicio: boolean;
+  selectedModule: Module;
+  pathname: string;
+  allowedModules: Array<{
+    id: Module;
+    name: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }>;
+  expandedModules: Record<string, boolean>;
+  expandedSubmodules: Record<string, boolean>;
+  getVisibleOptionsForModule: (moduleId: Exclude<Module, null>) => ModuleOption[];
+  onGoHome: () => void;
+  onModuleClick: (moduleId: Exclude<Module, null>, hasChildren: boolean, isExpanded: boolean) => void;
+  onToggleSubmodule: (subPath: string) => void;
+  onNavigateOption: (moduleId: Exclude<Module, null>, path: string) => void;
+  onToggleCollapse: () => void;
+}
 
-  const toggleDarkMode = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  };
-
-  useEffect(() => {
-    const usuarioStr = localStorage.getItem("usuario");
-    if (usuarioStr) {
-      try {
-        const usuario = JSON.parse(usuarioStr);
-        setIsSuperAdmin(isSuperAdminUser(usuario));
-        if (usuario.roles) {
-          setUserRoles(usuario.roles.map((r: any) => r.id_rol));
-        }
-      } catch (e) {
-        console.error("Error parsing user from localStorage", e);
-      }
-    }
-  }, []);
-
-  const isSpecialProductionRole = !isSuperAdmin && userRoles.some(rolId => [8, 9, 10, 11].includes(rolId));
-
-  // Cargar configuración del módulo provisional de conteo (permiso dinámico de restar para operarios)
-  useEffect(() => {
-    let mounted = true;
-    const cargarConfigConteo = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/config`);
-        const data = await res.json();
-        if (mounted && res.ok && data.success) {
-          setPermitirCorreccionOperarios(Boolean(data.config?.permitir_correccion_operarios));
-        }
-      } catch {
-        // Silencioso si el endpoint aún no está disponible
-      }
-    };
-
-    cargarConfigConteo();
-
-    const handleConfigUpdated = (event: Event) => {
-      const custom = event as CustomEvent<{ permitir_correccion_operarios?: boolean }>;
-      if (typeof custom.detail?.permitir_correccion_operarios === "boolean") {
-        setPermitirCorreccionOperarios(custom.detail.permitir_correccion_operarios);
-      }
-    };
-
-    window.addEventListener("conteo-config-updated", handleConfigUpdated);
-    return () => {
-      mounted = false;
-      window.removeEventListener("conteo-config-updated", handleConfigUpdated);
-    };
-  }, []);
-
-  // Redirigir si intenta acceder a rutas no permitidas en rol de produccion especial
-  useEffect(() => {
-    const allowedPaths = [
-      "/dashboard",
-      "/dashboard/produccion/agregar",
-      "/dashboard/produccion/paro-maquina",
-      "/dashboard/conteo/contar",
-      ...(permitirCorreccionOperarios ? ["/dashboard/conteo/corregir"] : []),
-    ];
-    if (isSpecialProductionRole && !allowedPaths.includes(location.pathname)) {
-      navigate("/dashboard", { replace: true });
-    }
-  }, [isSpecialProductionRole, permitirCorreccionOperarios, location.pathname, navigate]);
-
-  // Autoseleccionar modulo de produccion si tiene rol especial y no hay modulo elegido
-  useEffect(() => {
-    if (isSpecialProductionRole && location.pathname === "/dashboard" && !selectedModule) {
-      setSelectedModule("produccion");
-    }
-  }, [isSpecialProductionRole, location.pathname, selectedModule]);
-
-  // Mapeo de rutas a módulos y opciones
-  const routeToModuleAndOption = (pathname: string): { module: Module; option: string | null } => {
-    const fullPath = pathname + location.search;
-
-    if (isSpecialProductionRole && pathname.startsWith("/dashboard/conteo")) {
-      const matchConteo = moduleOptions["conteo-inventario"].find((o) => pathname === o.path);
-      return { module: "conteo-inventario", option: matchConteo?.title ?? null };
-    }
-
-    for (const [moduleId, options] of Object.entries(moduleOptions)) {
-      if (!isSpecialProductionRole && moduleId === "conteo-inventario") continue;
-      for (const option of options) {
-        if (fullPath === option.path) {
-          return { module: moduleId as Module, option: option.title };
-        }
-      }
-    }
-    for (const entry of nestedModuleOptions) {
-      if (pathname === entry.option.path) {
-        return { module: entry.moduleId, option: entry.option.title };
-      }
-    }
-    if (
-      pathname.startsWith("/dashboard/usuarios") ||
-      pathname.startsWith("/dashboard/nomina") ||
-      pathname.startsWith("/dashboard/gestion-humana")
-    ) {
-      return { module: "gestion-humana", option: null };
-    }
-    if (
-      pathname.startsWith("/dashboard/productos") ||
-      pathname.startsWith("/dashboard/inventario") ||
-      pathname.startsWith("/dashboard/costos") ||
-      pathname.startsWith("/dashboard/conteo")
-    ) {
-      return { module: "inventario", option: null };
-    }
-    if (pathname.startsWith("/dashboard/clientes") || pathname.startsWith("/dashboard/ventas")) {
-      return { module: "ventas", option: null };
-    }
-    if (pathname.startsWith("/dashboard/documentos")) {
-      return { module: "documentos", option: null };
-    }
-    // Si no coincide exactamente con una opción, buscar el módulo base por la url
-    for (const mod of modules) {
-      if (pathname.includes(`/${mod.id}`)) {
-        return { module: mod.id, option: null };
-      }
-    }
-    return { module: null, option: null };
-  };
-
-  // Detectar si estamos en una página de módulo para mantener el módulo seleccionado y desplegado en el sidebar
-  useEffect(() => {
-    const navState = location.state as { selectedModule?: Module } | null;
-    if (location.pathname === "/dashboard" && navState && "selectedModule" in navState) {
-      const nextMod = navState.selectedModule ?? null;
-      setSelectedModule(nextMod);
-      if (nextMod) {
-        setExpandedModules((prev) => ({ ...prev, [nextMod]: true }));
-      }
-      return;
-    }
-    const { module } = routeToModuleAndOption(location.pathname);
-    if (module) {
-      setSelectedModule(module);
-      setExpandedModules((prev) => (prev[module] ? prev : { ...prev, [module]: true }));
-    }
-    // Auto-desplegar el submódulo padre si la ruta actual corresponde a una opción anidada
-    const nestedMatch = nestedModuleOptions.find(
-      (entry) =>
-        location.pathname === entry.option.path ||
-        (entry.parentPath === "/dashboard/gestion-humana/usuarios" &&
-          location.pathname.startsWith("/dashboard/usuarios/"))
-    );
-    if (nestedMatch) {
-      setExpandedSubmodules((prev) =>
-        prev[nestedMatch.parentPath] ? prev : { ...prev, [nestedMatch.parentPath]: true }
-      );
-    }
-  }, [location.pathname, location.state, isSpecialProductionRole]);
-
-  const handleLogout = () => {
-    // Limpiar la sesión completa (token JWT y usuario)
-    clearAuthSession();
-    // Redirigir al login
-    navigate("/login", { replace: true });
-  };
-
-
-
-
-  const getDisplayTitle = () => {
-    if (location.pathname === "/dashboard" && !selectedModule) {
-      return "ERP ACQUAPACK S.A.S.";
-    }
-    
-    const { module, option } = routeToModuleAndOption(location.pathname);
-    
-    if (module && option) {
-      const moduleName = modules.find(m => m.id === module)?.name || "";
-      return `${moduleName.toUpperCase()} / ${option.toUpperCase()}`;
-    }
-    
-    if (selectedModule) {
-      const module = modules.find(m => m.id === selectedModule);
-      return module?.name.toUpperCase() || "ERP ACQUAPACK S.A.S.";
-    }
-    
-    return "ERP ACQUAPACK S.A.S.";
-  };
-
-  const selectModule = (moduleId: Module) => {
-    if (!moduleId) return;
-    setSelectedModule(moduleId);
-    // Si el módulo no tiene opciones, navegar directamente
-    if (moduleId === "gestion-tareas" && moduleOptions[moduleId].length === 0) {
-      navigate("/dashboard/gestion-tareas");
-    } else if (moduleId === "notas" && moduleOptions[moduleId].length === 0) {
-      navigate("/dashboard/notas");
-    } else if (moduleId === "documentos" && moduleOptions[moduleId].length === 0) {
-      navigate("/dashboard/documentos/gestionar");
-    } else if (location.pathname !== "/dashboard") {
-      // Si estamos en una opción y cambiamos de módulo, volver al dashboard para ver las opciones
-      navigate("/dashboard");
-    }
-  };
-
-  const searchResults = (): SearchResult[] => {
-    if (!searchQuery.trim()) return [];
-
-    const query = searchQuery.toLowerCase().trim();
-    const results: SearchResult[] = [];
-
-    // Buscar en módulos visibles para el rol
-    const filteredSearchModules = isSpecialProductionRole
-      ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
-      : modules.filter((m) => m.id !== "conteo-inventario");
-
-    filteredSearchModules.forEach((module) => {
-      if (module.name.toLowerCase().includes(query)) {
-        results.push({
-          type: "module",
-          moduleId: module.id,
-          title: module.name,
-          icon: module.icon,
-        });
-      }
-    });
-
-    // Buscar en opciones de módulos
-    Object.entries(moduleOptions).forEach(([moduleId, options]) => {
-      if (isSpecialProductionRole && moduleId !== "produccion" && moduleId !== "conteo-inventario") return;
-      if (!isSpecialProductionRole && moduleId === "conteo-inventario") return;
-
-      let filteredOptions = options;
-      if (isSpecialProductionRole && moduleId === "produccion") {
-        filteredOptions = options.filter((o) => o.title.toLowerCase().includes("agregar"));
-      } else if (isSpecialProductionRole && moduleId === "conteo-inventario") {
-        filteredOptions = options.filter(
-          (o) =>
-            o.path === "/dashboard/conteo/contar" ||
-            (permitirCorreccionOperarios && o.path === "/dashboard/conteo/corregir")
-        );
-      }
-
-      filteredOptions.forEach((option, index) => {
-        if (option.title.toLowerCase().includes(query)) {
-          const module = modules.find((m) => m.id === moduleId);
-          if (module) {
-            results.push({
-              type: "option",
-              moduleId: moduleId as Module,
-              optionIndex: index,
-              title: option.title,
-              icon: option.icon,
-              path: option.path,
-            });
-          }
-        }
-      });
-    });
-
-    // Incluir sub-opciones anidadas de Gestión Humana e Inventario y Productos en búsqueda global
-    if (!isSpecialProductionRole) {
-      nestedModuleOptions.forEach(({ moduleId, option }, index) => {
-        if (option.title.toLowerCase().includes(query)) {
-          results.push({
-            type: "option",
-            moduleId,
-            optionIndex: index,
-            title: option.title,
-            icon: option.icon,
-            path: option.path,
-          });
-        }
-      });
-    }
-
-    return results;
-  };
-
-  const handleSearch = (query: string) => {
-    setSearchQuery(query);
-  };
-
-  const handleResultClick = (result: SearchResult) => {
-    if (result.type === "module") {
-      selectModule(result.moduleId);
-    } else {
-      setSelectedModule(result.moduleId);
-      if (result.path) {
-        navigate(result.path);
-      } else {
-        console.log(`Navegando a: ${result.title}`);
-      }
-    }
-    setSearchQuery("");
-  };
-
-  const results = searchResults();
-
-  // Cerrar resultados al hacer clic fuera
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        // No cerrar si hay texto en la b?squeda, solo si se hace clic fuera
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSearchQuery("");
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, []);
-
-  const getVisibleOptionsForModule = (moduleId: Exclude<Module, null>): ModuleOption[] => {
-    const options = moduleOptions[moduleId] || [];
-    if (isSpecialProductionRole && moduleId === "produccion") {
-      return options.filter((o) => o.title.toLowerCase().includes("agregar"));
-    }
-    if (isSpecialProductionRole && moduleId === "conteo-inventario") {
-      return options.filter(
-        (o) =>
-          o.path === "/dashboard/conteo/contar" ||
-          (permitirCorreccionOperarios && o.path === "/dashboard/conteo/corregir")
-      );
-    }
-    return options;
-  };
-
-  const SidebarContent = () => {
-    const allowedModules = isSpecialProductionRole
-      ? modules.filter((m) => m.id === "produccion" || m.id === "conteo-inventario")
-      : modules.filter((m) => m.id !== "conteo-inventario");
-
+const DashboardSidebar = React.memo(
+  ({
+    isCollapsed,
+    isMobile,
+    puedeVerInicio,
+    selectedModule,
+    pathname,
+    allowedModules,
+    expandedModules,
+    expandedSubmodules,
+    getVisibleOptionsForModule,
+    onGoHome,
+    onModuleClick,
+    onToggleSubmodule,
+    onNavigateOption,
+    onToggleCollapse,
+  }: DashboardSidebarProps) => {
     return (
-      <div className={`space-y-2 h-full flex flex-col justify-between ${isCollapsed ? "p-2" : "p-3.5"}`}>
+      <div
+        className={`space-y-2 h-full flex flex-col justify-between ${
+          isCollapsed ? "p-2" : "p-3.5"
+        }`}
+      >
         <div className="space-y-1.5">
-          {/* Opción Inicio (ocultar si es rol especial) */}
-          {!isSpecialProductionRole && (
+          {puedeVerInicio && (
             <button
-              onClick={() => {
-                setSelectedModule(null);
-                navigate("/dashboard");
-                if (isMobile) setSidebarOpen(false);
-              }}
+              type="button"
+              onClick={onGoHome}
               className={`w-full flex items-center transition-all duration-200 ${
                 isCollapsed
                   ? "justify-center p-3 rounded-lg"
                   : "gap-3.5 px-4 py-3 rounded-lg"
               } ${
-                selectedModule === null && location.pathname === "/dashboard"
+                selectedModule === null && pathname === "/dashboard"
                   ? "bg-sidebar-active text-white shadow-md"
                   : "text-sidebar-text hover:bg-sidebar-hover"
               }`}
@@ -561,30 +293,15 @@ const Dashboard = () => {
             const hasChildren = visibleOptions.length > 0;
             const isExpanded = Boolean(expandedModules[module.id]);
             const isDirectActive =
-              selectedModule === module.id &&
-              (!hasChildren || location.pathname === "/dashboard");
+              selectedModule === module.id && (!hasChildren || pathname === "/dashboard");
             const hasActiveDescendant =
-              selectedModule === module.id && hasChildren && location.pathname !== "/dashboard";
+              selectedModule === module.id && hasChildren && pathname !== "/dashboard";
 
             return (
               <div key={module.id}>
                 <button
-                  onClick={() => {
-                    if (!hasChildren) {
-                      selectModule(module.id);
-                      if (isMobile) setSidebarOpen(false);
-                      return;
-                    }
-                    if (isCollapsed) {
-                      selectModule(module.id);
-                      return;
-                    }
-                    const nextExpanded = !isExpanded;
-                    setExpandedModules((prev) => ({ ...prev, [module.id!]: nextExpanded }));
-                    if (nextExpanded) {
-                      setSelectedModule(module.id);
-                    }
-                  }}
+                  type="button"
+                  onClick={() => onModuleClick(module.id!, hasChildren, isExpanded)}
                   className={`w-full flex items-center transition-all duration-200 ${
                     isCollapsed
                       ? "justify-center p-3 rounded-lg"
@@ -615,7 +332,6 @@ const Dashboard = () => {
                   )}
                 </button>
 
-                {/* Opciones desplegables de nivel 2 */}
                 {!isCollapsed && hasChildren && isExpanded && (
                   <div className="ml-4 mt-1.5 pl-3 border-l border-white/20 space-y-1">
                     {visibleOptions.map((option) => {
@@ -623,34 +339,30 @@ const Dashboard = () => {
                       const hasSubChildren = subChildren.length > 0;
                       const isSubExpanded = Boolean(expandedSubmodules[option.path]);
                       const isOptionActive =
-                        location.pathname === option.path ||
+                        pathname === option.path ||
                         (option.path === "/dashboard/usuarios/ver-usuarios" &&
-                          (location.pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
-                            location.pathname.startsWith("/dashboard/usuarios/expediente")));
+                          (pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
+                            pathname.startsWith("/dashboard/usuarios/expediente")));
                       const hasActiveSubChild =
                         hasSubChildren &&
                         subChildren.some(
                           (c) =>
-                            location.pathname === c.path ||
+                            pathname === c.path ||
                             (c.path === "/dashboard/usuarios/ver-usuarios" &&
-                              (location.pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
-                                location.pathname.startsWith("/dashboard/usuarios/expediente")))
+                              (pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
+                                pathname.startsWith("/dashboard/usuarios/expediente")))
                         );
 
                       return (
                         <div key={option.path}>
                           <button
+                            type="button"
                             onClick={() => {
                               if (hasSubChildren) {
-                                setExpandedSubmodules((prev) => ({
-                                  ...prev,
-                                  [option.path]: !isSubExpanded,
-                                }));
+                                onToggleSubmodule(option.path);
                                 return;
                               }
-                              setSelectedModule(module.id);
-                              navigate(option.path);
-                              if (isMobile) setSidebarOpen(false);
+                              onNavigateOption(module.id!, option.path);
                             }}
                             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm sm:text-[15px] transition-colors ${
                               isOptionActive
@@ -677,24 +389,20 @@ const Dashboard = () => {
                               ))}
                           </button>
 
-                          {/* Sub-opciones desplegables de nivel 3 (Usuarios, Nómina, Productos, Bodegas, Conteo) */}
                           {hasSubChildren && isSubExpanded && (
                             <div className="ml-3.5 mt-1 pl-3 border-l border-white/15 space-y-1">
                               {subChildren.map((child) => {
                                 const isChildActive =
-                                  location.pathname === child.path ||
+                                  pathname === child.path ||
                                   (child.path === "/dashboard/usuarios/ver-usuarios" &&
-                                    (location.pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
-                                      location.pathname.startsWith("/dashboard/usuarios/expediente")));
+                                    (pathname.startsWith("/dashboard/usuarios/editar-usuarios") ||
+                                      pathname.startsWith("/dashboard/usuarios/expediente")));
 
                                 return (
                                   <button
                                     key={child.path}
-                                    onClick={() => {
-                                      setSelectedModule(module.id);
-                                      navigate(child.path);
-                                      if (isMobile) setSidebarOpen(false);
-                                    }}
+                                    type="button"
+                                    onClick={() => onNavigateOption(module.id!, child.path)}
                                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${
                                       isChildActive
                                         ? "bg-sidebar-active text-white font-medium shadow-sm"
@@ -718,14 +426,10 @@ const Dashboard = () => {
           })}
         </div>
 
-        {/* Botón para contraer/expandir en desktop */}
         {!isMobile && (
           <button
-            onClick={() => {
-              const newVal = !isSidebarCollapsed;
-              setIsSidebarCollapsed(newVal);
-              localStorage.setItem("sidebar-collapsed", String(newVal));
-            }}
+            type="button"
+            onClick={onToggleCollapse}
             className={`w-full flex items-center transition-all duration-200 text-sidebar-text hover:bg-sidebar-hover pt-2.5 border-t border-white/15 ${
               isCollapsed
                 ? "justify-center p-3 rounded-lg"
@@ -745,13 +449,481 @@ const Dashboard = () => {
         )}
       </div>
     );
+  }
+);
+DashboardSidebar.displayName = "DashboardSidebar";
+
+const Dashboard = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { toast } = useToast();
+  const {
+    tienePermiso,
+    puedeAccederRuta,
+    usarConteoDirectoSidebar,
+    cargandoPermisos,
+  } = usePermisos();
+
+  const [selectedModule, setSelectedModule] = useState<Module>(null);
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
+  const [expandedSubmodules, setExpandedSubmodules] = useState<Record<string, boolean>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
+    () => localStorage.getItem("sidebar-collapsed") === "true"
+  );
+  const searchRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
+  const isCollapsed = isSidebarCollapsed && !isMobile;
+  const [permitirCorreccionOperarios, setPermitirCorreccionOperarios] = useState(false);
+  const [configConteoCargada, setConfigConteoCargada] = useState(false);
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
+
+  const puedeVerInicio = tienePermiso("inicio");
+  const puedeVerNivelesAcceso = tienePermiso("gestion_humana.niveles_acceso");
+
+  const toggleDarkMode = () => {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    if (nextDark) {
+      document.documentElement.classList.add("dark");
+      localStorage.setItem("theme", "dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+      localStorage.setItem("theme", "light");
+    }
   };
+
+  // Cargar configuración del módulo provisional de conteo (switch dinámico de restar para operarios)
+  useEffect(() => {
+    let mounted = true;
+    const cargarConfigConteo = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/conteo-inventario/config`);
+        const data = await res.json();
+        if (mounted && res.ok && data.success) {
+          setPermitirCorreccionOperarios(Boolean(data.config?.permitir_correccion_operarios));
+        }
+      } catch {
+        // Silencioso si el endpoint aún no está disponible
+      } finally {
+        if (mounted) {
+          setConfigConteoCargada(true);
+        }
+      }
+    };
+
+    cargarConfigConteo();
+
+    const handleConfigUpdated = (event: Event) => {
+      const custom = event as CustomEvent<{ permitir_correccion_operarios?: boolean }>;
+      if (typeof custom.detail?.permitir_correccion_operarios === "boolean") {
+        setPermitirCorreccionOperarios(custom.detail.permitir_correccion_operarios);
+      }
+    };
+
+    window.addEventListener("conteo-config-updated", handleConfigUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener("conteo-config-updated", handleConfigUpdated);
+    };
+  }, []);
+
+  // Opciones visibles de cada módulo filtradas según los interruptores del rol
+  const getVisibleOptionsForModule = useCallback(
+    (moduleId: Exclude<Module, null>): ModuleOption[] => {
+      const options = moduleOptions[moduleId] || [];
+      const filtradas: ModuleOption[] = [];
+
+      for (const opt of options) {
+        if (opt.children && opt.children.length > 0) {
+          const hijosVisibles = opt.children.filter((c) =>
+            puedeAccederRuta(c.path, permitirCorreccionOperarios)
+          );
+          if (hijosVisibles.length > 0) {
+            filtradas.push({
+              ...opt,
+              children: hijosVisibles,
+            });
+          }
+        } else if (puedeAccederRuta(opt.path, permitirCorreccionOperarios)) {
+          filtradas.push(opt);
+        }
+      }
+
+      return filtradas;
+    },
+    [puedeAccederRuta, permitirCorreccionOperarios]
+  );
+
+  // Módulos principales habilitados para el rol en el sidebar y buscador
+  const allowedModules = useMemo(() => {
+    return modules.filter((mod) => {
+      if (!mod.id) return false;
+
+      if (mod.id === "conteo-inventario") {
+        return (
+          usarConteoDirectoSidebar &&
+          getVisibleOptionsForModule("conteo-inventario").length > 0
+        );
+      }
+      if (mod.id === "inventario") {
+        if (usarConteoDirectoSidebar) return false;
+        return getVisibleOptionsForModule("inventario").length > 0;
+      }
+      if (mod.id === "gestion-tareas") {
+        return puedeAccederRuta("/dashboard/gestion-tareas", permitirCorreccionOperarios);
+      }
+      if (mod.id === "notas") {
+        return puedeAccederRuta("/dashboard/notas", permitirCorreccionOperarios);
+      }
+      if (mod.id === "documentos") {
+        return puedeAccederRuta("/dashboard/documentos/gestionar", permitirCorreccionOperarios);
+      }
+
+      return getVisibleOptionsForModule(mod.id).length > 0;
+    });
+  }, [
+    usarConteoDirectoSidebar,
+    getVisibleOptionsForModule,
+    puedeAccederRuta,
+    permitirCorreccionOperarios,
+  ]);
+
+  // Guard dinámico de rutas según Niveles de Acceso (espera hidratación inicial en F5)
+  useEffect(() => {
+    if (cargandoPermisos || !configConteoCargada) {
+      return;
+    }
+    if (
+      location.pathname !== "/dashboard" &&
+      !puedeAccederRuta(location.pathname, permitirCorreccionOperarios)
+    ) {
+      toast({
+        title: "Acceso restringido",
+        description: "Tu rol actual no tiene permisos para acceder a esta sección.",
+        variant: "destructive",
+      });
+      navigate("/dashboard", { replace: true });
+    }
+  }, [
+    cargandoPermisos,
+    configConteoCargada,
+    location.pathname,
+    puedeAccederRuta,
+    permitirCorreccionOperarios,
+    navigate,
+    toast,
+  ]);
+
+  // Si el rol no tiene "Inicio" habilitado, autoseleccionar su primer módulo permitido al entrar a /dashboard
+  useEffect(() => {
+    if (!puedeVerInicio && location.pathname === "/dashboard" && !selectedModule) {
+      const primerModulo = allowedModules[0]?.id ?? null;
+      if (primerModulo) {
+        if (primerModulo === "gestion-tareas") {
+          navigate("/dashboard/gestion-tareas", { replace: true });
+        } else if (primerModulo === "notas") {
+          navigate("/dashboard/notas", { replace: true });
+        } else if (primerModulo === "documentos") {
+          navigate("/dashboard/documentos/gestionar", { replace: true });
+        } else {
+          setSelectedModule(primerModulo);
+          setExpandedModules((prev) => ({ ...prev, [primerModulo]: true }));
+        }
+      }
+    }
+  }, [puedeVerInicio, location.pathname, selectedModule, allowedModules, navigate]);
+
+  // Mapeo de rutas a módulos y opciones
+  const routeToModuleAndOption = useCallback(
+    (pathname: string): { module: Module; option: string | null } => {
+      const fullPath = pathname + location.search;
+
+      if (usarConteoDirectoSidebar && pathname.startsWith("/dashboard/conteo")) {
+        const matchConteo = moduleOptions["conteo-inventario"].find((o) => pathname === o.path);
+        return { module: "conteo-inventario", option: matchConteo?.title ?? null };
+      }
+
+      for (const [moduleId, options] of Object.entries(moduleOptions)) {
+        if (!usarConteoDirectoSidebar && moduleId === "conteo-inventario") continue;
+        for (const option of options) {
+          if (fullPath === option.path) {
+            return { module: moduleId as Module, option: option.title };
+          }
+        }
+      }
+      for (const entry of nestedModuleOptions) {
+        if (pathname === entry.option.path) {
+          return { module: entry.moduleId, option: entry.option.title };
+        }
+      }
+      if (
+        pathname.startsWith("/dashboard/usuarios") ||
+        pathname.startsWith("/dashboard/nomina") ||
+        pathname.startsWith("/dashboard/gestion-humana")
+      ) {
+        return { module: "gestion-humana", option: null };
+      }
+      if (
+        pathname.startsWith("/dashboard/productos") ||
+        pathname.startsWith("/dashboard/inventario") ||
+        pathname.startsWith("/dashboard/costos") ||
+        pathname.startsWith("/dashboard/conteo")
+      ) {
+        return { module: "inventario", option: null };
+      }
+      if (pathname.startsWith("/dashboard/clientes") || pathname.startsWith("/dashboard/ventas")) {
+        return { module: "ventas", option: null };
+      }
+      if (pathname.startsWith("/dashboard/documentos")) {
+        return { module: "documentos", option: null };
+      }
+      for (const mod of modules) {
+        if (pathname.includes(`/${mod.id}`)) {
+          return { module: mod.id, option: null };
+        }
+      }
+      return { module: null, option: null };
+    },
+    [location.search, usarConteoDirectoSidebar]
+  );
+
+  // Detectar si estamos en una página de módulo para mantener el módulo seleccionado y desplegado en el sidebar
+  useEffect(() => {
+    const navState = location.state as { selectedModule?: Module } | null;
+    if (location.pathname === "/dashboard" && navState && "selectedModule" in navState) {
+      const nextMod = navState.selectedModule ?? null;
+      setSelectedModule(nextMod);
+      if (nextMod) {
+        setExpandedModules((prev) => ({ ...prev, [nextMod]: true }));
+      }
+      return;
+    }
+    const { module } = routeToModuleAndOption(location.pathname);
+    if (module) {
+      setSelectedModule(module);
+      setExpandedModules((prev) => (prev[module] ? prev : { ...prev, [module]: true }));
+    }
+    // Auto-desplegar el submódulo padre si la ruta actual corresponde a una opción anidada
+    const nestedMatch = nestedModuleOptions.find(
+      (entry) =>
+        location.pathname === entry.option.path ||
+        (entry.parentPath === "/dashboard/gestion-humana/usuarios" &&
+          location.pathname.startsWith("/dashboard/usuarios/"))
+    );
+    if (nestedMatch) {
+      setExpandedSubmodules((prev) =>
+        prev[nestedMatch.parentPath] ? prev : { ...prev, [nestedMatch.parentPath]: true }
+      );
+    }
+  }, [location.pathname, location.state, routeToModuleAndOption]);
+
+  const handleLogout = () => {
+    clearAuthSession();
+    navigate("/login", { replace: true });
+  };
+
+  const getDisplayTitle = () => {
+    if (location.pathname === "/dashboard" && !selectedModule) {
+      return "ERP ACQUAPACK S.A.S.";
+    }
+
+    const { module, option } = routeToModuleAndOption(location.pathname);
+
+    if (module && option) {
+      const moduleName = modules.find((m) => m.id === module)?.name || "";
+      return `${moduleName.toUpperCase()} / ${option.toUpperCase()}`;
+    }
+
+    if (selectedModule) {
+      const module = modules.find((m) => m.id === selectedModule);
+      return module?.name.toUpperCase() || "ERP ACQUAPACK S.A.S.";
+    }
+
+    return "ERP ACQUAPACK S.A.S.";
+  };
+
+  const selectModule = useCallback(
+    (moduleId: Module) => {
+      if (!moduleId) return;
+      setSelectedModule(moduleId);
+      if (moduleId === "gestion-tareas" && moduleOptions[moduleId].length === 0) {
+        navigate("/dashboard/gestion-tareas");
+      } else if (moduleId === "notas" && moduleOptions[moduleId].length === 0) {
+        navigate("/dashboard/notas");
+      } else if (moduleId === "documentos" && moduleOptions[moduleId].length === 0) {
+        navigate("/dashboard/documentos/gestionar");
+      } else if (location.pathname !== "/dashboard") {
+        navigate("/dashboard");
+      }
+    },
+    [location.pathname, navigate]
+  );
+
+  const searchResults = (): SearchResult[] => {
+    if (!searchQuery.trim()) return [];
+
+    const query = searchQuery.toLowerCase().trim();
+    const results: SearchResult[] = [];
+    const seenPaths = new Set<string>();
+
+    allowedModules.forEach((module) => {
+      if (module.name.toLowerCase().includes(query)) {
+        results.push({
+          type: "module",
+          moduleId: module.id,
+          title: module.name,
+          icon: module.icon,
+        });
+      }
+
+      if (!module.id) return;
+      const visibleOptions = getVisibleOptionsForModule(module.id);
+
+      visibleOptions.forEach((option, index) => {
+        if (option.title.toLowerCase().includes(query) && !seenPaths.has(option.path)) {
+          seenPaths.add(option.path);
+          results.push({
+            type: "option",
+            moduleId: module.id,
+            optionIndex: index,
+            title: option.title,
+            icon: option.icon,
+            path: option.path,
+          });
+        }
+
+        (option.children || []).forEach((child, childIdx) => {
+          if (child.title.toLowerCase().includes(query) && !seenPaths.has(child.path)) {
+            seenPaths.add(child.path);
+            results.push({
+              type: "option",
+              moduleId: module.id,
+              optionIndex: childIdx,
+              title: child.title,
+              icon: child.icon,
+              path: child.path,
+            });
+          }
+        });
+      });
+    });
+
+    return results;
+  };
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+  };
+
+  const handleResultClick = (result: SearchResult) => {
+    if (result.type === "module") {
+      selectModule(result.moduleId);
+    } else {
+      setSelectedModule(result.moduleId);
+      if (result.path) {
+        navigate(result.path);
+      }
+    }
+    setSearchQuery("");
+  };
+
+  const results = searchResults();
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSearchQuery("");
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMobile && sidebarOpen) {
+      setSidebarOpen(false);
+    }
+  }, [isMobile, sidebarOpen]);
+
+  const handleGoHome = useCallback(() => {
+    setSelectedModule(null);
+    navigate("/dashboard");
+    if (isMobile) setSidebarOpen(false);
+  }, [navigate, isMobile]);
+
+  const handleSidebarModuleClick = useCallback(
+    (moduleId: Exclude<Module, null>, hasChildren: boolean, isExpanded: boolean) => {
+      if (!hasChildren) {
+        selectModule(moduleId);
+        if (isMobile) setSidebarOpen(false);
+        return;
+      }
+      if (isCollapsed) {
+        selectModule(moduleId);
+        return;
+      }
+      const nextExpanded = !isExpanded;
+      setExpandedModules((prev) => ({ ...prev, [moduleId]: nextExpanded }));
+      if (nextExpanded) {
+        setSelectedModule(moduleId);
+      }
+    },
+    [isCollapsed, isMobile, selectModule]
+  );
+
+  const handleToggleSubmodule = useCallback((subPath: string) => {
+    setExpandedSubmodules((prev) => ({
+      ...prev,
+      [subPath]: !prev[subPath],
+    }));
+  }, []);
+
+  const handleNavigateOption = useCallback(
+    (moduleId: Exclude<Module, null>, path: string) => {
+      setSelectedModule(moduleId);
+      navigate(path);
+      if (isMobile) setSidebarOpen(false);
+    },
+    [navigate, isMobile]
+  );
+
+  const handleToggleCollapse = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const nextVal = !prev;
+      localStorage.setItem("sidebar-collapsed", String(nextVal));
+      return nextVal;
+    });
+  }, []);
+
+  const sidebarProps: DashboardSidebarProps = {
+    isCollapsed,
+    isMobile,
+    puedeVerInicio,
+    selectedModule,
+    pathname: location.pathname,
+    allowedModules,
+    expandedModules,
+    expandedSubmodules,
+    getVisibleOptionsForModule,
+    onGoHome: handleGoHome,
+    onModuleClick: handleSidebarModuleClick,
+    onToggleSubmodule: handleToggleSubmodule,
+    onNavigateOption: handleNavigateOption,
+    onToggleCollapse: handleToggleCollapse,
+  };
+
+  const selectedVisibleOptions = selectedModule ? getVisibleOptionsForModule(selectedModule) : [];
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
       <header className="h-14 md:h-16 bg-card border-b border-border flex items-center justify-between px-3 md:px-6 shadow-sm gap-2 md:gap-4">
-        {/* Bot?n men? m?vil y t?tulo */}
+        {/* Botón menú móvil y título */}
         <div className="flex items-center gap-2 md:gap-4 min-w-0">
           {isMobile && (
             <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -761,14 +933,14 @@ const Dashboard = () => {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0 bg-sidebar-bg border-r border-border overflow-y-auto">
-                <SidebarContent />
+                <DashboardSidebar {...sidebarProps} />
               </SheetContent>
             </Sheet>
           )}
           <h1 className="text-lg md:text-2xl font-bold text-foreground truncate">{getDisplayTitle()}</h1>
         </div>
-        
-        {/* Barra de b?squeda - Desktop */}
+
+        {/* Barra de búsqueda - Desktop */}
         {!isMobile ? (
           <div className="flex-1 max-w-md mx-4 min-w-0">
             <div className="relative" ref={searchRef}>
@@ -780,8 +952,8 @@ const Dashboard = () => {
                 onChange={(e) => handleSearch(e.target.value)}
                 className="pl-10 w-full"
               />
-              
-              {/* Resultados de b?squeda */}
+
+              {/* Resultados de búsqueda */}
               {searchQuery.trim() && results.length > 0 && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-md shadow-lg z-50 max-h-96 overflow-y-auto">
                   <div className="p-2">
@@ -806,7 +978,7 @@ const Dashboard = () => {
                   </div>
                 </div>
               )}
-              
+
               {searchQuery.trim() && results.length === 0 && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-md shadow-lg z-50 p-4">
                   <p className="text-sm text-muted-foreground text-center">
@@ -874,7 +1046,7 @@ const Dashboard = () => {
             />
           </div>
         )}
-        
+
         <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
           <Button
             variant="ghost"
@@ -898,13 +1070,23 @@ const Dashboard = () => {
                 </AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem className="cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Configuraciones</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive" onClick={handleLogout}>
+            <DropdownMenuContent align="end" className="w-52">
+              {puedeVerNivelesAcceso && (
+                <>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={() => navigate("/dashboard/gestion-humana/niveles-de-acceso")}
+                  >
+                    <ShieldCheck className="mr-2 h-4 w-4" />
+                    <span>Niveles de Acceso</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuItem
+                className="cursor-pointer text-destructive focus:text-destructive"
+                onClick={handleLogout}
+              >
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Cerrar Sesión</span>
               </DropdownMenuItem>
@@ -917,61 +1099,65 @@ const Dashboard = () => {
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar - Módulos - Solo visible en desktop */}
         {!isMobile && (
-          <aside className={`bg-sidebar-bg border-r border-border overflow-y-auto transition-all duration-300 flex-shrink-0 ${isCollapsed ? "w-16" : "w-80"}`}>
-            <SidebarContent />
+          <aside
+            className={`bg-sidebar-bg border-r border-border overflow-y-auto transition-all duration-300 flex-shrink-0 ${
+              isCollapsed ? "w-16" : "w-80"
+            }`}
+          >
+            <DashboardSidebar {...sidebarProps} />
           </aside>
         )}
 
         {/* Content Area */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          {/* Si hay una ruta anidada, mostrar el Outlet, sino mostrar el contenido del Dashboard */}
           {location.pathname !== "/dashboard" ? (
             <Outlet />
           ) : !selectedModule ? (
-            isSpecialProductionRole ? (
-              <div className="h-full flex items-center justify-center py-12 md:py-0">
-                <p className="text-lg md:text-2xl text-muted-foreground font-light text-center px-4">
-                  Seleccione módulo para ver más información
+            puedeVerInicio ? (
+              <DashboardHome />
+            ) : allowedModules.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center py-16 gap-3 text-center px-4">
+                <div className="p-3 rounded-full bg-muted text-muted-foreground">
+                  <Lock className="h-8 w-8" />
+                </div>
+                <h2 className="text-xl font-semibold text-foreground">
+                  Sin módulos habilitados
+                </h2>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  Tu rol actual no tiene módulos activos asignados en Niveles de Acceso. Contacta al
+                  administrador del sistema.
                 </p>
               </div>
             ) : (
-              <DashboardHome />
+              <div className="h-full flex items-center justify-center py-12 md:py-0">
+                <p className="text-lg md:text-2xl text-muted-foreground font-light text-center px-4">
+                  Seleccione un módulo en el menú lateral para comenzar
+                </p>
+              </div>
             )
-          ) : moduleOptions[selectedModule].length === 0 ? (
-            (selectedModule === "gestion-tareas" || selectedModule === "notas" || selectedModule === "documentos") ? (
+          ) : selectedVisibleOptions.length === 0 ? (
+            selectedModule === "gestion-tareas" ||
+            selectedModule === "notas" ||
+            selectedModule === "documentos" ? (
               <Outlet />
             ) : (
               <div className="h-full flex items-center justify-center py-12 md:py-0">
                 <p className="text-lg md:text-2xl text-muted-foreground font-light text-center px-4">
-                  Este módulo aún no tiene opciones disponibles
+                  Este módulo no tiene opciones habilitadas para tu rol
                 </p>
               </div>
             )
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-              {(isSpecialProductionRole && selectedModule === "produccion"
-                ? moduleOptions[selectedModule].filter((o) => o.title.toLowerCase().includes("agregar"))
-                : isSpecialProductionRole && selectedModule === "conteo-inventario"
-                  ? moduleOptions[selectedModule].filter(
-                      (o) =>
-                        o.path === "/dashboard/conteo/contar" ||
-                        (permitirCorreccionOperarios && o.path === "/dashboard/conteo/corregir")
-                    )
-                  : moduleOptions[selectedModule]
-              ).map((option, index) => {
-                const handleClick = () => {
-                  navigate(option.path);
-                };
-                return (
-                  <ModuleCard
-                    key={index}
-                    title={option.title}
-                    icon={option.icon}
-                    badge={option.badge}
-                    onClick={handleClick}
-                  />
-                );
-              })}
+              {selectedVisibleOptions.map((option) => (
+                <ModuleCard
+                  key={option.path}
+                  title={option.title}
+                  icon={option.icon}
+                  badge={option.badge}
+                  onClick={() => navigate(option.path)}
+                />
+              ))}
             </div>
           )}
         </main>

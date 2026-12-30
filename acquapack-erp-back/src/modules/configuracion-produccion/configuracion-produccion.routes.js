@@ -7,24 +7,66 @@ const {
 	obtenerMaquinas,
 	crearMaquina,
 	actualizarMaquina,
-	eliminarMaquina
+	eliminarMaquina,
 } = require("./configuracion-produccion.controller");
 
-const { denyOperarioOnly } = require("../../common/middlewares/auth");
+const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+
+const PERMISOS_LECTURA_TIPOS_MAQUINA = [
+	"produccion",
+	"produccion.agregar",
+	"produccion.paro_maquina",
+	"produccion.ver",
+	"produccion.informes",
+	"produccion.ver_paros",
+	"produccion.corregir",
+	"produccion.configuracion",
+];
 
 const configuracionProduccionRoutes = express.Router();
 
-// Rutas para tipo_maquina (GET requerido por pantallas de operario en planta)
-configuracionProduccionRoutes.get("/tipo-maquina", obtenerTiposMaquina);
-configuracionProduccionRoutes.post("/tipo-maquina", denyOperarioOnly, crearTipoMaquina);
-configuracionProduccionRoutes.put("/tipo-maquina/:id", denyOperarioOnly, actualizarTipoMaquina);
-configuracionProduccionRoutes.delete("/tipo-maquina/:id", denyOperarioOnly, eliminarTipoMaquina);
+// GET tipo-maquina requerido por pantallas operativas y de supervisión de producción
+configuracionProduccionRoutes.get(
+	"/tipo-maquina",
+	requireAnyPermission(PERMISOS_LECTURA_TIPOS_MAQUINA),
+	obtenerTiposMaquina
+);
+configuracionProduccionRoutes.post(
+	"/tipo-maquina",
+	requirePermission("produccion.configuracion"),
+	crearTipoMaquina
+);
+configuracionProduccionRoutes.put(
+	"/tipo-maquina/:id",
+	requirePermission("produccion.configuracion"),
+	actualizarTipoMaquina
+);
+configuracionProduccionRoutes.delete(
+	"/tipo-maquina/:id",
+	requirePermission("produccion.configuracion"),
+	eliminarTipoMaquina
+);
 
-// Rutas para maquinas (solo roles administrativos)
-configuracionProduccionRoutes.get("/maquina", denyOperarioOnly, obtenerMaquinas);
-configuracionProduccionRoutes.post("/maquina", denyOperarioOnly, crearMaquina);
-configuracionProduccionRoutes.put("/maquina/:id", denyOperarioOnly, actualizarMaquina);
-configuracionProduccionRoutes.delete("/maquina/:id", denyOperarioOnly, eliminarMaquina);
+// Rutas para administración de máquinas
+configuracionProduccionRoutes.get(
+	"/maquina",
+	requirePermission("produccion.configuracion"),
+	obtenerMaquinas
+);
+configuracionProduccionRoutes.post(
+	"/maquina",
+	requirePermission("produccion.configuracion"),
+	crearMaquina
+);
+configuracionProduccionRoutes.put(
+	"/maquina/:id",
+	requirePermission("produccion.configuracion"),
+	actualizarMaquina
+);
+configuracionProduccionRoutes.delete(
+	"/maquina/:id",
+	requirePermission("produccion.configuracion"),
+	eliminarMaquina
+);
 
 module.exports = { configuracionProduccionRoutes };
-
