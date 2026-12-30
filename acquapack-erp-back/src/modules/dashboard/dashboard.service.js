@@ -27,6 +27,25 @@ function restarDiasISO(fechaISO, dias) {
 	return date.toISOString().slice(0, 10);
 }
 
+function obtenerInicioSiguienteMesISO(fechaISO) {
+	const [y, m] = fechaISO.split("-").map(Number);
+	const date = new Date(Date.UTC(y, m, 1));
+	return date.toISOString().slice(0, 10);
+}
+
+function esFechaISOValida(valor) {
+	if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+		return false;
+	}
+	const [y, m, d] = valor.split("-").map(Number);
+	const dt = new Date(Date.UTC(y, m - 1, d));
+	return (
+		dt.getUTCFullYear() === y &&
+		dt.getUTCMonth() === m - 1 &&
+		dt.getUTCDate() === d
+	);
+}
+
 /**
  * Servicio consolidado de KPIs para la pantalla de Inicio del ERP
  */
@@ -34,19 +53,32 @@ class DashboardService {
 	/**
 	 * Obtiene todos los KPIs operativos, comerciales y de gestión humana en una sola consulta paralela
 	 * @param {number|null} idUsuarioActual - ID del usuario autenticado
+	 * @param {string|null} fechaFiltro - Fecha operativa opcional (YYYY-MM-DD) seleccionada en el calendario
 	 * @returns {Promise<Object>}
 	 */
-	async obtenerKpis(idUsuarioActual = null) {
+	async obtenerKpis(idUsuarioActual = null, fechaFiltro = null) {
 		const fechaCalendarioHoy = obtenerFechaColombiaISO();
 		const turnoActual = await produccionService.determinarTurnoPorHora().catch(() => null);
-		const fechaTurnoHoy = turnoActual?.fecha_turno || fechaCalendarioHoy;
+		const fechaTurnoRealHoy = turnoActual?.fecha_turno || fechaCalendarioHoy;
+		const tieneFechaFiltro = esFechaISOValida(fechaFiltro);
+		const fechaTurnoHoy = tieneFechaFiltro ? fechaFiltro : fechaTurnoRealHoy;
+		const esFechaPersonalizada = Boolean(
+			tieneFechaFiltro && fechaFiltro !== fechaTurnoRealHoy
+		);
+		const fechaParoDiaRef = esFechaPersonalizada ? fechaTurnoHoy : fechaCalendarioHoy;
+		const ayerTurno = restarDiasISO(fechaTurnoHoy, 1);
 		const inicioMes = `${fechaTurnoHoy.slice(0, 7)}-01`;
+		const inicioSiguienteMes = obtenerInicioSiguienteMesISO(fechaTurnoHoy);
 		const hace6Dias = restarDiasISO(fechaTurnoHoy, 6);
+		const hace7Dias = restarDiasISO(fechaTurnoHoy, 7);
+		const fechaDesdeProd = ayerTurno < inicioMes ? ayerTurno : inicioMes;
 
 		const [
+			turnosRes,
 			prodResumenRes,
 			prodPorTipoRes,
 			prodPorMaquinaRes,
+			prodPorTurnoMaquinaRes,
 			prodUltimos7DiasRes,
 			prodUltimos7DiasDetalleRes,
 			parosRes,
@@ -59,7 +91,15 @@ class DashboardService {
 			cajasRes,
 			stockBajoRes,
 		] = await Promise.all([
-			// 1. Producción hoy (fecha_turno) y mes actual
+			// 0. Catálogo de turnos configurados
+			pool.query(
+				`
+				SELECT id_turno, nombre, horario
+				FROM public.turno
+				ORDER BY id_turno ASC
+				`
+			).catch(() => ({ rows: [] })),
+			// 1. Producción del día consultado (fecha_turno) y mes correspondiente
 			pool.query(
 				`
 				SELECT
@@ -71,12 +111,12 @@ class DashboardService {
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
 				FROM public.produccion p
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
-				WHERE p.fecha_turno >= $2::date
+				WHERE p.fecha_turno >= $2::date AND p.fecha_turno < $3::date
 				`,
-				[fechaTurnoHoy, inicioMes]
+				[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
 			),
 
-			// 2. Producción por tipo de máquina (mes actual y hoy)
+			// 2. Producción por tipo de máquina (mes correspondiente y día consultado)
 			pool.query(
 				`
 				SELECT
@@ -90,15 +130,18 @@ class DashboardService {
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
 				FROM public.tipo_maquina tm
 				LEFT JOIN public.maquinas m ON m.id_tipo_maquina = tm.id_tipo_maquina
-				LEFT JOIN public.produccion p ON p.id_maquina = m.id_maquina AND p.fecha_turno >= $2::date
+				LEFT JOIN public.produccion p
+					ON p.id_maquina = m.id_maquina
+					AND p.fecha_turno >= $2::date
+					AND p.fecha_turno < $3::date
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
 				GROUP BY tm.id_tipo_maquina, tm.nombre
 				ORDER BY kilos_mes DESC, metros_mes DESC, tm.nombre ASC
 				`,
-				[fechaTurnoHoy, inicioMes]
+				[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
 			),
 
-			// 2b. Producción por máquina individual (mes actual y hoy)
+			// 2b. Producción por máquina individual (mes correspondiente y día consultado)
 			pool.query(
 				`
 				SELECT
@@ -114,12 +157,40 @@ class DashboardService {
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
 				FROM public.maquinas m
 				LEFT JOIN public.tipo_maquina tm ON m.id_tipo_maquina = tm.id_tipo_maquina
-				LEFT JOIN public.produccion p ON p.id_maquina = m.id_maquina AND p.fecha_turno >= $2::date
+				LEFT JOIN public.produccion p
+					ON p.id_maquina = m.id_maquina
+					AND p.fecha_turno >= $2::date
+					AND p.fecha_turno < $3::date
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
 				GROUP BY m.id_maquina, m.nombre, m.id_tipo_maquina, tm.nombre
 				ORDER BY tm.nombre ASC NULLS LAST, m.nombre ASC
 				`,
-				[fechaTurnoHoy, inicioMes]
+				[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+			),
+
+			// 2c. Producción desglosada por turno y máquina (día consultado, día previo y mes)
+			pool.query(
+				`
+				SELECT
+					p.id_turno,
+					p.id_maquina,
+					m.id_tipo_maquina,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 2), 0) AS metros_hoy,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $2::date) AS registros_ayer,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $2::date AND pm.id_medida = 5), 0) AS kilos_ayer,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $2::date AND pm.id_medida = 2), 0) AS metros_ayer,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $5::date) AS registros_mes,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $5::date AND pm.id_medida = 5), 0) AS kilos_mes,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $5::date AND pm.id_medida = 2), 0) AS metros_mes
+				FROM public.produccion p
+				LEFT JOIN public.maquinas m ON p.id_maquina = m.id_maquina
+				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
+				WHERE p.fecha_turno >= $4::date AND p.fecha_turno < $5::date
+				GROUP BY p.id_turno, m.id_tipo_maquina, p.id_maquina
+				`,
+				[fechaTurnoHoy, ayerTurno, inicioMes, fechaDesdeProd, inicioSiguienteMes]
 			),
 
 			// 3. Tendencia de producción últimos 7 días operativos
@@ -139,11 +210,12 @@ class DashboardService {
 				[hace6Dias, fechaTurnoHoy]
 			),
 
-			// 3b. Detalle diario últimos 7 días por máquina y tipo de máquina
+			// 3b. Detalle diario últimos días por turno, máquina y tipo de máquina
 			pool.query(
 				`
 				SELECT
 					TO_CHAR(p.fecha_turno, 'YYYY-MM-DD') AS fecha,
+					p.id_turno,
 					p.id_maquina,
 					m.id_tipo_maquina,
 					COUNT(DISTINCT p.id_produccion) AS registros,
@@ -153,22 +225,42 @@ class DashboardService {
 				LEFT JOIN public.maquinas m ON p.id_maquina = m.id_maquina
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
 				WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date
-				GROUP BY p.id_maquina, m.id_tipo_maquina, p.fecha_turno
+				GROUP BY p.id_turno, p.id_maquina, m.id_tipo_maquina, p.fecha_turno
 				ORDER BY p.fecha_turno ASC, p.id_maquina ASC
 				`,
-				[hace6Dias, fechaTurnoHoy]
+				[hace7Dias, fechaTurnoHoy]
 			),
 
-			// 4. Paros de máquina hoy y mes actual
+			// 4. Paros de máquina del día consultado, por turno (regla Colombia 06:15–18:14 / 18:15–06:14) y mes
 			pool.query(
 				`
 				SELECT
 					COUNT(*) FILTER (WHERE fecha_paro = $1::date) AS paros_hoy,
-					COUNT(*) AS paros_mes
+					COUNT(*) FILTER (WHERE fecha_paro >= $2::date AND fecha_paro < $6::date) AS paros_mes,
+					COUNT(*) FILTER (
+						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $4::date
+						  AND hora_paro >= '06:15:00'::time AND hora_paro < '18:15:00'::time
+					) AS paros_diurno_hoy,
+					COUNT(*) FILTER (
+						WHERE fecha_paro >= $2::date AND fecha_paro < $6::date
+						  AND hora_paro >= '06:15:00'::time AND hora_paro < '18:15:00'::time
+					) AS paros_diurno_mes,
+					COUNT(*) FILTER (
+						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $4::date
+						  AND (hora_paro >= '18:15:00'::time OR hora_paro < '06:15:00'::time)
+					) AS paros_nocturno_hoy,
+					COUNT(*) FILTER (
+						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $5::date
+						  AND (hora_paro >= '18:15:00'::time OR hora_paro < '06:15:00'::time)
+					) AS paros_nocturno_ayer,
+					COUNT(*) FILTER (
+						WHERE fecha_paro >= $2::date AND fecha_paro < $6::date
+						  AND (hora_paro >= '18:15:00'::time OR hora_paro < '06:15:00'::time)
+					) AS paros_nocturno_mes
 				FROM public.tbl_paros
-				WHERE fecha_paro >= $2::date
+				WHERE fecha_paro >= $3::date AND fecha_paro <= ($6::date + INTERVAL '1 day')::date
 				`,
-				[fechaCalendarioHoy, inicioMes]
+				[fechaParoDiaRef, inicioMes, fechaDesdeProd, fechaTurnoHoy, ayerTurno, inicioSiguienteMes]
 			).catch(() => ({ rows: [{ paros_hoy: 0, paros_mes: 0 }] })),
 
 			// 5. Usuarios activos
@@ -197,40 +289,40 @@ class DashboardService {
 				[idUsuarioActual || -1]
 			),
 
-			// 8. Nóminas del mes actual
+			// 8. Nóminas del mes correspondiente
 			pool.query(
 				`
 				SELECT
 					COUNT(*) AS cantidad_mes,
 					COALESCE(SUM(total_pagar), 0) AS total_pagado_mes
 				FROM public.nomina
-				WHERE fecha_nomina >= $1::date
+				WHERE fecha_nomina >= $1::date AND fecha_nomina < $2::date
 				`,
-				[inicioMes]
+				[inicioMes, inicioSiguienteMes]
 			),
 
-			// 9. Ventas / salidas del mes actual
+			// 9. Ventas / salidas del mes correspondiente
 			pool.query(
 				`
 				SELECT
 					COUNT(*) AS cantidad_mes,
 					COALESCE(SUM(total_factura), 0) AS total_mes
 				FROM public.salidas
-				WHERE fecha_creacion >= $1::date
+				WHERE fecha_creacion >= $1::date AND fecha_creacion < $2::date
 				`,
-				[inicioMes]
+				[inicioMes, inicioSiguienteMes]
 			),
 
-			// 10. Compras / facturas del mes actual
+			// 10. Compras / facturas del mes correspondiente
 			pool.query(
 				`
 				SELECT
 					COUNT(*) AS cantidad_mes,
 					COALESCE(SUM(total_factura), 0) AS total_mes
 				FROM public.facturas
-				WHERE fecha_creacion >= $1::date
+				WHERE fecha_creacion >= $1::date AND fecha_creacion < $2::date
 				`,
-				[inicioMes]
+				[inicioMes, inicioSiguienteMes]
 			),
 
 			// 11. Saldo total en cajas activas
@@ -305,14 +397,281 @@ class DashboardService {
 				!(a.pendientes || []).some((p) => p.prioridad === "alta")
 		).length;
 
+		const redondear2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+		const tiposCatalogo = (prodPorTipoRes.rows || [])
+			.filter((r) => r && r.id_tipo_maquina != null)
+			.map((r) => ({
+				id_tipo_maquina: r.id_tipo_maquina,
+				tipo_maquina: r.tipo_maquina,
+				registros_hoy: Number(r.registros_hoy) || 0,
+				kilos_hoy: redondear2(parseFloat(r.kilos_hoy)),
+				metros_hoy: redondear2(parseFloat(r.metros_hoy)),
+				registros_mes: Number(r.registros_mes) || 0,
+				kilos_mes: redondear2(parseFloat(r.kilos_mes)),
+				metros_mes: redondear2(parseFloat(r.metros_mes)),
+			}));
+
+		const maquinasCatalogo = (prodPorMaquinaRes.rows || [])
+			.filter((r) => r && r.id_maquina != null)
+			.map((r) => ({
+				id_maquina: r.id_maquina,
+				maquina: r.maquina || `Máquina #${r.id_maquina}`,
+				id_tipo_maquina: r.id_tipo_maquina ?? null,
+				tipo_maquina: r.tipo_maquina || "Sin tipo",
+				registros_hoy: Number(r.registros_hoy) || 0,
+				kilos_hoy: redondear2(parseFloat(r.kilos_hoy)),
+				metros_hoy: redondear2(parseFloat(r.metros_hoy)),
+				registros_mes: Number(r.registros_mes) || 0,
+				kilos_mes: redondear2(parseFloat(r.kilos_mes)),
+				metros_mes: redondear2(parseFloat(r.metros_mes)),
+			}));
+
+		const todosDetallesDias = (prodUltimos7DiasDetalleRes.rows || [])
+			.filter((r) => r && r.fecha)
+			.map((r) => ({
+				fecha: r.fecha,
+				id_turno: r.id_turno ?? null,
+				id_maquina: r.id_maquina ?? null,
+				id_tipo_maquina: r.id_tipo_maquina ?? null,
+				registros: Number(r.registros) || 0,
+				kilos: redondear2(parseFloat(r.kilos)),
+				metros: redondear2(parseFloat(r.metros)),
+			}));
+
+		// Catálogo de turnos disponibles (con fallback al turnoActual si la tabla viene vacía en mocks)
+		let listaTurnosRaw = (turnosRes.rows || []).filter((t) => t && t.id_turno != null);
+		if (listaTurnosRaw.length === 0 && turnoActual?.id_turno != null) {
+			listaTurnosRaw = [
+				{
+					id_turno: turnoActual.id_turno,
+					nombre: turnoActual.nombre,
+					horario: turnoActual.horario || null,
+				},
+			];
+		}
+
+		const esTurnoActualDiurno = String(turnoActual?.nombre || "")
+			.toLowerCase()
+			.includes("diurno");
+
+		const filasTurnoMaquina = (prodPorTurnoMaquinaRes.rows || []).filter(
+			(r) => r && r.id_turno != null
+		);
+
+		const turnosDisponibles = [];
+		const vistasPorTurno = {};
+
+		for (const t of listaTurnosRaw) {
+			const idTurnoNum = Number(t.id_turno);
+			const esActual =
+				!esFechaPersonalizada &&
+				turnoActual?.id_turno != null &&
+				Number(turnoActual.id_turno) === idTurnoNum;
+			const nombreLower = String(t.nombre || "").toLowerCase();
+			const esNocturno = nombreLower.includes("nocturno");
+			const esDiurno = nombreLower.includes("diurno");
+
+			// Solo cuando estamos viendo HOY en vivo durante el turno Diurno (06:15–18:14) y consultan Nocturno,
+			// usamos la última jornada nocturna cerrada (ayerTurno). Si el usuario eligió una fecha en el calendario,
+			// se usa exactamente la fecha elegida para todos los turnos de ese día.
+			const usarJornadaAyer =
+				!esFechaPersonalizada && !esActual && esTurnoActualDiurno && esNocturno;
+			const fechaJornadaTurno = usarJornadaAyer ? ayerTurno : fechaTurnoHoy;
+
+			turnosDisponibles.push({
+				id_turno: idTurnoNum,
+				nombre: t.nombre || `Turno #${idTurnoNum}`,
+				horario: t.horario || null,
+				es_actual: esActual,
+				fecha_jornada: fechaJornadaTurno,
+			});
+
+			const filasDeEsteTurno = filasTurnoMaquina.filter(
+				(r) => Number(r.id_turno) === idTurnoNum
+			);
+
+			let regHoyTurno = 0;
+			let kgHoyTurno = 0;
+			let mHoyTurno = 0;
+			let regMesTurno = 0;
+			let kgMesTurno = 0;
+			let mMesTurno = 0;
+
+			const acumPorTipo = new Map();
+			const acumPorMaquina = new Map();
+
+			for (const fila of filasDeEsteTurno) {
+				const rJor = Number(usarJornadaAyer ? fila.registros_ayer : fila.registros_hoy) || 0;
+				const kJor = parseFloat(usarJornadaAyer ? fila.kilos_ayer : fila.kilos_hoy) || 0;
+				const mJor = parseFloat(usarJornadaAyer ? fila.metros_ayer : fila.metros_hoy) || 0;
+				const rMes = Number(fila.registros_mes) || 0;
+				const kMes = parseFloat(fila.kilos_mes) || 0;
+				const mMes = parseFloat(fila.metros_mes) || 0;
+
+				regHoyTurno += rJor;
+				kgHoyTurno += kJor;
+				mHoyTurno += mJor;
+				regMesTurno += rMes;
+				kgMesTurno += kMes;
+				mMesTurno += mMes;
+
+				if (fila.id_tipo_maquina != null) {
+					const keyTipo = Number(fila.id_tipo_maquina);
+					const prevT = acumPorTipo.get(keyTipo) || {
+						registros_hoy: 0,
+						kilos_hoy: 0,
+						metros_hoy: 0,
+						registros_mes: 0,
+						kilos_mes: 0,
+						metros_mes: 0,
+					};
+					prevT.registros_hoy += rJor;
+					prevT.kilos_hoy += kJor;
+					prevT.metros_hoy += mJor;
+					prevT.registros_mes += rMes;
+					prevT.kilos_mes += kMes;
+					prevT.metros_mes += mMes;
+					acumPorTipo.set(keyTipo, prevT);
+				}
+
+				if (fila.id_maquina != null) {
+					const keyMaq = Number(fila.id_maquina);
+					const prevM = acumPorMaquina.get(keyMaq) || {
+						registros_hoy: 0,
+						kilos_hoy: 0,
+						metros_hoy: 0,
+						registros_mes: 0,
+						kilos_mes: 0,
+						metros_mes: 0,
+					};
+					prevM.registros_hoy += rJor;
+					prevM.kilos_hoy += kJor;
+					prevM.metros_hoy += mJor;
+					prevM.registros_mes += rMes;
+					prevM.kilos_mes += kMes;
+					prevM.metros_mes += mMes;
+					acumPorMaquina.set(keyMaq, prevM);
+				}
+			}
+
+			const porTipoTurno = tiposCatalogo
+				.map((tm) => {
+					const ac = acumPorTipo.get(Number(tm.id_tipo_maquina));
+					return {
+						id_tipo_maquina: tm.id_tipo_maquina,
+						tipo_maquina: tm.tipo_maquina,
+						registros_hoy: ac ? ac.registros_hoy : 0,
+						kilos_hoy: ac ? redondear2(ac.kilos_hoy) : 0,
+						metros_hoy: ac ? redondear2(ac.metros_hoy) : 0,
+						registros_mes: ac ? ac.registros_mes : 0,
+						kilos_mes: ac ? redondear2(ac.kilos_mes) : 0,
+						metros_mes: ac ? redondear2(ac.metros_mes) : 0,
+					};
+				})
+				.sort(
+					(a, b) =>
+						b.kilos_mes - a.kilos_mes ||
+						b.metros_mes - a.metros_mes ||
+						String(a.tipo_maquina || "").localeCompare(String(b.tipo_maquina || ""))
+				);
+
+			const porMaquinaTurno = maquinasCatalogo.map((mq) => {
+				const ac = acumPorMaquina.get(Number(mq.id_maquina));
+				return {
+					id_maquina: mq.id_maquina,
+					maquina: mq.maquina,
+					id_tipo_maquina: mq.id_tipo_maquina,
+					tipo_maquina: mq.tipo_maquina,
+					registros_hoy: ac ? ac.registros_hoy : 0,
+					kilos_hoy: ac ? redondear2(ac.kilos_hoy) : 0,
+					metros_hoy: ac ? redondear2(ac.metros_hoy) : 0,
+					registros_mes: ac ? ac.registros_mes : 0,
+					kilos_mes: ac ? redondear2(ac.kilos_mes) : 0,
+					metros_mes: ac ? redondear2(ac.metros_mes) : 0,
+				};
+			});
+
+			const inicio7Turno = restarDiasISO(fechaJornadaTurno, 6);
+			const detalles7Turno = todosDetallesDias.filter(
+				(d) =>
+					Number(d.id_turno) === idTurnoNum &&
+					d.fecha >= inicio7Turno &&
+					d.fecha <= fechaJornadaTurno
+			);
+
+			const mapa7Turno = new Map();
+			for (const det of detalles7Turno) {
+				const prevD = mapa7Turno.get(det.fecha) || {
+					fecha: det.fecha,
+					registros: 0,
+					kilos: 0,
+					metros: 0,
+				};
+				prevD.registros += det.registros;
+				prevD.kilos = redondear2(prevD.kilos + det.kilos);
+				prevD.metros = redondear2(prevD.metros + det.metros);
+				mapa7Turno.set(det.fecha, prevD);
+			}
+
+			const ultimos7Turno = [];
+			for (let i = 6; i >= 0; i--) {
+				const f = restarDiasISO(fechaJornadaTurno, i);
+				ultimos7Turno.push(
+					mapa7Turno.get(f) || {
+						fecha: f,
+						registros: 0,
+						kilos: 0,
+						metros: 0,
+					}
+				);
+			}
+
+			let parosHoyTurno = Number(parosRow.paros_hoy) || 0;
+			let parosMesTurno = Number(parosRow.paros_mes) || 0;
+			if (esDiurno && parosRow.paros_diurno_hoy !== undefined) {
+				parosHoyTurno = Number(parosRow.paros_diurno_hoy) || 0;
+				parosMesTurno = Number(parosRow.paros_diurno_mes) || 0;
+			} else if (esNocturno && parosRow.paros_nocturno_hoy !== undefined) {
+				parosHoyTurno =
+					Number(
+						usarJornadaAyer
+							? parosRow.paros_nocturno_ayer
+							: parosRow.paros_nocturno_hoy
+					) || 0;
+				parosMesTurno = Number(parosRow.paros_nocturno_mes) || 0;
+			}
+
+			vistasPorTurno[String(idTurnoNum)] = {
+				id_turno: idTurnoNum,
+				nombre_turno: t.nombre || `Turno #${idTurnoNum}`,
+				es_actual: esActual,
+				fecha_jornada: fechaJornadaTurno,
+				registros_hoy: regHoyTurno,
+				kilos_hoy: redondear2(kgHoyTurno),
+				metros_hoy: redondear2(mHoyTurno),
+				registros_mes: regMesTurno,
+				kilos_mes: redondear2(kgMesTurno),
+				metros_mes: redondear2(mMesTurno),
+				paros_hoy: parosHoyTurno,
+				paros_mes: parosMesTurno,
+				por_tipo_maquina: porTipoTurno,
+				por_maquina: porMaquinaTurno,
+				ultimos_7_dias: ultimos7Turno,
+				ultimos_7_dias_detalle: detalles7Turno,
+			};
+		}
+
 		logger.info(
-			{ fechaTurnoHoy, inicioMes, alertas: alertasLista.length },
+			{ fechaTurnoHoy, inicioMes, alertas: alertasLista.length, turnos: turnosDisponibles.length },
 			"KPIs de dashboard generados exitosamente"
 		);
 
 		return {
 			fecha_hoy: fechaCalendarioHoy,
-			fecha_turno_hoy: fechaTurnoHoy,
+			fecha_turno_hoy: fechaTurnoRealHoy,
+			fecha_consultada: fechaTurnoHoy,
+			es_fecha_personalizada: esFechaPersonalizada,
 			inicio_mes: inicioMes,
 			turno_actual: turnoActual
 				? {
@@ -322,50 +681,23 @@ class DashboardService {
 						fecha_turno: turnoActual.fecha_turno || fechaTurnoHoy,
 					}
 				: null,
+			turnos_disponibles: turnosDisponibles,
 			produccion: {
 				registros_hoy: Number(prodRow.registros_hoy) || 0,
-				kilos_hoy: Math.round((parseFloat(prodRow.kilos_hoy) || 0) * 100) / 100,
-				metros_hoy: Math.round((parseFloat(prodRow.metros_hoy) || 0) * 100) / 100,
+				kilos_hoy: redondear2(parseFloat(prodRow.kilos_hoy)),
+				metros_hoy: redondear2(parseFloat(prodRow.metros_hoy)),
 				registros_mes: Number(prodRow.registros_mes) || 0,
-				kilos_mes: Math.round((parseFloat(prodRow.kilos_mes) || 0) * 100) / 100,
-				metros_mes: Math.round((parseFloat(prodRow.metros_mes) || 0) * 100) / 100,
+				kilos_mes: redondear2(parseFloat(prodRow.kilos_mes)),
+				metros_mes: redondear2(parseFloat(prodRow.metros_mes)),
 				paros_hoy: Number(parosRow.paros_hoy) || 0,
 				paros_mes: Number(parosRow.paros_mes) || 0,
-				por_tipo_maquina: (prodPorTipoRes.rows || []).map((r) => ({
-					id_tipo_maquina: r.id_tipo_maquina,
-					tipo_maquina: r.tipo_maquina,
-					registros_hoy: Number(r.registros_hoy) || 0,
-					kilos_hoy: Math.round((parseFloat(r.kilos_hoy) || 0) * 100) / 100,
-					metros_hoy: Math.round((parseFloat(r.metros_hoy) || 0) * 100) / 100,
-					registros_mes: Number(r.registros_mes) || 0,
-					kilos_mes: Math.round((parseFloat(r.kilos_mes) || 0) * 100) / 100,
-					metros_mes: Math.round((parseFloat(r.metros_mes) || 0) * 100) / 100,
-				})),
-				por_maquina: (prodPorMaquinaRes.rows || [])
-					.filter((r) => r && r.id_maquina != null)
-					.map((r) => ({
-						id_maquina: r.id_maquina,
-						maquina: r.maquina || `Máquina #${r.id_maquina}`,
-						id_tipo_maquina: r.id_tipo_maquina ?? null,
-						tipo_maquina: r.tipo_maquina || "Sin tipo",
-						registros_hoy: Number(r.registros_hoy) || 0,
-						kilos_hoy: Math.round((parseFloat(r.kilos_hoy) || 0) * 100) / 100,
-						metros_hoy: Math.round((parseFloat(r.metros_hoy) || 0) * 100) / 100,
-						registros_mes: Number(r.registros_mes) || 0,
-						kilos_mes: Math.round((parseFloat(r.kilos_mes) || 0) * 100) / 100,
-						metros_mes: Math.round((parseFloat(r.metros_mes) || 0) * 100) / 100,
-					})),
+				por_tipo_maquina: tiposCatalogo,
+				por_maquina: maquinasCatalogo,
 				ultimos_7_dias: ultimos7Dias,
-				ultimos_7_dias_detalle: (prodUltimos7DiasDetalleRes.rows || [])
-					.filter((r) => r && r.fecha)
-					.map((r) => ({
-						fecha: r.fecha,
-						id_maquina: r.id_maquina ?? null,
-						id_tipo_maquina: r.id_tipo_maquina ?? null,
-						registros: Number(r.registros) || 0,
-						kilos: Math.round((parseFloat(r.kilos) || 0) * 100) / 100,
-						metros: Math.round((parseFloat(r.metros) || 0) * 100) / 100,
-					})),
+				ultimos_7_dias_detalle: todosDetallesDias.filter(
+					(d) => d.fecha >= hace6Dias && d.fecha <= fechaTurnoHoy
+				),
+				por_turno: vistasPorTurno,
 			},
 			usuarios: {
 				total_activos: Number(usuariosRow.total_activos) || 0,

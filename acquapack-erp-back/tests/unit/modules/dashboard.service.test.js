@@ -37,6 +37,14 @@ describe("DashboardService - obtenerKpis", () => {
 		]);
 
 		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("FROM public.turno")) {
+				return {
+					rows: [
+						{ id_turno: 1, nombre: "Diurno", horario: "06:15 - 18:14" },
+						{ id_turno: 2, nombre: "Nocturno", horario: "18:15 - 06:14" },
+					],
+				};
+			}
 			if (sql.includes("FROM public.tipo_maquina tm")) {
 				return {
 					rows: [
@@ -71,11 +79,55 @@ describe("DashboardService - obtenerKpis", () => {
 					],
 				};
 			}
-			if (sql.includes("GROUP BY p.id_maquina, m.id_tipo_maquina, p.fecha_turno")) {
+			if (sql.includes("GROUP BY p.id_turno, m.id_tipo_maquina, p.id_maquina")) {
 				return {
 					rows: [
 						{
+							id_turno: 1,
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros_hoy: "4",
+							kilos_hoy: "320.5",
+							metros_hoy: "1500",
+							registros_ayer: "3",
+							kilos_ayer: "250",
+							metros_ayer: "500",
+							registros_mes: "22",
+							kilos_mes: "2100.25",
+							metros_mes: "10200",
+						},
+						{
+							id_turno: 2,
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros_hoy: "0",
+							kilos_hoy: "0",
+							metros_hoy: "0",
+							registros_ayer: "2",
+							kilos_ayer: "150",
+							metros_ayer: "400",
+							registros_mes: "18",
+							kilos_mes: "1700",
+							metros_mes: "8000",
+						},
+					],
+				};
+			}
+			if (sql.includes("GROUP BY p.id_turno, p.id_maquina, m.id_tipo_maquina, p.fecha_turno")) {
+				return {
+					rows: [
+						{
+							fecha: "2026-12-28",
+							id_turno: 2,
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros: "2",
+							kilos: "150",
+							metros: "400",
+						},
+						{
 							fecha: "2026-12-29",
+							id_turno: 1,
 							id_maquina: 3,
 							id_tipo_maquina: 1,
 							registros: "4",
@@ -108,7 +160,19 @@ describe("DashboardService - obtenerKpis", () => {
 				};
 			}
 			if (sql.includes("FROM public.tbl_paros")) {
-				return { rows: [{ paros_hoy: "1", paros_mes: "7" }] };
+				return {
+					rows: [
+						{
+							paros_hoy: "1",
+							paros_mes: "7",
+							paros_diurno_hoy: "1",
+							paros_diurno_mes: "4",
+							paros_nocturno_hoy: "0",
+							paros_nocturno_ayer: "2",
+							paros_nocturno_mes: "3",
+						},
+					],
+				};
 			}
 			if (sql.includes("FROM public.usuarios u")) {
 				return { rows: [{ total_activos: "24" }] };
@@ -155,9 +219,26 @@ describe("DashboardService - obtenerKpis", () => {
 		assert.equal(kpis.produccion.por_maquina[0].kilos_hoy, 320.5);
 		assert.equal(kpis.produccion.por_maquina[0].metros_hoy, 1500);
 		assert.equal(kpis.produccion.ultimos_7_dias.length, 7);
-		assert.equal(kpis.produccion.ultimos_7_dias_detalle.length, 1);
-		assert.equal(kpis.produccion.ultimos_7_dias_detalle[0].id_maquina, 3);
-		assert.equal(kpis.produccion.ultimos_7_dias_detalle[0].metros, 1500);
+		assert.equal(kpis.produccion.ultimos_7_dias_detalle.length, 2);
+		assert.equal(kpis.produccion.ultimos_7_dias_detalle[1].id_maquina, 3);
+		assert.equal(kpis.produccion.ultimos_7_dias_detalle[1].metros, 1500);
+
+		// Desglose por turno (Diurno actual en 2026-12-29; Nocturno consulta última jornada cerrada 2026-12-28)
+		assert.equal(kpis.turnos_disponibles.length, 2);
+		assert.equal(kpis.turnos_disponibles[0].es_actual, true);
+		assert.equal(kpis.turnos_disponibles[0].fecha_jornada, "2026-12-29");
+		assert.equal(kpis.turnos_disponibles[1].es_actual, false);
+		assert.equal(kpis.turnos_disponibles[1].fecha_jornada, "2026-12-28");
+
+		assert.equal(kpis.produccion.por_turno["1"].kilos_hoy, 320.5);
+		assert.equal(kpis.produccion.por_turno["1"].kilos_mes, 2100.25);
+		assert.equal(kpis.produccion.por_turno["1"].paros_hoy, 1);
+		assert.equal(kpis.produccion.por_turno["2"].fecha_jornada, "2026-12-28");
+		assert.equal(kpis.produccion.por_turno["2"].kilos_hoy, 150);
+		assert.equal(kpis.produccion.por_turno["2"].metros_hoy, 400);
+		assert.equal(kpis.produccion.por_turno["2"].paros_hoy, 2);
+		assert.equal(kpis.produccion.por_turno["2"].ultimos_7_dias[6].fecha, "2026-12-28");
+		assert.equal(kpis.produccion.por_turno["2"].ultimos_7_dias[6].kilos, 150);
 		assert.equal(kpis.produccion.ultimos_7_dias[6].fecha, "2026-12-29");
 		assert.equal(kpis.produccion.ultimos_7_dias[6].kilos, 320.5);
 		assert.equal(kpis.produccion.ultimos_7_dias[0].kilos, 0); // día sin datos rellenado con 0
@@ -201,5 +282,77 @@ describe("DashboardService - obtenerKpis", () => {
 		assert.equal(kpis.produccion.ultimos_7_dias.length, 7);
 		assert.equal(kpis.usuarios.con_alertas, 0);
 		assert.deepEqual(kpis.usuarios.alertas, []);
+	});
+
+	it("permite consultar una fecha histórica del calendario manteniendo ambos turnos en esa fecha", async (t) => {
+		// Arrange
+		t.mock.method(produccionService, "determinarTurnoPorHora", async () => ({
+			id_turno: 1,
+			nombre: "Diurno",
+			horario: "06:15 - 18:14",
+			fecha_turno: "2026-12-29",
+		}));
+		t.mock.method(usuariosService, "obtenerAlertasUsuarios", async () => []);
+
+		mockPoolQuery(t, async (sql) => {
+			if (sql.includes("FROM public.turno")) {
+				return {
+					rows: [
+						{ id_turno: 1, nombre: "Diurno", horario: "06:15 - 18:14" },
+						{ id_turno: 2, nombre: "Nocturno", horario: "18:15 - 06:14" },
+					],
+				};
+			}
+			if (sql.includes("GROUP BY p.id_turno, m.id_tipo_maquina, p.id_maquina")) {
+				return {
+					rows: [
+						{
+							id_turno: 1,
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros_hoy: "5",
+							kilos_hoy: "410",
+							metros_hoy: "1200",
+							registros_ayer: "0",
+							kilos_ayer: "0",
+							metros_ayer: "0",
+							registros_mes: "30",
+							kilos_mes: "2800",
+							metros_mes: "9000",
+						},
+						{
+							id_turno: 2,
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros_hoy: "6",
+							kilos_hoy: "520",
+							metros_hoy: "1600",
+							registros_ayer: "1",
+							kilos_ayer: "90",
+							metros_ayer: "100",
+							registros_mes: "28",
+							kilos_mes: "2600",
+							metros_mes: "8500",
+						},
+					],
+				};
+			}
+			return { rows: [{}] };
+		});
+
+		// Act
+		const kpis = await dashboardService.obtenerKpis(7, "2026-12-20");
+
+		// Assert
+		assert.equal(kpis.fecha_turno_hoy, "2026-12-29");
+		assert.equal(kpis.fecha_consultada, "2026-12-20");
+		assert.equal(kpis.es_fecha_personalizada, true);
+		assert.equal(kpis.turnos_disponibles[0].es_actual, false);
+		assert.equal(kpis.turnos_disponibles[0].fecha_jornada, "2026-12-20");
+		assert.equal(kpis.turnos_disponibles[1].es_actual, false);
+		assert.equal(kpis.turnos_disponibles[1].fecha_jornada, "2026-12-20");
+		assert.equal(kpis.produccion.por_turno["1"].kilos_hoy, 410);
+		assert.equal(kpis.produccion.por_turno["2"].kilos_hoy, 520);
+		assert.equal(kpis.produccion.ultimos_7_dias[6].fecha, "2026-12-20");
 	});
 });

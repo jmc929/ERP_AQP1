@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Factory,
@@ -18,7 +18,9 @@ import {
   Users,
   BarChart3,
   Loader2,
+  CalendarDays,
 } from "lucide-react";
+import { es } from "date-fns/locale";
 import {
   ResponsiveContainer,
   BarChart,
@@ -31,6 +33,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -77,6 +81,7 @@ interface ProduccionDia {
 
 interface ProduccionDiaDetalle {
   fecha: string;
+  id_turno?: number | null;
   id_maquina: number | null;
   id_tipo_maquina: number | null;
   registros: number;
@@ -84,9 +89,38 @@ interface ProduccionDiaDetalle {
   metros: number;
 }
 
+interface TurnoDisponible {
+  id_turno: number;
+  nombre: string;
+  horario: string | null;
+  es_actual: boolean;
+  fecha_jornada: string;
+}
+
+interface ProduccionVistaTurno {
+  id_turno: number;
+  nombre_turno: string;
+  es_actual: boolean;
+  fecha_jornada: string;
+  registros_hoy: number;
+  kilos_hoy: number;
+  metros_hoy: number;
+  registros_mes: number;
+  kilos_mes: number;
+  metros_mes: number;
+  paros_hoy: number;
+  paros_mes: number;
+  por_tipo_maquina: ProduccionTipoMaquina[];
+  por_maquina: ProduccionMaquina[];
+  ultimos_7_dias: ProduccionDia[];
+  ultimos_7_dias_detalle: ProduccionDiaDetalle[];
+}
+
 interface DashboardKpis {
   fecha_hoy: string;
   fecha_turno_hoy: string;
+  fecha_consultada?: string;
+  es_fecha_personalizada?: boolean;
   inicio_mes: string;
   turno_actual: {
     id_turno: number;
@@ -94,6 +128,7 @@ interface DashboardKpis {
     horario: string | null;
     fecha_turno: string;
   } | null;
+  turnos_disponibles?: TurnoDisponible[];
   produccion: {
     registros_hoy: number;
     kilos_hoy: number;
@@ -107,6 +142,7 @@ interface DashboardKpis {
     por_maquina?: ProduccionMaquina[];
     ultimos_7_dias: ProduccionDia[];
     ultimos_7_dias_detalle?: ProduccionDiaDetalle[];
+    por_turno?: Record<string, ProduccionVistaTurno>;
   };
   usuarios: {
     total_activos: number;
@@ -176,6 +212,24 @@ const formatearDiaCorto = (iso: string) => {
   if (!match) return iso;
   const mes = MESES_CORTOS[Number(match[2]) - 1] || match[2];
   return `${Number(match[3])} ${mes}`;
+};
+
+const isoADateLocal = (iso: string): Date => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y || 2026, (m || 1) - 1, d || 1, 12, 0, 0);
+};
+
+const dateLocalAIso = (date: Date): string => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const restarDiasLocalISO = (iso: string, dias: number): string => {
+  const dt = isoADateLocal(iso);
+  dt.setDate(dt.getDate() - dias);
+  return dateLocalAIso(dt);
 };
 
 const obtenerNombreUsuario = (): string => {
@@ -282,25 +336,62 @@ const DashboardHome = () => {
   const [metricaGrafica, setMetricaGrafica] = useState<"kilos" | "metros">("kilos");
   const [filtroMaquinaHoy, setFiltroMaquinaHoy] = useState<string>("all");
   const [filtroMaquina7Dias, setFiltroMaquina7Dias] = useState<string>("all");
+  const [turnoSeleccionado, setTurnoSeleccionado] = useState<string>("");
+  const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(null);
+  const [calendarioAbierto, setCalendarioAbierto] = useState(false);
+  const turnoInicializadoRef = useRef(false);
 
   const nombreUsuario = obtenerNombreUsuario();
 
-  const cargarKpis = useCallback(async () => {
+  const cargarKpis = useCallback(async (fechaOverride?: string | null) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch(`${API_BASE_URL}/api/dashboard/kpis`);
+      const fechaParaConsultar =
+        fechaOverride !== undefined ? fechaOverride : fechaSeleccionada;
+      const query = fechaParaConsultar
+        ? `?fecha=${encodeURIComponent(fechaParaConsultar)}`
+        : "";
+      const res = await fetch(`${API_BASE_URL}/api/dashboard/kpis${query}`);
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.message || "No se pudieron cargar los KPIs");
       }
-      setKpis(data.kpis);
+      const nuevosKpis: DashboardKpis = data.kpis;
+      setKpis(nuevosKpis);
+
+      // Siempre arranca seleccionado en el turno actual por defecto al entrar a Inicio
+      if (!turnoInicializadoRef.current) {
+        turnoInicializadoRef.current = true;
+        setTurnoSeleccionado(
+          nuevosKpis.turno_actual ? String(nuevosKpis.turno_actual.id_turno) : "all"
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar el panel de inicio");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fechaSeleccionada]);
+
+  const handleSeleccionarFechaCalendario = (date?: Date) => {
+    if (!date || !kpis) return;
+    const nuevaFechaISO = dateLocalAIso(date);
+    const esHoyOperativo = nuevaFechaISO === kpis.fecha_turno_hoy;
+    const valorGuardar = esHoyOperativo ? null : nuevaFechaISO;
+    setFechaSeleccionada(valorGuardar);
+    setCalendarioAbierto(false);
+    cargarKpis(valorGuardar);
+  };
+
+  const handleVolverAHoy = () => {
+    setFechaSeleccionada(null);
+    if (kpis?.turno_actual) {
+      setTurnoSeleccionado(String(kpis.turno_actual.id_turno));
+    }
+    setCalendarioAbierto(false);
+    cargarKpis(null);
+  };
 
   useEffect(() => {
     cargarKpis();
@@ -331,7 +422,7 @@ const DashboardHome = () => {
             <h3 className="font-semibold text-lg">No se pudieron cargar los KPIs</h3>
             <p className="text-sm text-muted-foreground mt-1">{error}</p>
           </div>
-          <Button onClick={cargarKpis} variant="outline" size="sm">
+          <Button onClick={() => cargarKpis()} variant="outline" size="sm">
             <RefreshCw className="h-4 w-4 mr-2" />
             Reintentar
           </Button>
@@ -342,11 +433,61 @@ const DashboardHome = () => {
 
   if (!kpis) return null;
 
-  const tiposMaquina = kpis.produccion.por_tipo_maquina || [];
-  const listaMaquinas = kpis.produccion.por_maquina || [];
-  const detalle7Dias = kpis.produccion.ultimos_7_dias_detalle || [];
+  const fechaConsultadaActiva = kpis.fecha_consultada || kpis.fecha_turno_hoy;
+  const esDiaPersonalizado = Boolean(
+    kpis.es_fecha_personalizada ||
+      (fechaSeleccionada && fechaSeleccionada !== kpis.fecha_turno_hoy)
+  );
+  const dateCalendarioSeleccionado = isoADateLocal(fechaConsultadaActiva);
+  const ayerOperativoISO = restarDiasLocalISO(kpis.fecha_turno_hoy, 1);
 
-  // Resumen dinámico para la tarjeta "Producción Hoy" según su selector independiente
+  const turnosDisponibles: TurnoDisponible[] =
+    kpis.turnos_disponibles && kpis.turnos_disponibles.length > 0
+      ? kpis.turnos_disponibles
+      : kpis.turno_actual
+      ? [
+          {
+            id_turno: kpis.turno_actual.id_turno,
+            nombre: kpis.turno_actual.nombre,
+            horario: kpis.turno_actual.horario,
+            es_actual: true,
+            fecha_jornada: kpis.fecha_turno_hoy,
+          },
+        ]
+      : [];
+
+  const turnoEfectivo =
+    turnoSeleccionado ||
+    (kpis.turno_actual ? String(kpis.turno_actual.id_turno) : "all");
+
+  const vistaTurnoEspecifico =
+    turnoEfectivo !== "all" ? kpis.produccion.por_turno?.[turnoEfectivo] : undefined;
+
+  const vistaProduccion = vistaTurnoEspecifico || kpis.produccion;
+  const fechaJornadaVista = vistaTurnoEspecifico
+    ? vistaTurnoEspecifico.fecha_jornada
+    : fechaConsultadaActiva;
+
+  const esVistaTurnoActual = Boolean(
+    !esDiaPersonalizado &&
+      (vistaTurnoEspecifico
+        ? vistaTurnoEspecifico.es_actual
+        : kpis.turno_actual && turnoEfectivo === String(kpis.turno_actual.id_turno))
+  );
+
+  const etiquetaTurnoVista = vistaTurnoEspecifico
+    ? `Turno ${vistaTurnoEspecifico.nombre_turno}`
+    : turnoEfectivo === "all"
+    ? "Todos los turnos"
+    : kpis.turno_actual
+    ? `Turno ${kpis.turno_actual.nombre}`
+    : "Todos los turnos";
+
+  const tiposMaquina = vistaProduccion.por_tipo_maquina || [];
+  const listaMaquinas = vistaProduccion.por_maquina || [];
+  const detalle7Dias = vistaProduccion.ultimos_7_dias_detalle || [];
+
+  // Resumen dinámico para la tarjeta "Producción Hoy" según el turno activo y su selector de máquina
   const resumenProduccionHoy = (() => {
     if (filtroMaquinaHoy.startsWith("tipo:")) {
       const idTipo = Number(filtroMaquinaHoy.slice(5));
@@ -377,28 +518,32 @@ const DashboardHome = () => {
       );
     }
     return {
-      registros_hoy: kpis.produccion.registros_hoy,
-      kilos_hoy: kpis.produccion.kilos_hoy,
-      metros_hoy: kpis.produccion.metros_hoy,
-      registros_mes: kpis.produccion.registros_mes,
-      kilos_mes: kpis.produccion.kilos_mes,
-      metros_mes: kpis.produccion.metros_mes,
+      registros_hoy: vistaProduccion.registros_hoy,
+      kilos_hoy: vistaProduccion.kilos_hoy,
+      metros_hoy: vistaProduccion.metros_hoy,
+      registros_mes: vistaProduccion.registros_mes,
+      kilos_mes: vistaProduccion.kilos_mes,
+      metros_mes: vistaProduccion.metros_mes,
     };
   })();
 
-  // Serie dinámica de los últimos 7 días según su selector independiente
-  const calcularSerie7Dias = (filtro: string) => {
+  // Serie dinámica de los últimos 7 días según el turno activo y su selector de máquina
+  const calcularSerie7Dias = (
+    filtro: string,
+    serieBase = vistaProduccion.ultimos_7_dias,
+    detallesBase = detalle7Dias
+  ) => {
     if (filtro === "all") {
-      return kpis.produccion.ultimos_7_dias;
+      return serieBase;
     }
     const esTipo = filtro.startsWith("tipo:");
     const idBuscado = Number(filtro.slice(esTipo ? 5 : 4));
 
-    return kpis.produccion.ultimos_7_dias.map((diaBase) => {
+    return serieBase.map((diaBase) => {
       let kilos = 0;
       let metros = 0;
       let registros = 0;
-      for (const item of detalle7Dias) {
+      for (const item of detallesBase) {
         if (item.fecha !== diaBase.fecha) continue;
         const coincide = esTipo
           ? Number(item.id_tipo_maquina) === idBuscado
@@ -436,7 +581,7 @@ const DashboardHome = () => {
   }));
 
   const maxPorMaquina = Math.max(
-    ...kpis.produccion.por_tipo_maquina.map((m) =>
+    ...tiposMaquina.map((m) =>
       metricaGrafica === "kilos" ? m.kilos_mes : m.metros_mes
     ),
     1
@@ -490,18 +635,116 @@ const DashboardHome = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {kpis.turno_actual && (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs sm:text-sm font-medium">
-              <Clock className="h-4 w-4 shrink-0" />
-              <span>
-                Turno {kpis.turno_actual.nombre} · Jornada {formatearDiaCorto(kpis.fecha_turno_hoy)}
-              </span>
-            </div>
+          {turnosDisponibles.length > 0 && (
+            <Select value={turnoEfectivo} onValueChange={setTurnoSeleccionado}>
+              <SelectTrigger
+                aria-label="Seleccionar turno de producción"
+                className={`h-9 w-auto rounded-full px-3.5 py-1.5 gap-2 text-xs sm:text-sm font-medium transition-colors ${
+                  esVistaTurnoActual
+                    ? "bg-primary/10 text-primary border-primary/25 hover:bg-primary/15"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/15"
+                }`}
+              >
+                <Clock className="h-4 w-4 shrink-0" />
+                <span>
+                  {etiquetaTurnoVista}
+                  {esVistaTurnoActual ? " (Actual)" : ""} · Jornada{" "}
+                  {formatearDiaCorto(fechaJornadaVista)}
+                </span>
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectGroup>
+                  <SelectLabel className="py-1 pl-2 pr-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Ver indicadores por turno
+                  </SelectLabel>
+                  {turnosDisponibles.map((t) => (
+                    <SelectItem
+                      key={t.id_turno}
+                      value={String(t.id_turno)}
+                      className="text-xs sm:text-sm"
+                    >
+                      Turno {t.nombre}
+                      {t.es_actual ? " (Actual)" : ""} · Jornada{" "}
+                      {formatearDiaCorto(t.fecha_jornada)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectSeparator />
+                <SelectItem value="all" className="text-xs sm:text-sm">
+                  Todos los turnos · Jornada {formatearDiaCorto(fechaConsultadaActiva)}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           )}
+
+          {/* Selector de día con calendario justo al lado del turno */}
+          <Popover open={calendarioAbierto} onOpenChange={setCalendarioAbierto}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Seleccionar día en el calendario"
+                className={`h-9 rounded-full px-3.5 gap-2 text-xs sm:text-sm font-medium ${
+                  esDiaPersonalizado
+                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/15"
+                    : ""
+                }`}
+              >
+                <CalendarDays className="h-4 w-4 shrink-0" />
+                <span>
+                  {esDiaPersonalizado
+                    ? `Día: ${formatearDiaCorto(fechaConsultadaActiva)}`
+                    : `Hoy (${formatearDiaCorto(kpis.fecha_turno_hoy)})`}
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <div className="flex items-center justify-between gap-1.5 px-3 py-2 border-b bg-muted/30">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Jornada operativa
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant={!esDiaPersonalizado ? "default" : "outline"}
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={handleVolverAHoy}
+                  >
+                    Hoy
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={
+                      fechaConsultadaActiva === ayerOperativoISO ? "default" : "outline"
+                    }
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() =>
+                      handleSeleccionarFechaCalendario(isoADateLocal(ayerOperativoISO))
+                    }
+                  >
+                    Ayer
+                  </Button>
+                </div>
+              </div>
+              <Calendar
+                mode="single"
+                locale={es}
+                selected={dateCalendarioSeleccionado}
+                defaultMonth={dateCalendarioSeleccionado}
+                onSelect={handleSeleccionarFechaCalendario}
+                disabled={(date) => dateLocalAIso(date) > kpis.fecha_turno_hoy}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+
           <Button
             variant="outline"
             size="sm"
-            onClick={cargarKpis}
+            onClick={() => cargarKpis()}
             disabled={loading}
             className="gap-2"
           >
@@ -523,7 +766,9 @@ const DashboardHome = () => {
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Producción Hoy
+                    {fechaJornadaVista === kpis.fecha_turno_hoy
+                      ? "Producción Hoy"
+                      : `Producción (${formatearDiaCorto(fechaJornadaVista)})`}
                   </p>
                   <SelectorFiltroMaquina
                     value={filtroMaquinaHoy}
@@ -556,7 +801,11 @@ const DashboardHome = () => {
                   ? ` · ${formatearNumero(resumenProduccionHoy.metros_mes, 0)} m`
                   : ""}
               </span>
-              <span>{resumenProduccionHoy.registros_hoy} reg. hoy</span>
+              <span>
+                {esDiaPersonalizado
+                  ? `${resumenProduccionHoy.registros_hoy} reg. día`
+                  : `${resumenProduccionHoy.registros_hoy} reg. hoy`}
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -641,8 +890,12 @@ const DashboardHome = () => {
                   Paros de Máquina
                 </p>
                 <p className="text-2xl font-bold text-foreground">
-                  {kpis.produccion.paros_hoy}{" "}
-                  <span className="text-sm font-medium text-muted-foreground">hoy</span>
+                  {vistaProduccion.paros_hoy}{" "}
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {fechaJornadaVista === kpis.fecha_turno_hoy
+                      ? "hoy"
+                      : formatearDiaCorto(fechaJornadaVista)}
+                  </span>
                 </p>
               </div>
               <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
@@ -651,7 +904,7 @@ const DashboardHome = () => {
             </div>
             <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
               <span>
-                Acumulado mes: <strong className="text-foreground">{kpis.produccion.paros_mes}</strong>
+                Acumulado mes: <strong className="text-foreground">{vistaProduccion.paros_mes}</strong>
               </span>
               <span className="inline-flex items-center gap-0.5 text-primary">
                 Ver paros <ArrowRight className="h-3 w-3" />
@@ -819,7 +1072,8 @@ const DashboardHome = () => {
                 Producción — Últimos 7 Días Operativos
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Agrupado por jornada operativa en hora Colombia (06:15 – 06:14)
+                Agrupado por jornada operativa en hora Colombia (06:15 – 06:14) ·{" "}
+                <span className="font-medium text-foreground">{etiquetaTurnoVista}</span>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -897,7 +1151,9 @@ const DashboardHome = () => {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base sm:text-lg">Por Tipo de Máquina</CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">Acumulado del mes</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Acumulado del mes · {etiquetaTurnoVista}
+              </p>
             </div>
             <Button
               variant="ghost"
@@ -910,12 +1166,12 @@ const DashboardHome = () => {
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            {kpis.produccion.por_tipo_maquina.length === 0 ? (
+            {tiposMaquina.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">
                 Sin tipos de máquina registrados
               </p>
             ) : (
-              kpis.produccion.por_tipo_maquina.map((item) => {
+              tiposMaquina.map((item) => {
                 const valorMes =
                   metricaGrafica === "kilos" ? item.kilos_mes : item.metros_mes;
                 const valorHoy =
