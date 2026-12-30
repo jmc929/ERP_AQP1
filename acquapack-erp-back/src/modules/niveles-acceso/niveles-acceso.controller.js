@@ -1,5 +1,5 @@
 const nivelesAccesoService = require("./niveles-acceso.service");
-const { isSuperAdmin } = require("../../common/middlewares/auth");
+const { resolveRequestPermissions } = require("../../common/middlewares/auth");
 const { logger } = require("../../common/logger");
 
 function manejarError(res, error, fallbackMessage) {
@@ -86,7 +86,7 @@ async function asignarUsuarioARol(req, res) {
 	try {
 		const { idRol } = req.params;
 		const { id_usuarios } = req.body || {};
-		const ejecutorEsSuper = isSuperAdmin(req.user) || Boolean(req._permisosInfo?.es_super_admin);
+		const { es_super_admin: ejecutorEsSuper } = await resolveRequestPermissions(req);
 
 		const resultado = await nivelesAccesoService.asignarUsuarioARol(
 			idRol,
@@ -114,7 +114,7 @@ async function quitarUsuarioDeRol(req, res) {
 	try {
 		const { idRol, idUsuario } = req.params;
 		const idEjecutor = req.user?.id_usuarios ?? req.user?.id ?? null;
-		const ejecutorEsSuper = isSuperAdmin(req.user) || Boolean(req._permisosInfo?.es_super_admin);
+		const { es_super_admin: ejecutorEsSuper } = await resolveRequestPermissions(req);
 
 		await nivelesAccesoService.quitarUsuarioDeRol(
 			idRol,

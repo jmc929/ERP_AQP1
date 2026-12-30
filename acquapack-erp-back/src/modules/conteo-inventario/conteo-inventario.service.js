@@ -676,7 +676,7 @@ class ConteoInventarioService {
 
 	async buscarProductos({ buscar = "", limite = 50 } = {}) {
 		const texto = normalizarTexto(buscar);
-		const limiteValido = Math.min(Math.max(parseInt(limite, 10) || 50, 1), 500);
+		const limiteValido = Math.min(Math.max(Number.parseInt(limite, 10) || 50, 1), 500);
 
 		const params = [];
 		let whereClause = "";
@@ -711,8 +711,8 @@ class ConteoInventarioService {
 	}
 
 	async registrarConteo({ id_conteo_producto, id_usuario, cantidad, observacion = null }) {
-		const idProducto = parseInt(id_conteo_producto, 10);
-		const idUsuario = parseInt(id_usuario, 10);
+		const idProducto = Number.parseInt(id_conteo_producto, 10);
+		const idUsuario = Number.parseInt(id_usuario, 10);
 		if (!Number.isInteger(idProducto) || idProducto <= 0) {
 			throw crearErrorHttp("Debe seleccionar un producto válido", 400);
 		}
@@ -784,8 +784,8 @@ class ConteoInventarioService {
 	}
 
 	async registrarCorreccion({ id_conteo_producto, id_usuario, cantidad, observacion = null }) {
-		const idProducto = parseInt(id_conteo_producto, 10);
-		const idUsuario = parseInt(id_usuario, 10);
+		const idProducto = Number.parseInt(id_conteo_producto, 10);
+		const idUsuario = Number.parseInt(id_usuario, 10);
 		if (!Number.isInteger(idProducto) || idProducto <= 0) {
 			throw crearErrorHttp("Debe seleccionar un producto válido", 400);
 		}
@@ -998,7 +998,7 @@ class ConteoInventarioService {
 		const params = [];
 
 		if (id_conteo_producto) {
-			const idProd = parseInt(id_conteo_producto, 10);
+			const idProd = Number.parseInt(id_conteo_producto, 10);
 			if (Number.isInteger(idProd) && idProd > 0) {
 				params.push(idProd);
 				conditions.push(`m.id_conteo_producto = $${params.length}`);
@@ -1006,7 +1006,7 @@ class ConteoInventarioService {
 		}
 
 		if (id_usuario) {
-			const idUser = parseInt(id_usuario, 10);
+			const idUser = Number.parseInt(id_usuario, 10);
 			if (Number.isInteger(idUser) && idUser > 0) {
 				params.push(idUser);
 				conditions.push(`m.id_usuario = $${params.length}`);
@@ -1018,7 +1018,7 @@ class ConteoInventarioService {
 			conditions.push(`m.tipo = $${params.length}`);
 		}
 
-		const limiteValido = Math.min(Math.max(parseInt(limite, 10) || 200, 1), 5000);
+		const limiteValido = Math.min(Math.max(Number.parseInt(limite, 10) || 200, 1), 5000);
 		params.push(limiteValido);
 
 		const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";

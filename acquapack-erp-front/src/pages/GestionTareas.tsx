@@ -119,7 +119,7 @@ const GestionTareas = () => {
       }
     };
 
-    cargarDatos();
+    void cargarDatos();
   }, [toast]);
 
   const handleSeleccionarTrabajador = (trabajador: Trabajador) => {

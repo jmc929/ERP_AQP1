@@ -222,7 +222,7 @@ const ResultadosConteo = () => {
   }, [toast]);
 
   useEffect(() => {
-    cargarTodo();
+    void cargarTodo();
   }, [cargarTodo]);
 
   const cambiarPermisoCorreccion = async (nuevoValor: boolean) => {
@@ -367,7 +367,7 @@ const ResultadosConteo = () => {
           productos_sin_contar: prev.productos_sin_contar + 1,
         }));
       } else {
-        cargarTodo();
+        void cargarTodo();
       }
 
       toast({
@@ -426,7 +426,7 @@ const ResultadosConteo = () => {
       setModalExcelOpen(false);
       setArchivoExcel(null);
       setReemplazarLista(false);
-      cargarTodo();
+      void cargarTodo();
     } catch (error) {
       console.error("Error importando Excel:", error);
       toast({
@@ -494,7 +494,7 @@ const ResultadosConteo = () => {
         title: "Conteo reiniciado",
         description: data.message,
       });
-      cargarTodo();
+      void cargarTodo();
     } catch (error) {
       console.error("Error reiniciando conteo:", error);
       toast({

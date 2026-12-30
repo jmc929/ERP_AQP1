@@ -143,7 +143,7 @@ const VerInventarioBodegas = () => {
       }
     };
 
-    cargarBodegas();
+    void cargarBodegas();
   }, [toast]);
 
   // Cargar productos cuando se selecciona una bodega
@@ -189,7 +189,7 @@ const VerInventarioBodegas = () => {
       }
     };
 
-    cargarProductos();
+    void cargarProductos();
   }, [bodegaSeleccionada, toast]);
 
   // Filtrar productos según búsqueda
@@ -479,7 +479,7 @@ const VerInventarioBodegas = () => {
                               {(esEntrada ? (detalle.cantidad_entrada || detalle.cantidad || 0) : (detalle.cantidad_salida || detalle.cantidad || 0)).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </TableCell>
                             <TableCell className="border-r border-border py-3 px-6 text-sm">
-                              ${Number(esEntrada ? (detalle.precio_unitario || 0) : (detalle.precio_unitario || 0)).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              ${Number(detalle.precio_unitario || 0).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </TableCell>
                             <TableCell className="border-r border-border py-3 px-6 text-sm font-semibold">
                               ${Number(detalle.costo_unitario_con_impuesto || 0).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

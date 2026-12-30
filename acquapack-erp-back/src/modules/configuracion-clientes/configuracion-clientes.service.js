@@ -106,7 +106,7 @@ class ConfiguracionClientesService {
 			
 			// Obtener el total de ciudades
 			const countResult = await pool.query("SELECT COUNT(*) as total FROM public.ciudad");
-			const total = parseInt(countResult.rows[0].total);
+			const total = Number.parseInt(countResult.rows[0].total);
 			
 			// Obtener las ciudades paginadas
 			const result = await pool.query(

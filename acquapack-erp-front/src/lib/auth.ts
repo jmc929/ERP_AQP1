@@ -94,7 +94,10 @@ export function installAuthFetchInterceptor(): void {
   interceptorInstalled = true;
 
   const originalFetch = window.fetch.bind(window);
-  const normalizedApiBase = API_BASE_URL.replace(/\/+$/, "");
+  let normalizedApiBase = API_BASE_URL;
+  while (normalizedApiBase.endsWith("/")) {
+    normalizedApiBase = normalizedApiBase.slice(0, -1);
+  }
 
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url =

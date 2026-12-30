@@ -65,7 +65,7 @@ async function actualizarGrupo(req, res) {
 			});
 		}
 
-		const grupo = await configuracionProductosService.actualizarGrupo(parseInt(id), { nombre });
+		const grupo = await configuracionProductosService.actualizarGrupo(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Grupo actualizado exitosamente",
@@ -98,7 +98,7 @@ async function actualizarGrupo(req, res) {
 async function eliminarGrupo(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionProductosService.eliminarGrupo(parseInt(id));
+		await configuracionProductosService.eliminarGrupo(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Grupo eliminado exitosamente"
@@ -184,7 +184,7 @@ async function actualizarFamilia(req, res) {
 			});
 		}
 
-		const familia = await configuracionProductosService.actualizarFamilia(parseInt(id), { nombre });
+		const familia = await configuracionProductosService.actualizarFamilia(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Familia actualizada exitosamente",
@@ -217,7 +217,7 @@ async function actualizarFamilia(req, res) {
 async function eliminarFamilia(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionProductosService.eliminarFamilia(parseInt(id));
+		await configuracionProductosService.eliminarFamilia(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Familia eliminada exitosamente"
@@ -303,7 +303,7 @@ async function actualizarMedida(req, res) {
 			});
 		}
 
-		const medida = await configuracionProductosService.actualizarMedida(parseInt(id), { nombre });
+		const medida = await configuracionProductosService.actualizarMedida(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Medida actualizada exitosamente",
@@ -336,7 +336,7 @@ async function actualizarMedida(req, res) {
 async function eliminarMedida(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionProductosService.eliminarMedida(parseInt(id));
+		await configuracionProductosService.eliminarMedida(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Medida eliminada exitosamente"

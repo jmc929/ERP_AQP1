@@ -6,8 +6,8 @@ const { logger } = require("../../common/logger");
  */
 async function obtenerProductos(req, res) {
 	try {
-		const pagina = parseInt(req.query.pagina) || 1;
-		const limite = parseInt(req.query.limite) || 20;
+		const pagina = Number.parseInt(req.query.pagina) || 1;
+		const limite = Number.parseInt(req.query.limite) || 20;
 		
 		const filtros = {
 			busqueda: req.query.busqueda || null,
@@ -85,7 +85,7 @@ async function obtenerSiguienteCodigoBarras(req, res) {
 async function obtenerProductoPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const producto = await productosService.obtenerProductoPorId(parseInt(id));
+		const producto = await productosService.obtenerProductoPorId(Number.parseInt(id));
 		
 		res.json({
 			success: true,
@@ -124,7 +124,7 @@ async function actualizarProducto(req, res) {
 			});
 		}
 
-		const productoActualizado = await productosService.actualizarProducto(parseInt(id), datosProducto);
+		const productoActualizado = await productosService.actualizarProducto(Number.parseInt(id), datosProducto);
 
 		res.json({
 			success: true,

@@ -39,8 +39,8 @@ async function registrarAjuste({ tipo, id_bodega, id_producto, cantidad, valor_u
 				WHERE inv.id_bodega = $1 AND inv.id_producto = $2`,
 				[id_bodega, id_producto]
 			);
-			const totalEntrada = parseFloat(stockResult.rows[0]?.total_entrada || 0);
-			const totalSalida = parseFloat(stockResult.rows[0]?.total_salida || 0);
+			const totalEntrada = Number.parseFloat(stockResult.rows[0]?.total_entrada || 0);
+			const totalSalida = Number.parseFloat(stockResult.rows[0]?.total_salida || 0);
 			const stockDisponible = totalEntrada - totalSalida;
 			if (cantidad > stockDisponible) {
 				throw new Error(`Stock insuficiente. Disponible: ${stockDisponible.toFixed(2)}`);
@@ -53,7 +53,7 @@ async function registrarAjuste({ tipo, id_bodega, id_producto, cantidad, valor_u
 				WHERE inv.id_bodega = $1 AND inv.id_producto = $2`,
 				[id_bodega, id_producto]
 			);
-			const costoUnitario = parseFloat(costoResult.rows[0]?.costo_promedio || 0);
+			const costoUnitario = Number.parseFloat(costoResult.rows[0]?.costo_promedio || 0);
 			const costoTotal = costoUnitario * cantidad;
 
 			await client.query(

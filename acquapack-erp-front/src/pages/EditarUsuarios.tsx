@@ -171,7 +171,7 @@ const EditarUsuarios = () => {
     };
 
     if (id) {
-      cargarDatos();
+      void cargarDatos();
     }
   }, [id, navigate, toast]);
 
@@ -185,10 +185,10 @@ const EditarUsuarios = () => {
         nombre,
         apellido,
         fecha_nacimiento: fechaNacimiento || null,
-        id_estado_civil: idEstadoCivil ? parseInt(idEstadoCivil) : null,
+        id_estado_civil: idEstadoCivil ? Number.parseInt(idEstadoCivil) : null,
 
         // Identificación
-        id_tipo_identificacion: parseInt(idTipoIdentificacion),
+        id_tipo_identificacion: Number.parseInt(idTipoIdentificacion),
         documento,
 
         // Contacto y Acceso
@@ -199,23 +199,23 @@ const EditarUsuarios = () => {
         // Datos del Contrato
         dia_ingreso: diaIngreso || null,
         fecha_egreso: fechaEgreso || null,
-        id_tipo_contrato: idTipoContrato ? parseInt(idTipoContrato) : null,
+        id_tipo_contrato: idTipoContrato ? Number.parseInt(idTipoContrato) : null,
 
         // Seguridad Social
-        id_eps: idEps ? parseInt(idEps) : null,
-        id_arl: idArl ? parseInt(idArl) : null,
-        id_fondo_pensiones: idFondoPensiones ? parseInt(idFondoPensiones) : null,
-        id_caja_compensacion: idCajaCompensacion ? parseInt(idCajaCompensacion) : null,
+        id_eps: idEps ? Number.parseInt(idEps) : null,
+        id_arl: idArl ? Number.parseInt(idArl) : null,
+        id_fondo_pensiones: idFondoPensiones ? Number.parseInt(idFondoPensiones) : null,
+        id_caja_compensacion: idCajaCompensacion ? Number.parseInt(idCajaCompensacion) : null,
 
         // Contacto de Emergencia
         nombre_contacto: nombreContacto || null,
         telefono_contacto: telefonoContacto || null,
 
         // Estado
-        id_estado: idEstado ? parseInt(idEstado) : 1,
+        id_estado: idEstado ? Number.parseInt(idEstado) : 1,
 
         // Roles
-        roles: rolesSeleccionados.map((r) => parseInt(r)),
+        roles: rolesSeleccionados.map((r) => Number.parseInt(r)),
       };
 
       // Solo incluir password si se proporcionó uno nuevo

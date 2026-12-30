@@ -64,7 +64,7 @@ const GestionarNotas = () => {
 
   // Cargar usuarios y notas
   useEffect(() => {
-    cargarDatos();
+    void cargarDatos();
   }, []);
 
   const cargarDatos = async () => {
@@ -465,7 +465,7 @@ const GestionarNotas = () => {
                     >
                       {puedeGestionarNotas && (
                         <CardHeader>
-                          <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                          <div role="presentation" className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                             <Button
                               variant="ghost"
                               size="icon"
@@ -613,8 +613,9 @@ const GestionarNotas = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium">Título</label>
+              <label htmlFor="nota-titulo" className="text-sm font-medium">Título</label>
               <Input
+                id="nota-titulo"
                 value={formData.titulo}
                 onChange={(e) =>
                   setFormData({ ...formData, titulo: e.target.value })
@@ -623,8 +624,9 @@ const GestionarNotas = () => {
               />
             </div>
             <div>
-              <label className="text-sm font-medium">Nota</label>
+              <label htmlFor="nota-contenido" className="text-sm font-medium">Nota</label>
               <Textarea
+                id="nota-contenido"
                 value={formData.nota}
                 onChange={(e) =>
                   setFormData({ ...formData, nota: e.target.value })

@@ -652,7 +652,7 @@ class BodegasService {
 					const costoUnitario = Number(costoUnitarioConImpuesto) || 0;
 					
 					// Asegurar que son números antes de sumar
-					if (isNaN(cantidadAnterior) || isNaN(cantidadTrasladada)) {
+					if (Number.isNaN(cantidadAnterior) || Number.isNaN(cantidadTrasladada)) {
 						throw new Error(`Error de conversión: cantidadAnterior=${cantidadAnterior}, cantidadTrasladada=${cantidadTrasladada}`);
 					}
 					
@@ -688,7 +688,7 @@ class BodegasService {
 					}
 					
 					// Verificar que los valores se actualizaron correctamente
-					const cantidadActualizada = parseFloat(updateResult.rows[0].cantidad_lote);
+					const cantidadActualizada = Number.parseFloat(updateResult.rows[0].cantidad_lote);
 					if (Math.abs(cantidadActualizada - nuevaCantidad) > 0.01) {
 						throw new Error(`Error: La cantidad actualizada (${cantidadActualizada}) no coincide con la esperada (${nuevaCantidad})`);
 					}
@@ -735,7 +735,7 @@ class BodegasService {
 						const costoUnitario = Number(costoUnitarioConImpuesto) || 0;
 						
 						// Asegurar que son números antes de sumar
-						if (isNaN(cantidadAnterior) || isNaN(cantidadTrasladada)) {
+						if (Number.isNaN(cantidadAnterior) || Number.isNaN(cantidadTrasladada)) {
 							throw new Error(`Error de conversión: cantidadAnterior=${cantidadAnterior}, cantidadTrasladada=${cantidadTrasladada}`);
 						}
 						
@@ -771,7 +771,7 @@ class BodegasService {
 						}
 						
 						// Verificar que los valores se actualizaron correctamente
-						const cantidadActualizada = parseFloat(updateResult.rows[0].cantidad_lote);
+						const cantidadActualizada = Number.parseFloat(updateResult.rows[0].cantidad_lote);
 						if (Math.abs(cantidadActualizada - nuevaCantidad) > 0.01) {
 							throw new Error(`Error: La cantidad actualizada (${cantidadActualizada}) no coincide con la esperada (${nuevaCantidad})`);
 						}

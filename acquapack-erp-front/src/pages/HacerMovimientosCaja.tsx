@@ -31,6 +31,7 @@ import {
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { API_BASE_URL } from "@/config/api";
+import { agruparMiles } from "@/lib/formato";
 
 interface Caja {
   id_caja: number;
@@ -115,7 +116,7 @@ const HacerMovimientosCaja = () => {
       }
     };
 
-    cargarDatos();
+    void cargarDatos();
   }, [toast]);
 
   // Función para desformatear número (quitar puntos para guardar) - convertir a formato estándar
@@ -141,7 +142,7 @@ const HacerMovimientosCaja = () => {
     const parteDecimal = partes.length > 1 ? partes[1].slice(0, 2) : "";
     
     // Agregar puntos cada 3 dígitos en la parte entera (de derecha a izquierda)
-    parteEntera = parteEntera.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    parteEntera = agruparMiles(parteEntera);
     
     // Retornar con coma decimal si hay decimales o si el usuario está escribiendo decimales
     if (parteDecimal) {
@@ -190,9 +191,9 @@ const HacerMovimientosCaja = () => {
     }
 
     // Usar el valor sin formato para validar
-    const montoNumerico = parseFloat(montoSinFormato);
+    const montoNumerico = Number.parseFloat(montoSinFormato);
 
-    if (!montoSinFormato || isNaN(montoNumerico) || montoNumerico <= 0) {
+    if (!montoSinFormato || Number.isNaN(montoNumerico) || montoNumerico <= 0) {
       toast({
         title: "Error",
         description: "El monto debe ser mayor a cero",
@@ -218,8 +219,8 @@ const HacerMovimientosCaja = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id_caja: parseInt(cajaSeleccionada),
-          id_tipo_movimiento: parseInt(idTipoMovimiento),
+          id_caja: Number.parseInt(cajaSeleccionada),
+          id_tipo_movimiento: Number.parseInt(idTipoMovimiento),
           monto: montoNumerico,
           descripcion: descripcion.trim() || null,
           observaciones: observaciones.trim() || null,

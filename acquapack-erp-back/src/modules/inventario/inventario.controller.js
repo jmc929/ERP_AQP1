@@ -10,10 +10,10 @@ async function registrarAjuste(req, res) {
 		const { tipo, id_bodega, id_producto, cantidad, valor_unitario } = req.body;
 		const result = await inventarioService.registrarAjuste({
 			tipo,
-			id_bodega: id_bodega != null ? parseInt(id_bodega, 10) : null,
-			id_producto: id_producto != null ? parseInt(id_producto, 10) : null,
-			cantidad: cantidad != null ? parseFloat(cantidad) : null,
-			valor_unitario: valor_unitario != null ? parseFloat(valor_unitario) : undefined,
+			id_bodega: id_bodega != null ? Number.parseInt(id_bodega, 10) : null,
+			id_producto: id_producto != null ? Number.parseInt(id_producto, 10) : null,
+			cantidad: cantidad != null ? Number.parseFloat(cantidad) : null,
+			valor_unitario: valor_unitario != null ? Number.parseFloat(valor_unitario) : undefined,
 		});
 		res.json({
 			success: true,

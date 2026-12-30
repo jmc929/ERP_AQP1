@@ -67,7 +67,7 @@ async function actualizarTipoMaquina(req, res) {
 		const { id } = req.params;
 		const datosTipoMaquina = req.body;
 
-		const tipoMaquina = await configuracionProduccionService.actualizarTipoMaquina(parseInt(id), datosTipoMaquina);
+		const tipoMaquina = await configuracionProduccionService.actualizarTipoMaquina(Number.parseInt(id), datosTipoMaquina);
 		res.json({
 			success: true,
 			message: "Tipo de máquina actualizado exitosamente",
@@ -96,7 +96,7 @@ async function actualizarTipoMaquina(req, res) {
 async function eliminarTipoMaquina(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionProduccionService.eliminarTipoMaquina(parseInt(id));
+		await configuracionProduccionService.eliminarTipoMaquina(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de máquina eliminado exitosamente"
@@ -188,7 +188,7 @@ async function actualizarMaquina(req, res) {
 		const { id } = req.params;
 		const datosMaquina = req.body;
 
-		const maquina = await configuracionProduccionService.actualizarMaquina(parseInt(id), datosMaquina);
+		const maquina = await configuracionProduccionService.actualizarMaquina(Number.parseInt(id), datosMaquina);
 		res.json({
 			success: true,
 			message: "Máquina actualizada exitosamente",
@@ -218,7 +218,7 @@ async function actualizarMaquina(req, res) {
 async function eliminarMaquina(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionProduccionService.eliminarMaquina(parseInt(id));
+		await configuracionProduccionService.eliminarMaquina(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Máquina eliminada exitosamente"

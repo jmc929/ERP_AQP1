@@ -255,7 +255,7 @@ const NivelesAcceso = () => {
   );
 
   useEffect(() => {
-    cargarDatos();
+    void cargarDatos();
   }, [cargarDatos]);
 
   const rolActual = useMemo(

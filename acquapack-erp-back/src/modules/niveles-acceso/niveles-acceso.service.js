@@ -78,14 +78,6 @@ class NivelesAccesoService {
 	 */
 	async obtenerPermisosEfectivosUsuario(user) {
 		const rolesToken = Array.isArray(user?.roles) ? user.roles : [];
-		if (rolesToken.some((r) => esNombreRolSuperAdmin(r?.nombre_rol || r?.nombre))) {
-			return {
-				es_super_admin: true,
-				roles: rolesToken,
-				permisos: [...TODOS_LOS_CODIGOS_PERMISOS],
-			};
-		}
-
 		const idUsuario = Number(user?.id_usuarios ?? user?.id);
 		if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
 			return {
@@ -188,6 +180,11 @@ class NivelesAccesoService {
 			return valor;
 		} catch (error) {
 			if (env.NODE_ENV !== "test") {
+				// Solo se usa el perfil de respaldo si la migración 0010 aún no se aplicó (42P01: tabla inexistente).
+				// Ante cualquier otro fallo de BD no se confía en los roles del token.
+				if (error?.code !== "42P01") {
+					throw error;
+				}
 				logger.warn(
 					{ err: error, idUsuario },
 					"Fallo consultando tbl_rol_permisos; aplicando perfil fallback por rol"
@@ -415,6 +412,66 @@ class NivelesAccesoService {
 			roles,
 			usuarios_directorio: todosUsuarios,
 		};
+	}
+
+	/**
+	 * Impide que se otorgue o altere un Super Administrador desde el módulo de usuarios sin serlo.
+	 * @param {{ query: Function }} db - Pool o cliente de la transacción en curso
+	 * @param {Object} opciones
+	 * @param {number|null} [opciones.idUsuario] - Usuario a modificar (null al crear)
+	 * @param {Array<number>} [opciones.roles] - Roles que quedarían asignados (undefined si no cambian)
+	 * @param {boolean} [opciones.ejecutorEsSuperAdmin]
+	 * @param {number|null} [opciones.idEjecutor]
+	 */
+	async validarCambioUsuario(
+		db,
+		{ idUsuario = null, roles, ejecutorEsSuperAdmin = false, idEjecutor = null } = {}
+	) {
+		const rechazar = (mensaje, statusCode) => {
+			const err = new Error(mensaje);
+			err.statusCode = statusCode;
+			throw err;
+		};
+		const incluyeSuper = (result) =>
+			(result?.rows || []).some((r) => esNombreRolSuperAdmin(r?.nombre));
+
+		const esMismoUsuario = idUsuario !== null && Number(idEjecutor) === Number(idUsuario);
+		const cambiaRoles = Array.isArray(roles);
+
+		if (ejecutorEsSuperAdmin && !(esMismoUsuario && cambiaRoles)) {
+			return;
+		}
+
+		const otorgaSuper =
+			cambiaRoles && roles.length > 0
+				? incluyeSuper(
+						await db.query("SELECT nombre FROM public.rol WHERE id_rol = ANY($1::int[])", [roles])
+					)
+				: false;
+
+		if (ejecutorEsSuperAdmin) {
+			if (!otorgaSuper) {
+				rechazar("No puedes quitarte a ti mismo el rol de Super Administrador", 400);
+			}
+			return;
+		}
+
+		if (otorgaSuper) {
+			rechazar("Solo un Super Administrador puede asignar el rol Super Administrador", 403);
+		}
+
+		if (idUsuario !== null) {
+			const rolesActuales = await db.query(
+				`SELECT r.nombre
+				 FROM public.usuarios_x_rol uxr
+				 JOIN public.rol r ON r.id_rol = uxr.id_rol
+				 WHERE uxr.id_usuarios = $1`,
+				[idUsuario]
+			);
+			if (incluyeSuper(rolesActuales)) {
+				rechazar("Solo un Super Administrador puede modificar a otro Super Administrador", 403);
+			}
+		}
 	}
 
 	/**

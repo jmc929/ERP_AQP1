@@ -77,19 +77,19 @@ const VerParos = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    cargarTiposMaquina();
-    cargarParos();
+    void cargarTiposMaquina();
+    void cargarParos();
   }, []);
 
   // Recargar paros al cambiar página
   useEffect(() => {
-    cargarParos();
+    void cargarParos();
   }, [paginaActual]);
 
   // Cargar máquinas al cambiar el tipo
   useEffect(() => {
     if (filtroTipoMaquina && filtroTipoMaquina !== "all") {
-      cargarMaquinas(parseInt(filtroTipoMaquina, 10));
+      void cargarMaquinas(Number.parseInt(filtroTipoMaquina, 10));
     } else {
       setMaquinas([]);
     }
@@ -171,7 +171,7 @@ const VerParos = () => {
 
   const handleBuscar = () => {
     setPaginaActual(1);
-    cargarParos();
+    void cargarParos();
   };
 
   const handleLimpiarFiltros = () => {
@@ -182,7 +182,7 @@ const VerParos = () => {
     setPaginaActual(1);
     // Cargar directamente para evitar esperar los efectos de estado
     setTimeout(() => {
-      cargarParos();
+      void cargarParos();
     }, 50);
   };
 
@@ -207,7 +207,7 @@ const VerParos = () => {
     // Caso 1: Cadena ISO completa (contiene una 'T')
     const isoMatch = timeStr.match(/T(\d{2}):(\d{2})/);
     if (isoMatch) {
-      let hours = parseInt(isoMatch[1], 10);
+      let hours = Number.parseInt(isoMatch[1], 10);
       const minutes = isoMatch[2];
       const period = hours >= 12 ? "PM" : "AM";
       hours = hours % 12;
@@ -218,7 +218,7 @@ const VerParos = () => {
     // Caso 2: Cadena de hora estándar "HH:MM" o "HH:MM:SS"
     const standardMatch = timeStr.match(/^(\d{2}):(\d{2})/);
     if (standardMatch) {
-      let hours = parseInt(standardMatch[1], 10);
+      let hours = Number.parseInt(standardMatch[1], 10);
       const minutes = standardMatch[2];
       const period = hours >= 12 ? "PM" : "AM";
       hours = hours % 12;

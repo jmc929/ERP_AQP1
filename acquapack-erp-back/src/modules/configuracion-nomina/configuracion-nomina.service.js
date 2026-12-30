@@ -60,7 +60,7 @@ class ConfiguracionNominaService {
 				datosTipoHora.nombre,
 				datosTipoHora.horario || null,
 				datosTipoHora.recargo || null,
-				parseFloat(datosTipoHora.valor_hora) || 0,
+				Number.parseFloat(datosTipoHora.valor_hora) || 0,
 				datosTipoHora.id_estado || 1
 			]);
 
@@ -126,13 +126,13 @@ class ConfiguracionNominaService {
 
 			if (datosTipoHora.valor_hora !== undefined) {
 				campos.push(`valor_hora = $${contador}`);
-				valores.push(parseFloat(datosTipoHora.valor_hora) || 0);
+				valores.push(Number.parseFloat(datosTipoHora.valor_hora) || 0);
 				contador++;
 			}
 
 			if (datosTipoHora.id_estado !== undefined) {
 				campos.push(`id_estado = $${contador}`);
-				valores.push(parseInt(datosTipoHora.id_estado));
+				valores.push(Number.parseInt(datosTipoHora.id_estado));
 				contador++;
 			}
 
@@ -292,7 +292,7 @@ class ConfiguracionNominaService {
 
 			if (datosTipoDeduccion.id_estado !== undefined) {
 				campos.push(`id_estado = $${contador}`);
-				valores.push(parseInt(datosTipoDeduccion.id_estado));
+				valores.push(Number.parseInt(datosTipoDeduccion.id_estado));
 				contador++;
 			}
 
@@ -354,7 +354,7 @@ class ConfiguracionNominaService {
 				SELECT valor FROM public.valor_auxilio_transporte WHERE id = 1
 			`);
 			if (result.rows.length === 0) return null;
-			return { valor: parseFloat(result.rows[0].valor) || 0 };
+			return { valor: Number.parseFloat(result.rows[0].valor) || 0 };
 		} catch (error) {
 			logger.error({ err: error }, "Error al obtener valor vigente auxilio transporte");
 			throw error;
@@ -406,7 +406,7 @@ class ConfiguracionNominaService {
 				RETURNING id, nombre, valor
 			`, [
 				datos.nombre || null,
-				parseFloat(datos.valor) || 0
+				Number.parseFloat(datos.valor) || 0
 			]);
 			logger.info({ id: result.rows[0].id }, "Valor auxilio transporte creado");
 			return result.rows[0];
@@ -442,7 +442,7 @@ class ConfiguracionNominaService {
 			}
 			if (datos.valor !== undefined) {
 				campos.push(`valor = $${contador}`);
-				valores.push(parseFloat(datos.valor) || 0);
+				valores.push(Number.parseFloat(datos.valor) || 0);
 				contador++;
 			}
 			if (campos.length === 0) {

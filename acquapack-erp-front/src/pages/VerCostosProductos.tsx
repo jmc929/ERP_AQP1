@@ -31,7 +31,7 @@ const VerCostosProductos = () => {
   const productosPorPagina = 40;
 
   useEffect(() => {
-    cargarCostos();
+    void cargarCostos();
   }, []);
 
   const cargarCostos = async () => {

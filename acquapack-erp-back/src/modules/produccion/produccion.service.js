@@ -626,8 +626,8 @@ class ProduccionService {
 			}
 
 			if (datos.id_producto !== undefined && datos.id_producto !== null) {
-				const idProducto = parseInt(datos.id_producto, 10);
-				if (!isNaN(idProducto) && idProducto > 0) {
+				const idProducto = Number.parseInt(datos.id_producto, 10);
+				if (!Number.isNaN(idProducto) && idProducto > 0) {
 					const prodExistente = await client.query(
 						"SELECT id_producto FROM public.producto WHERE id_producto = $1",
 						[idProducto]
@@ -644,9 +644,9 @@ class ProduccionService {
 
 			if (datos.medidas && Array.isArray(datos.medidas) && datos.medidas.length > 0) {
 				for (const m of datos.medidas) {
-					const idPm = parseInt(m.id_produccion_medida, 10);
-					const cantidad = parseFloat(m.cantidad);
-					if (isNaN(idPm) || idPm <= 0) continue;
+					const idPm = Number.parseInt(m.id_produccion_medida, 10);
+					const cantidad = Number.parseFloat(m.cantidad);
+					if (Number.isNaN(idPm) || idPm <= 0) continue;
 					await client.query(`
 						UPDATE public.produccion_medida
 						SET cantidad = $1
@@ -724,9 +724,9 @@ class ProduccionService {
 		
 		try {
 			// Asegurar que id_tipo_maquina sea un ID numérico entero válido
-			const idTipoMaquina = parseInt(filtros.id_tipo_maquina, 10);
+			const idTipoMaquina = Number.parseInt(filtros.id_tipo_maquina, 10);
 			
-			if (!idTipoMaquina || isNaN(idTipoMaquina)) {
+			if (!idTipoMaquina || Number.isNaN(idTipoMaquina)) {
 				throw new Error("El tipo de máquina es requerido para filtrar producciones");
 			}
 
@@ -770,7 +770,7 @@ class ProduccionService {
 			`;
 
 			// Inicializar parámetros con el tipo de máquina (siempre requerido) - debe ser un entero
-			params = [parseInt(idTipoMaquina, 10)];
+			params = [Number.parseInt(idTipoMaquina, 10)];
 			let paramCounter = 2;
 
 			// Filtro por fecha desde (usa fecha operativa del turno: 06:15 del día D a 06:14 de D+1)
@@ -789,8 +789,8 @@ class ProduccionService {
 
 			// Filtro por turno - debe ser un ID numérico entero
 			if (filtros.id_turno !== null && filtros.id_turno !== undefined) {
-				const idTurno = parseInt(filtros.id_turno, 10);
-				if (!isNaN(idTurno) && idTurno > 0) {
+				const idTurno = Number.parseInt(filtros.id_turno, 10);
+				if (!Number.isNaN(idTurno) && idTurno > 0) {
 					query += ` AND p.id_turno = $${paramCounter}`;
 					params.push(idTurno);
 					paramCounter++;
@@ -799,8 +799,8 @@ class ProduccionService {
 
 			// Filtro por usuario - debe ser un ID numérico entero
 			if (filtros.id_usuario !== null && filtros.id_usuario !== undefined) {
-				const idUsuario = parseInt(filtros.id_usuario, 10);
-				if (!isNaN(idUsuario) && idUsuario > 0) {
+				const idUsuario = Number.parseInt(filtros.id_usuario, 10);
+				if (!Number.isNaN(idUsuario) && idUsuario > 0) {
 					query += ` AND p.id_usuario = $${paramCounter}`;
 					params.push(idUsuario);
 					paramCounter++;
@@ -809,8 +809,8 @@ class ProduccionService {
 
 			// Filtro por producto - debe ser un ID numérico entero
 			if (filtros.id_producto !== null && filtros.id_producto !== undefined) {
-				const idProducto = parseInt(filtros.id_producto, 10);
-				if (!isNaN(idProducto) && idProducto > 0) {
+				const idProducto = Number.parseInt(filtros.id_producto, 10);
+				if (!Number.isNaN(idProducto) && idProducto > 0) {
 					query += ` AND p.id_producto = $${paramCounter}`;
 					params.push(idProducto);
 					paramCounter++;
@@ -819,8 +819,8 @@ class ProduccionService {
 
 			// Filtro por máquina - debe ser un ID numérico entero
 			if (filtros.id_maquina !== null && filtros.id_maquina !== undefined) {
-				const idMaquina = parseInt(filtros.id_maquina, 10);
-				if (!isNaN(idMaquina) && idMaquina > 0) {
+				const idMaquina = Number.parseInt(filtros.id_maquina, 10);
+				if (!Number.isNaN(idMaquina) && idMaquina > 0) {
 					query += ` AND p.id_maquina = $${paramCounter}`;
 					params.push(idMaquina);
 					paramCounter++;
@@ -829,8 +829,8 @@ class ProduccionService {
 
 			// Filtro por kilos - debe ser un número decimal/float
 			if (filtros.kilos !== null && filtros.kilos !== undefined && filtros.kilos !== '') {
-				const kilosVal = parseFloat(filtros.kilos);
-				if (!isNaN(kilosVal)) {
+				const kilosVal = Number.parseFloat(filtros.kilos);
+				if (!Number.isNaN(kilosVal)) {
 					query += ` AND EXISTS (
 						SELECT 1 FROM public.produccion_medida pm_k 
 						WHERE pm_k.id_produccion = p.id_produccion 
@@ -844,8 +844,8 @@ class ProduccionService {
 
 			// Filtro por metros - debe ser un número decimal/float
 			if (filtros.metros !== null && filtros.metros !== undefined && filtros.metros !== '') {
-				const metrosVal = parseFloat(filtros.metros);
-				if (!isNaN(metrosVal)) {
+				const metrosVal = Number.parseFloat(filtros.metros);
+				if (!Number.isNaN(metrosVal)) {
 					query += ` AND EXISTS (
 						SELECT 1 FROM public.produccion_medida pm_m 
 						WHERE pm_m.id_produccion = p.id_produccion 
@@ -915,8 +915,8 @@ class ProduccionService {
 			}
 
 			if (filtros.id_turno !== null && filtros.id_turno !== undefined) {
-				const idTurno = parseInt(filtros.id_turno, 10);
-				if (!isNaN(idTurno) && idTurno > 0) {
+				const idTurno = Number.parseInt(filtros.id_turno, 10);
+				if (!Number.isNaN(idTurno) && idTurno > 0) {
 					countQuery += ` AND p.id_turno = $${countParamCounter}`;
 					countParams.push(idTurno);
 					countParamCounter++;
@@ -924,8 +924,8 @@ class ProduccionService {
 			}
 
 			if (filtros.id_usuario !== null && filtros.id_usuario !== undefined) {
-				const idUsuario = parseInt(filtros.id_usuario, 10);
-				if (!isNaN(idUsuario) && idUsuario > 0) {
+				const idUsuario = Number.parseInt(filtros.id_usuario, 10);
+				if (!Number.isNaN(idUsuario) && idUsuario > 0) {
 					countQuery += ` AND p.id_usuario = $${countParamCounter}`;
 					countParams.push(idUsuario);
 					countParamCounter++;
@@ -933,8 +933,8 @@ class ProduccionService {
 			}
 
 			if (filtros.id_producto !== null && filtros.id_producto !== undefined) {
-				const idProducto = parseInt(filtros.id_producto, 10);
-				if (!isNaN(idProducto) && idProducto > 0) {
+				const idProducto = Number.parseInt(filtros.id_producto, 10);
+				if (!Number.isNaN(idProducto) && idProducto > 0) {
 					countQuery += ` AND p.id_producto = $${countParamCounter}`;
 					countParams.push(idProducto);
 					countParamCounter++;
@@ -942,8 +942,8 @@ class ProduccionService {
 			}
 
 			if (filtros.id_maquina !== null && filtros.id_maquina !== undefined) {
-				const idMaquina = parseInt(filtros.id_maquina, 10);
-				if (!isNaN(idMaquina) && idMaquina > 0) {
+				const idMaquina = Number.parseInt(filtros.id_maquina, 10);
+				if (!Number.isNaN(idMaquina) && idMaquina > 0) {
 					countQuery += ` AND p.id_maquina = $${countParamCounter}`;
 					countParams.push(idMaquina);
 					countParamCounter++;
@@ -951,8 +951,8 @@ class ProduccionService {
 			}
 
 			if (filtros.kilos !== null && filtros.kilos !== undefined && filtros.kilos !== '') {
-				const kilosVal = parseFloat(filtros.kilos);
-				if (!isNaN(kilosVal)) {
+				const kilosVal = Number.parseFloat(filtros.kilos);
+				if (!Number.isNaN(kilosVal)) {
 					countQuery += ` AND EXISTS (
 						SELECT 1 FROM public.produccion_medida pm_k 
 						WHERE pm_k.id_produccion = p.id_produccion 
@@ -965,8 +965,8 @@ class ProduccionService {
 			}
 
 			if (filtros.metros !== null && filtros.metros !== undefined && filtros.metros !== '') {
-				const metrosVal = parseFloat(filtros.metros);
-				if (!isNaN(metrosVal)) {
+				const metrosVal = Number.parseFloat(filtros.metros);
+				if (!Number.isNaN(metrosVal)) {
 					countQuery += ` AND EXISTS (
 						SELECT 1 FROM public.produccion_medida pm_m 
 						WHERE pm_m.id_produccion = p.id_produccion 
@@ -1009,9 +1009,9 @@ class ProduccionService {
 				return produccion;
 			});
 			
-			const total = parseInt(countResult.rows[0].total, 10) || 0;
-			const totalKilos = parseFloat(countResult.rows[0].total_kilos || 0);
-			const totalMetros = parseFloat(countResult.rows[0].total_metros || 0);
+			const total = Number.parseInt(countResult.rows[0].total, 10) || 0;
+			const totalKilos = Number.parseFloat(countResult.rows[0].total_kilos || 0);
+			const totalMetros = Number.parseFloat(countResult.rows[0].total_metros || 0);
 			const totalPaginas = Math.ceil(total / limite);
 			
 			logger.info({ 
@@ -1064,19 +1064,19 @@ class ProduccionService {
 			const colTime = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bogota" }));
 			if (datosParo.hora_paro) {
 				const [hours, minutes] = datosParo.hora_paro.split(":");
-				colTime.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
+				colTime.setHours(Number.parseInt(hours, 10), Number.parseInt(minutes, 10), 0, 0);
 			}
 
 			let colTimeFin = null;
 			if (datosParo.hora_fin_paro) {
 				colTimeFin = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bogota" }));
 				const [hoursFin, minutesFin] = datosParo.hora_fin_paro.split(":");
-				colTimeFin.setHours(parseInt(hoursFin, 10), parseInt(minutesFin, 10), 0, 0);
+				colTimeFin.setHours(Number.parseInt(hoursFin, 10), Number.parseInt(minutesFin, 10), 0, 0);
 			}
 
 			const nuevoParo = await prisma.tbl_paros.create({
 				data: {
-					id_maquina: parseInt(datosParo.id_maquina, 10),
+					id_maquina: Number.parseInt(datosParo.id_maquina, 10),
 					motivo: datosParo.motivo || null,
 					fecha_paro: colTime,
 					hora_paro: colTime,
@@ -1108,10 +1108,10 @@ class ProduccionService {
 			const where = {};
 
 			if (filtros.id_maquina) {
-				where.id_maquina = parseInt(filtros.id_maquina, 10);
+				where.id_maquina = Number.parseInt(filtros.id_maquina, 10);
 			} else if (filtros.id_tipo_maquina) {
 				where.maquinas = {
-					id_tipo_maquina: parseInt(filtros.id_tipo_maquina, 10)
+					id_tipo_maquina: Number.parseInt(filtros.id_tipo_maquina, 10)
 				};
 			}
 
@@ -1170,8 +1170,8 @@ class ProduccionService {
 	 * @param {Object} filtros - { id_tipo_maquina, fecha_desde, fecha_hasta }
 	 */
 	async obtenerInformeProduccionPorReferencia(filtros = {}) {
-		const idTipoMaquina = parseInt(filtros.id_tipo_maquina, 10);
-		if (!idTipoMaquina || isNaN(idTipoMaquina)) {
+		const idTipoMaquina = Number.parseInt(filtros.id_tipo_maquina, 10);
+		if (!idTipoMaquina || Number.isNaN(idTipoMaquina)) {
 			throw new Error("El tipo de máquina es requerido para generar el informe");
 		}
 
@@ -1219,9 +1219,9 @@ class ProduccionService {
 		let grandTotalRegistros = 0;
 
 		const informe = result.rows.map(row => {
-			const kilos = parseFloat(row.total_kilos || 0);
-			const metros = parseFloat(row.total_metros || 0);
-			const registros = parseInt(row.total_registros, 10) || 0;
+			const kilos = Number.parseFloat(row.total_kilos || 0);
+			const metros = Number.parseFloat(row.total_metros || 0);
+			const registros = Number.parseInt(row.total_registros, 10) || 0;
 
 			grandTotalKilos += kilos;
 			grandTotalMetros += metros;

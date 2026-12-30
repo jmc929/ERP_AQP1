@@ -33,7 +33,7 @@ class UsuariosService {
 	 * @param {Object} datosUsuario - Datos del usuario a crear
 	 * @returns {Promise<Object>} Usuario creado
 	 */
-	async crearUsuario(datosUsuario) {
+	async crearUsuario(datosUsuario, { ejecutorEsSuperAdmin = false } = {}) {
 		const client = await pool.connect();
 		
 		try {
@@ -48,6 +48,11 @@ class UsuariosService {
 			if (documentoExistente.rows.length > 0) {
 				throw new Error("Ya existe un usuario con este documento");
 			}
+
+			await nivelesAccesoService.validarCambioUsuario(client, {
+				roles: datosUsuario.roles,
+				ejecutorEsSuperAdmin,
+			});
 
 			// Insertar el usuario
 			const insertQuery = `
@@ -318,8 +323,10 @@ class UsuariosService {
 	 * @param {number} idEstado - ID del nuevo estado
 	 * @returns {Promise<Object>} Usuario actualizado
 	 */
-	async actualizarEstadoUsuario(idUsuario, idEstado) {
+	async actualizarEstadoUsuario(idUsuario, idEstado, { ejecutorEsSuperAdmin = false } = {}) {
 		try {
+			await nivelesAccesoService.validarCambioUsuario(pool, { idUsuario, ejecutorEsSuperAdmin });
+
 			const estadoRes = await pool.query(
 				"SELECT nombre FROM public.estado WHERE id_estado = $1",
 				[idEstado]
@@ -359,7 +366,11 @@ class UsuariosService {
 	 * @param {Object} datosUsuario - Datos del usuario a actualizar
 	 * @returns {Promise<Object>} Usuario actualizado
 	 */
-	async actualizarUsuario(idUsuario, datosUsuario) {
+	async actualizarUsuario(
+		idUsuario,
+		datosUsuario,
+		{ ejecutorEsSuperAdmin = false, idEjecutor = null } = {}
+	) {
 		const client = await pool.connect();
 		
 		try {
@@ -374,6 +385,19 @@ class UsuariosService {
 			if (usuarioExistente.rows.length === 0) {
 				throw new Error("Usuario no encontrado");
 			}
+
+			await nivelesAccesoService.validarCambioUsuario(client, {
+				idUsuario,
+				// Cualquier valor distinto de undefined reemplaza los roles existentes
+				roles:
+					datosUsuario.roles === undefined
+						? undefined
+						: Array.isArray(datosUsuario.roles)
+							? datosUsuario.roles
+							: [],
+				ejecutorEsSuperAdmin,
+				idEjecutor,
+			});
 
 			// Validar que el documento no esté en uso por otro usuario
 			if (datosUsuario.documento) {

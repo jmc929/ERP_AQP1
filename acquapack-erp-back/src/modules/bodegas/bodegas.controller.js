@@ -20,7 +20,7 @@ async function obtenerBodegas(req, res) {
 async function obtenerBodegaPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const bodega = await bodegasService.obtenerBodegaPorId(parseInt(id));
+		const bodega = await bodegasService.obtenerBodegaPorId(Number.parseInt(id));
 		res.json({
 			success: true,
 			bodega: bodega
@@ -104,7 +104,7 @@ async function actualizarBodega(req, res) {
 		const { id } = req.params;
 		const { nombre, id_estado } = req.body;
 
-		const bodega = await bodegasService.actualizarBodega(parseInt(id), { nombre, id_estado });
+		const bodega = await bodegasService.actualizarBodega(Number.parseInt(id), { nombre, id_estado });
 		res.json({
 			success: true,
 			message: "Bodega actualizada exitosamente",
@@ -153,7 +153,7 @@ async function cambiarEstadoBodega(req, res) {
 			});
 		}
 
-		const bodega = await bodegasService.cambiarEstadoBodega(parseInt(id), parseInt(id_estado));
+		const bodega = await bodegasService.cambiarEstadoBodega(Number.parseInt(id), Number.parseInt(id_estado));
 		res.json({
 			success: true,
 			message: "Estado de bodega cambiado exitosamente",
@@ -190,7 +190,7 @@ async function obtenerProductosPorBodega(req, res) {
 		
 		if (agrupado === 'true') {
 			logger.info({ bodegaId: id }, "Obteniendo productos agrupados por bodega");
-			const productos = await bodegasService.obtenerProductosAgrupadosPorBodega(parseInt(id));
+			const productos = await bodegasService.obtenerProductosAgrupadosPorBodega(Number.parseInt(id));
 			logger.info({ count: productos.length }, "Productos agrupados obtenidos exitosamente");
 			res.json({
 				success: true,
@@ -198,7 +198,7 @@ async function obtenerProductosPorBodega(req, res) {
 			});
 		} else {
 			logger.info({ bodegaId: id }, "Obteniendo productos por bodega");
-			const productos = await bodegasService.obtenerProductosPorBodega(parseInt(id));
+			const productos = await bodegasService.obtenerProductosPorBodega(Number.parseInt(id));
 			logger.info({ count: productos.length }, "Productos obtenidos exitosamente");
 			res.json({
 				success: true,
@@ -253,15 +253,15 @@ async function realizarTraslado(req, res) {
 		}
 
 		const resultado = await bodegasService.realizarTraslado(
-			parseInt(id_bodega_origen),
-			parseInt(id_bodega_destino),
-			parseInt(id_usuario),
+			Number.parseInt(id_bodega_origen),
+			Number.parseInt(id_bodega_destino),
+			Number.parseInt(id_usuario),
 			observacion || null,
 			traslados.map(t => ({
-				id_inventario: parseInt(t.id_inventario),
-				id_producto: parseInt(t.id_producto),
-				id_factura: parseInt(t.id_factura),
-				cantidad: parseFloat(t.cantidad)
+				id_inventario: Number.parseInt(t.id_inventario),
+				id_producto: Number.parseInt(t.id_producto),
+				id_factura: Number.parseInt(t.id_factura),
+				cantidad: Number.parseFloat(t.cantidad)
 			}))
 		);
 
@@ -289,8 +289,8 @@ async function obtenerMovimientosKardex(req, res) {
 		}
 
 		const movimientos = await bodegasService.obtenerMovimientosKardex(
-			parseInt(id),
-			parseInt(id_producto)
+			Number.parseInt(id),
+			Number.parseInt(id_producto)
 		);
 
 		res.json({

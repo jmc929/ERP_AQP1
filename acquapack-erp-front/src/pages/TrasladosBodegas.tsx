@@ -96,7 +96,7 @@ const TrasladosBodegas = () => {
       }
     };
 
-    cargarBodegas();
+    void cargarBodegas();
   }, [toast]);
 
   // Cargar productos cuando se selecciona bodega origen
@@ -141,7 +141,7 @@ const TrasladosBodegas = () => {
       }
     };
 
-    cargarProductos();
+    void cargarProductos();
     setProductosSeleccionados(new Map());
   }, [bodegaOrigen, toast]);
 
@@ -212,7 +212,7 @@ const TrasladosBodegas = () => {
     // Validar que todas las cantidades estén ingresadas y sean válidas
     const productosInvalidos: string[] = [];
     productosSeleccionados.forEach((producto, idInventario) => {
-      const cantidad = parseFloat(producto.cantidad);
+      const cantidad = Number.parseFloat(producto.cantidad);
       const disponible = obtenerCantidadDisponible(idInventario);
       const productoInfo = productosBodegaOrigen.find((p) => p.id_inventario === idInventario);
 
@@ -250,7 +250,7 @@ const TrasladosBodegas = () => {
           id_inventario: p.id_inventario,
           id_producto: p.id_producto,
           id_factura: p.id_factura,
-          cantidad: parseFloat(p.cantidad)
+          cantidad: Number.parseFloat(p.cantidad)
         }));
 
         const response = await fetch(`${API_BASE_URL}/api/bodegas/traslado`, {
@@ -259,8 +259,8 @@ const TrasladosBodegas = () => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            id_bodega_origen: parseInt(bodegaOrigen),
-            id_bodega_destino: parseInt(bodegaDestino),
+            id_bodega_origen: Number.parseInt(bodegaOrigen),
+            id_bodega_destino: Number.parseInt(bodegaDestino),
             id_usuario: usuarioLogueado?.id_usuarios || null,
             observacion: null, // Opcional, se puede agregar un campo en el formulario más adelante
             traslados
@@ -303,7 +303,7 @@ const TrasladosBodegas = () => {
       }
     };
 
-    realizarTraslado();
+    void realizarTraslado();
   };
 
 

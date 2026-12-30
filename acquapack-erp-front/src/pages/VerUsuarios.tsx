@@ -111,7 +111,7 @@ const VerUsuarios = () => {
 
   // Cargar alertas de usuarios
   useEffect(() => {
-    cargarAlertas();
+    void cargarAlertas();
   }, []);
 
   // Cargar usuario actual y verificar si es super administrador
@@ -167,7 +167,7 @@ const VerUsuarios = () => {
       }
     };
 
-    cargarDatos();
+    void cargarDatos();
   }, [toast]);
 
   // Cargar usuario completo al abrir el modal
@@ -207,7 +207,7 @@ const VerUsuarios = () => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            id_estado: parseInt(nuevoEstado),
+            id_estado: Number.parseInt(nuevoEstado),
           }),
         }
       );

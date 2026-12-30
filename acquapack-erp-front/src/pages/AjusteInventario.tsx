@@ -78,7 +78,7 @@ const AjusteInventario = () => {
         setLoadingBodegas(false);
       }
     };
-    cargarBodegas();
+    void cargarBodegas();
   }, [toast]);
 
   useEffect(() => {
@@ -112,7 +112,7 @@ const AjusteInventario = () => {
         setLoadingProductos(false);
       }
     };
-    cargarProductos();
+    void cargarProductos();
   }, [bodegaId, toast]);
 
   const productoSeleccionado = productos.find(
@@ -122,8 +122,8 @@ const AjusteInventario = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cant = parseFloat(cantidad.replace(",", "."));
-    if (!bodegaId || !idProducto || !cantidad || isNaN(cant) || cant <= 0) {
+    const cant = Number.parseFloat(cantidad.replace(",", "."));
+    if (!bodegaId || !idProducto || !cantidad || Number.isNaN(cant) || cant <= 0) {
       toast({
         title: "Datos incompletos",
         description: "Seleccione bodega, producto e ingrese una cantidad válida.",
@@ -132,8 +132,8 @@ const AjusteInventario = () => {
       return;
     }
     if (tipo === "aumento") {
-      const valor = parseFloat(valorUnitario.replace(",", "."));
-      if (isNaN(valor) || valor < 0) {
+      const valor = Number.parseFloat(valorUnitario.replace(",", "."));
+      if (Number.isNaN(valor) || valor < 0) {
         toast({
           title: "Valor inválido",
           description: "En ajuste por aumento debe ingresar un costo unitario.",
@@ -155,12 +155,12 @@ const AjusteInventario = () => {
     try {
       const body: Record<string, unknown> = {
         tipo,
-        id_bodega: parseInt(bodegaId, 10),
-        id_producto: parseInt(idProducto, 10),
+        id_bodega: Number.parseInt(bodegaId, 10),
+        id_producto: Number.parseInt(idProducto, 10),
         cantidad: cant,
       };
       if (tipo === "aumento") {
-        body.valor_unitario = parseFloat(valorUnitario.replace(",", "."));
+        body.valor_unitario = Number.parseFloat(valorUnitario.replace(",", "."));
       }
       const response = await fetch(`${API_BASE_URL}/api/inventario/ajuste`, {
         method: "POST",

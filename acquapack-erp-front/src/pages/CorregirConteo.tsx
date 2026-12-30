@@ -64,7 +64,7 @@ const CorregirConteo = () => {
       }
     };
 
-    verificarPermiso();
+    void verificarPermiso();
   }, []);
 
   const cargarProductos = useCallback(async (texto: string) => {
@@ -88,7 +88,7 @@ const CorregirConteo = () => {
 
   useEffect(() => {
     if (permitido && !verificandoPermiso) {
-      cargarProductos(busquedaDebounced);
+      void cargarProductos(busquedaDebounced);
     }
   }, [busquedaDebounced, permitido, verificandoPermiso, cargarProductos]);
 
@@ -167,7 +167,7 @@ const CorregirConteo = () => {
       setCantidad("");
       setObservacion("");
       setBusqueda("");
-      cargarProductos("");
+      void cargarProductos("");
     } catch (error) {
       console.error("Error aplicando corrección:", error);
       toast({

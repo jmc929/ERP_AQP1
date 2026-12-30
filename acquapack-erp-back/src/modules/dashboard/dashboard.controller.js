@@ -1,5 +1,5 @@
 const dashboardService = require("./dashboard.service");
-const { isSuperAdmin, resolveRequestPermissions } = require("../../common/middlewares/auth");
+const { resolveRequestPermissions } = require("../../common/middlewares/auth");
 const { logger } = require("../../common/logger");
 
 /**
@@ -23,7 +23,7 @@ async function obtenerKpis(req, res) {
 		}
 
 		let permisosSet = null;
-		if (req.user && !isSuperAdmin(req.user)) {
+		if (req.user) {
 			const info = await resolveRequestPermissions(req);
 			if (!info.es_super_admin) {
 				permisosSet = info.permisosSet;

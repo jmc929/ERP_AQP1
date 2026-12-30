@@ -48,7 +48,7 @@ const ConfiguracionProductos = () => {
 
   // Cargar datos según la pestaña activa
   useEffect(() => {
-    cargarDatos(tabActivo);
+    void cargarDatos(tabActivo);
   }, [tabActivo]);
 
   const cargarDatos = async (tipo: TipoRegistro) => {
@@ -119,7 +119,7 @@ const ConfiguracionProductos = () => {
       });
 
       setNombreNuevo("");
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     } catch (error) {
       toast({
         title: "Error",
@@ -219,7 +219,7 @@ const ConfiguracionProductos = () => {
         description: `${getTituloSingular(tabActivo)} eliminado exitosamente`,
       });
 
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     } catch (error) {
       toast({
         title: "Error",
@@ -302,7 +302,7 @@ const ConfiguracionProductos = () => {
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleGuardarEdicion();
+                      void handleGuardarEdicion();
                     } else if (e.key === "Escape") {
                       handleCancelarEdicion();
                     }
@@ -382,7 +382,7 @@ const ConfiguracionProductos = () => {
                   placeholder="Ingrese el nombre del grupo"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleCrear();
+                      void handleCrear();
                     }
                   }}
                 />
@@ -410,7 +410,7 @@ const ConfiguracionProductos = () => {
                   placeholder="Ingrese el nombre de la familia"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleCrear();
+                      void handleCrear();
                     }
                   }}
                 />
@@ -438,7 +438,7 @@ const ConfiguracionProductos = () => {
                   placeholder="Ingrese el nombre de la medida"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleCrear();
+                      void handleCrear();
                     }
                   }}
                 />

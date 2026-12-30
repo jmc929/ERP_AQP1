@@ -232,7 +232,7 @@ const AgregarProduccion = () => {
 
   // Cargar catálogos y mantener el turno sincronizado en tablets abiertas entre cambios de turno
   useEffect(() => {
-    cargarCatalogos();
+    void cargarCatalogos();
     const intervalId = window.setInterval(actualizarTurnoActual, 60_000);
     return () => window.clearInterval(intervalId);
   }, []);
@@ -240,7 +240,7 @@ const AgregarProduccion = () => {
   // Cargar máquinas cuando se selecciona un tipo de máquina
   useEffect(() => {
     if (idTipoMaquina) {
-      cargarMaquinas(idTipoMaquina);
+      void cargarMaquinas(idTipoMaquina);
     } else {
       setMaquinas([]);
       setIdMaquina(null);
@@ -250,7 +250,7 @@ const AgregarProduccion = () => {
   // Cargar productos cuando se selecciona un tipo de máquina
   useEffect(() => {
     if (nombreTipoMaquina) {
-      cargarProductosPorTipoMaquina(nombreTipoMaquina);
+      void cargarProductosPorTipoMaquina(nombreTipoMaquina);
     } else {
       setProductos([]);
       setIdProducto(null);
@@ -471,10 +471,10 @@ const AgregarProduccion = () => {
     try {
       setLoading(true);
       const medidasData = medidasProduccion
-        .filter((m) => m.cantidad && parseFloat(m.cantidad) > 0)
+        .filter((m) => m.cantidad && Number.parseFloat(m.cantidad) > 0)
         .map((m) => ({
           id_medida: m.id_medida,
-          cantidad: parseFloat(m.cantidad),
+          cantidad: Number.parseFloat(m.cantidad),
         }));
 
       const response = await fetch(`${API_BASE_URL}/api/produccion`, {
@@ -519,7 +519,7 @@ const AgregarProduccion = () => {
         setIdUsuario(null);
         setMedidasProduccion([]);
         setStep(1);
-        actualizarTurnoActual();
+        void actualizarTurnoActual();
 
         if (isExtrusora) {
           setShowPrintModal(true);
@@ -866,7 +866,7 @@ const AgregarProduccion = () => {
                     <div className="text-base font-bold text-foreground">
                       {(() => {
                         const m = ultimoRegistroProduccion.medidas?.find((x: any) => x.id_medida === 2)?.cantidad;
-                        return m ? parseFloat(m).toFixed(2) : "0.00";
+                        return m ? Number.parseFloat(m).toFixed(2) : "0.00";
                       })()} m
                     </div>
                   </div>
@@ -875,7 +875,7 @@ const AgregarProduccion = () => {
                     <div className="text-base font-bold text-foreground">
                       {(() => {
                         const k = ultimoRegistroProduccion.medidas?.find((x: any) => x.id_medida === 5)?.cantidad;
-                        return k ? parseFloat(k).toFixed(2) : "0.00";
+                        return k ? Number.parseFloat(k).toFixed(2) : "0.00";
                       })()} kg
                     </div>
                   </div>
@@ -978,7 +978,7 @@ const AgregarProduccion = () => {
               <div className="text-lg font-bold">
                 {(() => {
                   const m = ultimoRegistroProduccion.medidas?.find((x: any) => x.id_medida === 2)?.cantidad;
-                  return m ? parseFloat(m).toFixed(2) : "0.00";
+                  return m ? Number.parseFloat(m).toFixed(2) : "0.00";
                 })()} m
               </div>
             </div>
@@ -987,7 +987,7 @@ const AgregarProduccion = () => {
               <div className="text-lg font-bold">
                 {(() => {
                   const k = ultimoRegistroProduccion.medidas?.find((x: any) => x.id_medida === 5)?.cantidad;
-                  return k ? parseFloat(k).toFixed(2) : "0.00";
+                  return k ? Number.parseFloat(k).toFixed(2) : "0.00";
                 })()} kg
               </div>
             </div>

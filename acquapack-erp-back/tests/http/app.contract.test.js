@@ -180,6 +180,56 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 		assert.match(response.body.message, /Super Administrador/);
 	});
 
+	it("un token con rol Super Administrador retirado en BD pierde el acceso total (403)", async (t) => {
+		// Arrange
+		const headers = buildBearerHeader(); // el JWT aún dice Super Administrador
+		mockPoolQuery(t, async () => ({
+			rows: [
+				{
+					__permisos_query: true,
+					roles: [{ id_rol: 5, nombre_rol: "Auxiliar" }],
+					codigos: [],
+				},
+			],
+		}));
+
+		// Act
+		const response = await client.request("GET", "/api/niveles-acceso", { headers });
+
+		// Assert
+		assert.equal(response.status, 403);
+	});
+
+	it("un usuario con permiso de crear usuarios no puede crear un Super Administrador (403)", async (t) => {
+		// Arrange
+		const headers = buildBearerHeader({ id: 2, roles: [{ id_rol: 2, nombre_rol: "RRHH" }] });
+		mockPoolQuery(t, async () => ({
+			rows: [
+				{
+					__permisos_query: true,
+					roles: [{ id_rol: 2, nombre_rol: "RRHH" }],
+					codigos: ["gestion_humana.usuarios.crear"],
+				},
+			],
+		}));
+		const tx = mockPoolTransaction(t, async (sql) =>
+			sql.includes("FROM public.rol WHERE id_rol = ANY")
+				? { rows: [{ nombre: "Super Administrador" }] }
+				: { rows: [] }
+		);
+
+		// Act
+		const response = await client.request("POST", "/api/usuarios", {
+			headers,
+			body: { documento: "555", password: "x", roles: [1] },
+		});
+
+		// Assert
+		assert.equal(response.status, 403);
+		assert.equal(tx.client.hasTransactionCommand("ROLLBACK"), true);
+		assert.equal(tx.client.calls.some((c) => c.sql.includes("INSERT INTO")), false);
+	});
+
 	it("POST /api/cajas/movimientos autenticado responde 400 cuando faltan campos obligatorios", async () => {
 		// Arrange
 		const headers = buildBearerHeader();
@@ -199,6 +249,7 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 	it("POST /api/inventario/ajuste autenticado responde 400 si tipo de ajuste es inválido", async (t) => {
 		// Arrange
 		mockPoolTransaction(t);
+		mockPoolQuery(t, async () => ({ rows: [] })); // resolución de permisos en BD
 		const headers = buildBearerHeader();
 		const payload = { tipo: "otro", id_bodega: 1, id_producto: 2, cantidad: 5 };
 

@@ -69,7 +69,7 @@ async function actualizarTipoHora(req, res) {
 		const { id } = req.params;
 		const datosTipoHora = req.body;
 
-		const tipoHora = await configuracionNominaService.actualizarTipoHora(parseInt(id), datosTipoHora);
+		const tipoHora = await configuracionNominaService.actualizarTipoHora(Number.parseInt(id), datosTipoHora);
 		res.json({
 			success: true,
 			message: "Tipo de hora actualizado exitosamente",
@@ -97,7 +97,7 @@ async function actualizarTipoHora(req, res) {
 async function eliminarTipoHora(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionNominaService.eliminarTipoHora(parseInt(id));
+		await configuracionNominaService.eliminarTipoHora(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de hora eliminado exitosamente"
@@ -187,7 +187,7 @@ async function actualizarTipoDeduccion(req, res) {
 		const { id } = req.params;
 		const datosTipoDeduccion = req.body;
 
-		const tipoDeduccion = await configuracionNominaService.actualizarTipoDeduccion(parseInt(id), datosTipoDeduccion);
+		const tipoDeduccion = await configuracionNominaService.actualizarTipoDeduccion(Number.parseInt(id), datosTipoDeduccion);
 		res.json({
 			success: true,
 			message: "Tipo de deducción actualizado exitosamente",
@@ -215,7 +215,7 @@ async function actualizarTipoDeduccion(req, res) {
 async function eliminarTipoDeduccion(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionNominaService.eliminarTipoDeduccion(parseInt(id));
+		await configuracionNominaService.eliminarTipoDeduccion(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de deducción eliminado exitosamente"
@@ -243,7 +243,7 @@ async function eliminarTipoDeduccion(req, res) {
 
 async function calcularAuxilioPorDias(req, res) {
 	try {
-		const dias = parseInt(req.query.dias, 10) || 0;
+		const dias = Number.parseInt(req.query.dias, 10) || 0;
 		const resultado = await configuracionNominaService.calcularAuxilioPorDias(dias);
 		res.json({
 			success: true,
@@ -302,7 +302,7 @@ async function actualizarValorAuxilioTransporte(req, res) {
 	try {
 		const { id } = req.params;
 		const datos = req.body;
-		const registro = await configuracionNominaService.actualizarValorAuxilioTransporte(parseInt(id), datos);
+		const registro = await configuracionNominaService.actualizarValorAuxilioTransporte(Number.parseInt(id), datos);
 		res.json({
 			success: true,
 			message: "Valor de auxilio de transporte actualizado exitosamente",
@@ -328,7 +328,7 @@ async function actualizarValorAuxilioTransporte(req, res) {
 async function eliminarValorAuxilioTransporte(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionNominaService.eliminarValorAuxilioTransporte(parseInt(id));
+		await configuracionNominaService.eliminarValorAuxilioTransporte(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Valor de auxilio de transporte eliminado exitosamente"

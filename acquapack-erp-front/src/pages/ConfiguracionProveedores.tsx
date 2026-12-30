@@ -66,7 +66,7 @@ const ConfiguracionProveedores = () => {
       // Resetear a página 1 cuando se cambia al tab de ciudades
       setPaginaCiudades(1);
     } else {
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabActivo]);
@@ -74,7 +74,7 @@ const ConfiguracionProveedores = () => {
   // Cargar ciudades cuando cambia la página o cuando se activa el tab de ciudades
   useEffect(() => {
     if (tabActivo === "ciudad") {
-      cargarDatos("ciudad");
+      void cargarDatos("ciudad");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginaCiudades, tabActivo]);
@@ -209,7 +209,7 @@ const ConfiguracionProveedores = () => {
       if (tabActivo === "ciudad") {
         setPaginaCiudades(1);
       }
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     } catch (error) {
       toast({
         title: "Error",
@@ -320,7 +320,7 @@ const ConfiguracionProveedores = () => {
       if (tabActivo === "ciudad" && ciudad.length === 1 && paginaCiudades > 1) {
         setPaginaCiudades(paginaCiudades - 1);
       } else {
-        cargarDatos(tabActivo);
+        void cargarDatos(tabActivo);
       }
     } catch (error) {
       toast({
@@ -411,7 +411,7 @@ const ConfiguracionProveedores = () => {
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleGuardarEdicion();
+                      void handleGuardarEdicion();
                     } else if (e.key === "Escape") {
                       handleCancelarEdicion();
                     }
@@ -431,7 +431,7 @@ const ConfiguracionProveedores = () => {
                     placeholder="Código (opcional)"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
-                        handleGuardarEdicion();
+                        void handleGuardarEdicion();
                       } else if (e.key === "Escape") {
                         handleCancelarEdicion();
                       }
@@ -506,7 +506,7 @@ const ConfiguracionProveedores = () => {
                   placeholder={`Ingrese el nombre del ${getTituloSingular(tipo).toLowerCase()}`}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !mostrarCodigo) {
-                      handleCrear();
+                      void handleCrear();
                     }
                   }}
                 />
@@ -521,7 +521,7 @@ const ConfiguracionProveedores = () => {
                     placeholder="Ingrese el código"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
-                        handleCrear();
+                        void handleCrear();
                       }
                     }}
                   />

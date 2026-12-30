@@ -82,9 +82,9 @@ const ConfiguracionCajas = () => {
 
   // Cargar datos según la pestaña activa
   useEffect(() => {
-    cargarDatos(tabActivo);
+    void cargarDatos(tabActivo);
     if (tabActivo === "cajas") {
-      cargarEstados();
+      void cargarEstados();
     }
   }, [tabActivo]);
 
@@ -160,7 +160,7 @@ const ConfiguracionCajas = () => {
       });
 
       setNombreNuevo("");
-      cargarDatos("tipo-movimiento");
+      void cargarDatos("tipo-movimiento");
     } catch (error) {
       toast({
         title: "Error",
@@ -201,8 +201,8 @@ const ConfiguracionCajas = () => {
         body: JSON.stringify({
           nombre: formCaja.nombre.trim(),
           descripcion: formCaja.descripcion.trim() || null,
-          saldo_actual: parseFloat(formCaja.saldo_actual) || 0,
-          id_estado: parseInt(formCaja.id_estado),
+          saldo_actual: Number.parseFloat(formCaja.saldo_actual) || 0,
+          id_estado: Number.parseInt(formCaja.id_estado),
         }),
       });
 
@@ -218,7 +218,7 @@ const ConfiguracionCajas = () => {
       });
 
       setFormCaja({ nombre: "", descripcion: "", saldo_actual: "", id_estado: "" });
-      cargarDatos("cajas");
+      void cargarDatos("cajas");
     } catch (error) {
       toast({
         title: "Error",
@@ -261,9 +261,7 @@ const ConfiguracionCajas = () => {
         ? `${API_BASE_URL}/api/configuracion-cajas/tipo-movimiento/${editandoId}`
         : `${API_BASE_URL}/api/configuracion-cajas/cajas/${editandoId}`;
       
-      const body = tabActivo === "tipo-movimiento"
-        ? { nombre: nombreEditando.trim() }
-        : { nombre: nombreEditando.trim() };
+      const body = { nombre: nombreEditando.trim() };
 
       const response = await fetch(endpoint, {
         method: "PUT",
@@ -286,7 +284,7 @@ const ConfiguracionCajas = () => {
 
       setEditandoId(null);
       setNombreEditando("");
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     } catch (error) {
       toast({
         title: "Error",
@@ -320,7 +318,7 @@ const ConfiguracionCajas = () => {
         description: "Tipo de movimiento eliminado exitosamente",
       });
 
-      cargarDatos("tipo-movimiento");
+      void cargarDatos("tipo-movimiento");
     } catch (error) {
       toast({
         title: "Error",
@@ -375,7 +373,7 @@ const ConfiguracionCajas = () => {
         description: "Caja archivada exitosamente",
       });
 
-      cargarDatos("cajas");
+      void cargarDatos("cajas");
     } catch (error) {
       toast({
         title: "Error",
@@ -412,7 +410,7 @@ const ConfiguracionCajas = () => {
         description: "Caja desarchivada exitosamente",
       });
 
-      cargarDatos("cajas");
+      void cargarDatos("cajas");
     } catch (error) {
       toast({
         title: "Error",
@@ -456,7 +454,7 @@ const ConfiguracionCajas = () => {
                   placeholder="Ingrese el nombre del tipo de movimiento"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleCrearTipoMovimiento();
+                      void handleCrearTipoMovimiento();
                     }
                   }}
                 />
@@ -493,7 +491,7 @@ const ConfiguracionCajas = () => {
                       autoFocus
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
-                          handleGuardarEdicion();
+                          void handleGuardarEdicion();
                         } else if (e.key === "Escape") {
                           handleCancelarEdicion();
                         }
@@ -634,7 +632,7 @@ const ConfiguracionCajas = () => {
                       autoFocus
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
-                          handleGuardarEdicion();
+                          void handleGuardarEdicion();
                         } else if (e.key === "Escape") {
                           handleCancelarEdicion();
                         }

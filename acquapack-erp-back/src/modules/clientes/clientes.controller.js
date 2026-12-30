@@ -25,8 +25,8 @@ async function obtenerClientes(req, res) {
  */
 async function obtenerClientesPaginados(req, res) {
 	try {
-		const page = parseInt(req.query.page) || 1;
-		const limit = parseInt(req.query.limit) || 30;
+		const page = Number.parseInt(req.query.page) || 1;
+		const limit = Number.parseInt(req.query.limit) || 30;
 		const busqueda = req.query.busqueda || "";
 
 		const resultado = await clientesService.obtenerClientesPaginados(page, limit, busqueda);
@@ -51,7 +51,7 @@ async function obtenerClientesPaginados(req, res) {
 async function obtenerClientePorId(req, res) {
 	try {
 		const { id } = req.params;
-		const cliente = await clientesService.obtenerClientePorId(parseInt(id));
+		const cliente = await clientesService.obtenerClientePorId(Number.parseInt(id));
 		res.json({
 			success: true,
 			cliente
@@ -138,7 +138,7 @@ async function actualizarCliente(req, res) {
 		const { id } = req.params;
 		const datosCliente = req.body;
 
-		const cliente = await clientesService.actualizarCliente(parseInt(id), datosCliente);
+		const cliente = await clientesService.actualizarCliente(Number.parseInt(id), datosCliente);
 		res.json({
 			success: true,
 			message: "Cliente actualizado exitosamente",
@@ -167,7 +167,7 @@ async function actualizarCliente(req, res) {
 async function eliminarCliente(req, res) {
 	try {
 		const { id } = req.params;
-		await clientesService.eliminarCliente(parseInt(id));
+		await clientesService.eliminarCliente(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Cliente eliminado exitosamente"

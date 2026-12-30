@@ -110,7 +110,7 @@ const CrearEditarProductos = () => {
         }
       };
 
-      cargarCatalogos();
+      void cargarCatalogos();
     } else {
       // Limpiar datos cuando se sale del modo crear/editar
       setCatalogos(null);
@@ -140,7 +140,7 @@ const CrearEditarProductos = () => {
         }
       };
 
-      cargarCodigoBarras();
+      void cargarCodigoBarras();
     }
   }, [modo]);
 
@@ -179,7 +179,7 @@ const CrearEditarProductos = () => {
         }
       };
 
-      buscarProductos();
+      void buscarProductos();
     } else {
       setProductosBusqueda([]);
       setBusquedaProducto("");
@@ -229,7 +229,7 @@ const CrearEditarProductos = () => {
         }
       };
 
-      cargarProducto();
+      void cargarProducto();
     }
   }, [modo, productoId, toast, navigate]);
 
@@ -239,20 +239,20 @@ const CrearEditarProductos = () => {
 
     try {
       // Calcular existencia basándose en cantidad_total
-      const cantidadTotalValue = cantidadTotal ? parseFloat(cantidadTotal) : 0;
+      const cantidadTotalValue = cantidadTotal ? Number.parseFloat(cantidadTotal) : 0;
       const existenciaCalculada = cantidadTotalValue > 0;
 
       const datosProducto = {
         codigo: codigo || null,
         nombre,
-        id_grupos_producto: idGrupo ? parseInt(idGrupo) : null,
-        id_familia: idFamilia ? parseInt(idFamilia) : null,
+        id_grupos_producto: idGrupo ? Number.parseInt(idGrupo) : null,
+        id_familia: idFamilia ? Number.parseInt(idFamilia) : null,
         existencia: existenciaCalculada,
-        id_medida: idMedida ? parseInt(idMedida) : null,
+        id_medida: idMedida ? Number.parseInt(idMedida) : null,
         cantidad_total: cantidadTotalValue,
-        cantidad_minima: cantidadMinima ? parseFloat(cantidadMinima) : 0,
-        cantidad_maxima: cantidadMaxima ? parseFloat(cantidadMaxima) : 0,
-        id_estado: idEstado ? parseInt(idEstado) : undefined,
+        cantidad_minima: cantidadMinima ? Number.parseFloat(cantidadMinima) : 0,
+        cantidad_maxima: cantidadMaxima ? Number.parseFloat(cantidadMaxima) : 0,
+        id_estado: idEstado ? Number.parseInt(idEstado) : undefined,
       };
 
       const url = modo === "editar" && productoId
@@ -316,7 +316,7 @@ const CrearEditarProductos = () => {
 
   // Actualizar existencia automáticamente cuando cambie cantidad_total
   useEffect(() => {
-    const cantidad = cantidadTotal ? parseFloat(cantidadTotal) : 0;
+    const cantidad = cantidadTotal ? Number.parseFloat(cantidadTotal) : 0;
     setExistencia(cantidad > 0);
   }, [cantidadTotal]);
 

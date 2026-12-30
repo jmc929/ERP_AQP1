@@ -96,7 +96,7 @@ const VerVentas = () => {
       }
     };
 
-    cargarSalidas();
+    void cargarSalidas();
   }, [toast]);
 
   // Filtrar ventas según búsqueda

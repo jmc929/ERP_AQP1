@@ -79,7 +79,7 @@ const ProductosArchivados = () => {
       }
     };
 
-    cargarCatalogos();
+    void cargarCatalogos();
   }, [toast]);
 
   // Cargar productos archivados (id_estado = 3)
@@ -125,7 +125,7 @@ const ProductosArchivados = () => {
       }
     };
 
-    cargarProductos();
+    void cargarProductos();
   }, [busquedaDebounced, filtros, pagina, toast]);
 
   // Resetear a página 1 cuando cambian los filtros o búsqueda

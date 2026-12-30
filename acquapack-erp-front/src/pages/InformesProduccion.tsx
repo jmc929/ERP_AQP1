@@ -80,7 +80,7 @@ const InformesProduccion = () => {
       }
     };
 
-    cargarTiposMaquina();
+    void cargarTiposMaquina();
   }, [toast]);
 
   // Saber si la máquina seleccionada es Extrusora
@@ -122,9 +122,9 @@ const InformesProduccion = () => {
       if (data.success) {
         setInforme(data.informe || []);
         setTotales({
-          totalKilos: parseFloat(data.totales?.totalKilos || 0),
-          totalMetros: parseFloat(data.totales?.totalMetros || 0),
-          totalRegistros: parseInt(data.totales?.totalRegistros || 0, 10),
+          totalKilos: Number.parseFloat(data.totales?.totalKilos || 0),
+          totalMetros: Number.parseFloat(data.totales?.totalMetros || 0),
+          totalRegistros: Number.parseInt(data.totales?.totalRegistros || 0, 10),
         });
         toast({
           title: "Éxito",
@@ -263,7 +263,7 @@ const InformesProduccion = () => {
       </Card>
 
       {/* Filtros de Fecha */}
-      {tipoMaquinaSeleccionado && (
+      {tipoMaquinaSeleccionado !== null && (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
@@ -331,7 +331,7 @@ const InformesProduccion = () => {
       )}
 
       {/* Tabla de Resultados */}
-      {tipoMaquinaSeleccionado && (
+      {tipoMaquinaSeleccionado !== null && (
         <React.Fragment>
           {informe.length > 0 && (
             <div className="flex justify-end mb-4">

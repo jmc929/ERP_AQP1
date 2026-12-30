@@ -513,7 +513,7 @@ const Dashboard = () => {
       }
     };
 
-    cargarConfigConteo();
+    void cargarConfigConteo();
 
     const handleConfigUpdated = (event: Event) => {
       const custom = event as CustomEvent<{ permitir_correccion_operarios?: boolean }>;

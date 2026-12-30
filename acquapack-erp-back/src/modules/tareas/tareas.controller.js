@@ -27,7 +27,7 @@ async function obtenerTareas(req, res) {
 async function obtenerTareasPorUsuario(req, res) {
 	try {
 		const { idUsuario } = req.params;
-		const tareas = await tareasService.obtenerTareasPorUsuario(parseInt(idUsuario));
+		const tareas = await tareasService.obtenerTareasPorUsuario(Number.parseInt(idUsuario));
 		res.json({
 			success: true,
 			tareas
@@ -71,9 +71,9 @@ async function crearTarea(req, res) {
 			: null;
 
 		const datosParaServicio = {
-			id_usuarios: parseInt(id_usuarios),
+			id_usuarios: Number.parseInt(id_usuarios),
 			descripcion,
-			id_estado: id_estado ? parseInt(id_estado) : 21, // Por defecto "Por hacer"
+			id_estado: id_estado ? Number.parseInt(id_estado) : 21, // Por defecto "Por hacer"
 			fecha_asignacion: fechaAsignacion,
 			id_usuario_creador: idUsuarioCreador
 		};
@@ -102,7 +102,7 @@ async function actualizarTarea(req, res) {
 		const { id } = req.params;
 		const datosTarea = req.body;
 
-		const tarea = await tareasService.actualizarTarea(parseInt(id), datosTarea);
+		const tarea = await tareasService.actualizarTarea(Number.parseInt(id), datosTarea);
 		res.json({
 			success: true,
 			message: "Tarea actualizada exitosamente",
@@ -140,8 +140,8 @@ async function cambiarEstadoTarea(req, res) {
 			});
 		}
 
-		const tarea = await tareasService.actualizarTarea(parseInt(id), {
-			id_estado: parseInt(id_estado)
+		const tarea = await tareasService.actualizarTarea(Number.parseInt(id), {
+			id_estado: Number.parseInt(id_estado)
 		});
 		
 		res.json({
@@ -172,7 +172,7 @@ async function cambiarEstadoTarea(req, res) {
 async function eliminarTarea(req, res) {
 	try {
 		const { id } = req.params;
-		await tareasService.eliminarTarea(parseInt(id));
+		await tareasService.eliminarTarea(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tarea eliminada exitosamente"

@@ -92,7 +92,7 @@ const GestionarDocumentos = () => {
 
   // Cargar documentos
   useEffect(() => {
-    cargarDocumentos();
+    void cargarDocumentos();
   }, []);
 
   // Sincronizar carpeta con URL
@@ -255,7 +255,7 @@ const GestionarDocumentos = () => {
         setMostrarDialogoSubida(false);
         setArchivoSeleccionado(null);
         setFormData({ descripcion: "", categoria: "Otro" });
-        cargarDocumentos();
+        void cargarDocumentos();
       } else {
         throw new Error(data.message || "Error al subir documento");
       }
@@ -328,7 +328,7 @@ const GestionarDocumentos = () => {
         });
         setMostrarDialogoEliminar(false);
         setDocumentoSeleccionado(null);
-        cargarDocumentos();
+        void cargarDocumentos();
       } else {
         throw new Error(data.message || "Error al eliminar documento");
       }

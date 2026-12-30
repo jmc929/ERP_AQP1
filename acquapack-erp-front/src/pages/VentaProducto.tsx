@@ -26,6 +26,7 @@ import {
 import { Trash2, Plus, Search, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/api";
+import { agruparMiles } from "@/lib/formato";
 
 // Interfaces desde la BD
 interface Producto {
@@ -216,7 +217,7 @@ const VentaProducto = () => {
       }
     };
 
-    cargarDatos();
+    void cargarDatos();
 
     return () => {
       // Limpiar todos los timeouts
@@ -368,12 +369,12 @@ const VentaProducto = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          cantidad: parseFloat(fila.cantidad) || 0,
-          valorUnitario: parseFloat(fila.valorUnitario) || 0,
-          descuento: parseFloat(fila.descuento) || 0,
+          cantidad: Number.parseFloat(fila.cantidad) || 0,
+          valorUnitario: Number.parseFloat(fila.valorUnitario) || 0,
+          descuento: Number.parseFloat(fila.descuento) || 0,
           descuentoEnPorcentaje: descuentoEnPorcentaje,
-          idIva: fila.idIva ? parseInt(fila.idIva) : null,
-          idRetencion: fila.idRetencion ? parseInt(fila.idRetencion) : null,
+          idIva: fila.idIva ? Number.parseInt(fila.idIva) : null,
+          idRetencion: fila.idRetencion ? Number.parseInt(fila.idRetencion) : null,
         }),
       });
 
@@ -399,9 +400,9 @@ const VentaProducto = () => {
 
   // Cálculo local como fallback
   const calcularValorTotalLocal = (fila: FilaVenta): { valorTotal: number; ivaMonto: number; retencionMonto: number; montoDescuento: number; porcentajeIva: number; porcentajeRetencion: number } => {        
-    const cantidad = parseFloat(fila.cantidad) || 0;
-    const valorUnitario = parseFloat(fila.valorUnitario) || 0;
-    const descuento = parseFloat(fila.descuento) || 0;
+    const cantidad = Number.parseFloat(fila.cantidad) || 0;
+    const valorUnitario = Number.parseFloat(fila.valorUnitario) || 0;
+    const descuento = Number.parseFloat(fila.descuento) || 0;
 
     let subtotal = cantidad * valorUnitario;
     
@@ -421,7 +422,7 @@ const VentaProducto = () => {
     if (fila.idIva) {
       const ivaSeleccionado = ivas.find(i => i.id_iva.toString() === fila.idIva);
       if (ivaSeleccionado) {
-        porcentajeIva = parseFloat(ivaSeleccionado.valor.toString()) || 0;
+        porcentajeIva = Number.parseFloat(ivaSeleccionado.valor.toString()) || 0;
         ivaMonto = (subtotalDespuesDescuento * porcentajeIva) / 100;
         subtotal = subtotal + ivaMonto;
       }
@@ -432,7 +433,7 @@ const VentaProducto = () => {
     if (fila.idRetencion) {
       const retencionSeleccionada = retenciones.find(r => r.id_retefuente.toString() === fila.idRetencion);
       if (retencionSeleccionada) {
-        porcentajeRetencion = parseFloat(retencionSeleccionada.valor.toString()) || 0;
+        porcentajeRetencion = Number.parseFloat(retencionSeleccionada.valor.toString()) || 0;
         retencionMonto = (subtotalDespuesDescuento * porcentajeRetencion) / 100;
         subtotal = subtotal - retencionMonto;
       }
@@ -547,7 +548,7 @@ const VentaProducto = () => {
     const parteDecimal = partes[1] !== undefined ? "," + partes[1].slice(0, 2) : "";
     
     // Agregar puntos cada 3 dígitos en la parte entera
-    parteEntera = parteEntera.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    parteEntera = agruparMiles(parteEntera);
     
     return parteEntera + parteDecimal;
   };
@@ -583,7 +584,7 @@ const VentaProducto = () => {
         nuevaFila.productoCodigo = "";
         nuevaFila.productoNombre = "";
         nuevaFila.idProducto = undefined;
-        cargarProductosPorFila(id, valor);
+        void cargarProductosPorFila(id, valor);
       }
       
       // Si es cantidad, valorUnitario, descuento, idIva o idRetencion, calcular de forma asíncrona después
@@ -647,7 +648,7 @@ const VentaProducto = () => {
 
     // Solo recalcular si hay filas con datos
     if (filas.some(f => f.cantidad && f.valorUnitario)) {
-      recalcularTodasLasFilas();
+      void recalcularTodasLasFilas();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descuentoEnPorcentaje]);
@@ -688,9 +689,9 @@ const VentaProducto = () => {
         !f.bodega ||
         !f.productoCodigo ||
         !f.cantidad ||
-        parseFloat(f.cantidad) <= 0 ||
+        Number.parseFloat(f.cantidad) <= 0 ||
         !f.valorUnitario ||
-        parseFloat(f.valorUnitario) <= 0
+        Number.parseFloat(f.valorUnitario) <= 0
     );
 
     if (filasInvalidas.length > 0) {
@@ -733,22 +734,22 @@ const VentaProducto = () => {
             idProducto = producto.id_producto;
           }
 
-          const cantidad = parseFloat(fila.cantidad) || 0;
-          const valorUnitario = parseFloat(fila.valorUnitario) || 0;
+          const cantidad = Number.parseFloat(fila.cantidad) || 0;
+          const valorUnitario = Number.parseFloat(fila.valorUnitario) || 0;
           const subtotalInicial = cantidad * valorUnitario;
           const montoDescuento = fila.montoDescuento || 0;
           const subtotal = subtotalInicial - montoDescuento;
 
           return {
             id_producto: idProducto,
-            id_bodega: parseInt(fila.bodega),
+            id_bodega: Number.parseInt(fila.bodega),
             cantidad: cantidad,
             precio_unitario: valorUnitario,
             descuento: montoDescuento,
             subtotal: subtotal,
-            id_iva: fila.idIva ? parseInt(fila.idIva) : null,
+            id_iva: fila.idIva ? Number.parseInt(fila.idIva) : null,
             iva_valor: fila.ivaMonto || 0,
-            id_retefuente: fila.idRetencion ? parseInt(fila.idRetencion) : null,
+            id_retefuente: fila.idRetencion ? Number.parseInt(fila.idRetencion) : null,
             retefuente_valor: fila.retencionMonto || 0,
             valor_total: fila.valorTotal || 0,
           };
@@ -763,7 +764,7 @@ const VentaProducto = () => {
         body: JSON.stringify({
           id_usuario: usuarioLogueado.id_usuarios,
           fecha_creacion: fechaElaboracion,
-          id_cliente: parseInt(cliente),
+          id_cliente: Number.parseInt(cliente),
           observaciones: observaciones || null,
           detalles: detalles,
         }),
@@ -853,7 +854,7 @@ const VentaProducto = () => {
                       onChange={(e) => {
                         const valor = e.target.value;
                         setBusquedaCliente(valor);
-                        buscarClientes(valor);
+                        void buscarClientes(valor);
                       }}
                       className="pl-8 h-9"
                       onClick={(e) => e.stopPropagation()}
@@ -870,7 +871,7 @@ const VentaProducto = () => {
                       paginacionClientes.hayMas &&
                       !paginacionClientes.cargando
                     ) {
-                      cargarMasClientes(busquedaCliente);
+                      void cargarMasClientes(busquedaCliente);
                     }
                   }}
                 >
@@ -1014,7 +1015,7 @@ const VentaProducto = () => {
                                   const nuevo = new Map(busquedaProductos);
                                   nuevo.set(fila.id, busqueda);
                                   setBusquedaProductos(nuevo);
-                                  buscarProductos(fila.id, busqueda);
+                                  void buscarProductos(fila.id, busqueda);
                                 }}
                                 className="pl-8 h-9"
                                 onClick={(e) => e.stopPropagation()}
@@ -1087,8 +1088,8 @@ const VentaProducto = () => {
                     </TableCell>
                     <TableCell className="border-r border-border font-medium text-center">
                       ${(() => {
-                        const cantidad = parseFloat(fila.cantidad) || 0;
-                        const valorUnitario = parseFloat(fila.valorUnitario) || 0;
+                        const cantidad = Number.parseFloat(fila.cantidad) || 0;
+                        const valorUnitario = Number.parseFloat(fila.valorUnitario) || 0;
                         const subtotal = (cantidad * valorUnitario) - (fila.montoDescuento || 0);
                         return subtotal.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                       })()}
@@ -1112,7 +1113,7 @@ const VentaProducto = () => {
                           ))}
                         </SelectContent>
                       </Select>
-                      {fila.idIva && fila.ivaMonto && fila.ivaMonto > 0 && (
+                      {fila.idIva && (fila.ivaMonto ?? 0) > 0 && (
                         <div className="text-xs text-muted-foreground mt-1 text-center">
                           ${fila.ivaMonto.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
@@ -1137,7 +1138,7 @@ const VentaProducto = () => {
                           ))}
                         </SelectContent>
                       </Select>
-                      {fila.idRetencion && fila.retencionMonto && fila.retencionMonto > 0 && (
+                      {fila.idRetencion && (fila.retencionMonto ?? 0) > 0 && (
                         <div className="text-xs text-muted-foreground mt-1 text-center">
                           ${fila.retencionMonto.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
@@ -1166,8 +1167,8 @@ const VentaProducto = () => {
                   </TableCell>
                   <TableCell className="border-r border-border font-bold text-center">
                     ${filas.reduce((sum, fila) => {
-                      const cantidad = parseFloat(fila.cantidad) || 0;
-                      const valorUnitario = parseFloat(fila.valorUnitario) || 0;
+                      const cantidad = Number.parseFloat(fila.cantidad) || 0;
+                      const valorUnitario = Number.parseFloat(fila.valorUnitario) || 0;
                       return sum + (cantidad * valorUnitario);
                     }, 0).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </TableCell>
@@ -1176,8 +1177,8 @@ const VentaProducto = () => {
                   </TableCell>
                   <TableCell className="border-r border-border font-bold text-center">
                     ${filas.reduce((sum, fila) => {
-                      const cantidad = parseFloat(fila.cantidad) || 0;
-                      const valorUnitario = parseFloat(fila.valorUnitario) || 0;
+                      const cantidad = Number.parseFloat(fila.cantidad) || 0;
+                      const valorUnitario = Number.parseFloat(fila.valorUnitario) || 0;
                       const subtotal = (cantidad * valorUnitario) - (fila.montoDescuento || 0);
                       return sum + subtotal;
                     }, 0).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

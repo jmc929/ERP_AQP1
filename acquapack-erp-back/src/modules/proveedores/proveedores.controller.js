@@ -25,8 +25,8 @@ async function obtenerProveedores(req, res) {
  */
 async function obtenerProveedoresPaginados(req, res) {
 	try {
-		const page = parseInt(req.query.page) || 1;
-		const limit = parseInt(req.query.limit) || 30;
+		const page = Number.parseInt(req.query.page) || 1;
+		const limit = Number.parseInt(req.query.limit) || 30;
 		const busqueda = req.query.busqueda || "";
 
 		const resultado = await proveedoresService.obtenerProveedoresPaginados(page, limit, busqueda);
@@ -51,7 +51,7 @@ async function obtenerProveedoresPaginados(req, res) {
 async function obtenerProveedorPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const proveedor = await proveedoresService.obtenerProveedorPorId(parseInt(id));
+		const proveedor = await proveedoresService.obtenerProveedorPorId(Number.parseInt(id));
 		res.json({
 			success: true,
 			proveedor
@@ -138,7 +138,7 @@ async function actualizarProveedor(req, res) {
 		const { id } = req.params;
 		const datosProveedor = req.body;
 
-		const proveedor = await proveedoresService.actualizarProveedor(parseInt(id), datosProveedor);
+		const proveedor = await proveedoresService.actualizarProveedor(Number.parseInt(id), datosProveedor);
 		res.json({
 			success: true,
 			message: "Proveedor actualizado exitosamente",
@@ -167,7 +167,7 @@ async function actualizarProveedor(req, res) {
 async function eliminarProveedor(req, res) {
 	try {
 		const { id } = req.params;
-		await proveedoresService.eliminarProveedor(parseInt(id));
+		await proveedoresService.eliminarProveedor(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Proveedor eliminado exitosamente"

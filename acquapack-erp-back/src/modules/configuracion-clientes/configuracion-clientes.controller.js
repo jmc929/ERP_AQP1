@@ -65,7 +65,7 @@ async function actualizarTipoEntidad(req, res) {
 			});
 		}
 
-		const tipo = await configuracionClientesService.actualizarTipoEntidad(parseInt(id), { nombre });
+		const tipo = await configuracionClientesService.actualizarTipoEntidad(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Tipo de entidad actualizado exitosamente",
@@ -98,7 +98,7 @@ async function actualizarTipoEntidad(req, res) {
 async function eliminarTipoEntidad(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionClientesService.eliminarTipoEntidad(parseInt(id));
+		await configuracionClientesService.eliminarTipoEntidad(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de entidad eliminado exitosamente"
@@ -124,8 +124,8 @@ async function eliminarTipoEntidad(req, res) {
 
 async function obtenerCiudades(req, res) {
 	try {
-		const page = parseInt(req.query.page) || 1;
-		const limit = parseInt(req.query.limit) || 30;
+		const page = Number.parseInt(req.query.page) || 1;
+		const limit = Number.parseInt(req.query.limit) || 30;
 		
 		const resultado = await configuracionClientesService.obtenerCiudades(page, limit);
 		res.json({
@@ -188,7 +188,7 @@ async function actualizarCiudad(req, res) {
 			});
 		}
 
-		const ciudad = await configuracionClientesService.actualizarCiudad(parseInt(id), { nombre });
+		const ciudad = await configuracionClientesService.actualizarCiudad(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Ciudad actualizada exitosamente",
@@ -221,7 +221,7 @@ async function actualizarCiudad(req, res) {
 async function eliminarCiudad(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionClientesService.eliminarCiudad(parseInt(id));
+		await configuracionClientesService.eliminarCiudad(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Ciudad eliminada exitosamente"
@@ -307,7 +307,7 @@ async function actualizarTipoRegimenIva(req, res) {
 			});
 		}
 
-		const tipo = await configuracionClientesService.actualizarTipoRegimenIva(parseInt(id), { nombre });
+		const tipo = await configuracionClientesService.actualizarTipoRegimenIva(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Tipo de régimen IVA actualizado exitosamente",
@@ -340,7 +340,7 @@ async function actualizarTipoRegimenIva(req, res) {
 async function eliminarTipoRegimenIva(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionClientesService.eliminarTipoRegimenIva(parseInt(id));
+		await configuracionClientesService.eliminarTipoRegimenIva(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de régimen IVA eliminado exitosamente"
@@ -426,7 +426,7 @@ async function actualizarResponsabilidadFiscal(req, res) {
 			});
 		}
 
-		const responsabilidad = await configuracionClientesService.actualizarResponsabilidadFiscal(parseInt(id), { nombre, codigo });
+		const responsabilidad = await configuracionClientesService.actualizarResponsabilidadFiscal(Number.parseInt(id), { nombre, codigo });
 		res.json({
 			success: true,
 			message: "Responsabilidad fiscal actualizada exitosamente",
@@ -459,7 +459,7 @@ async function actualizarResponsabilidadFiscal(req, res) {
 async function eliminarResponsabilidadFiscal(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionClientesService.eliminarResponsabilidadFiscal(parseInt(id));
+		await configuracionClientesService.eliminarResponsabilidadFiscal(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Responsabilidad fiscal eliminada exitosamente"

@@ -274,19 +274,19 @@ export const PermisosProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   useEffect(() => {
-    recargarPermisos();
+    void recargarPermisos();
 
     let ultimaRecargaFocus = Date.now();
     const handlePermisosEvent = () => {
       ultimaRecargaFocus = Date.now();
-      recargarPermisos();
+      void recargarPermisos();
     };
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "hidden") return;
       const ahora = Date.now();
       if (ahora - ultimaRecargaFocus >= 30_000) {
         ultimaRecargaFocus = ahora;
-        recargarPermisos();
+        void recargarPermisos();
       }
     };
 

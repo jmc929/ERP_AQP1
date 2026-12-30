@@ -14,7 +14,7 @@ class VentasService {
 			const result = await pool.query(
 				"SELECT COALESCE(MAX(id_salida), 0) + 1 as siguiente_id FROM public.salidas"
 			);
-			const siguienteId = parseInt(result.rows[0].siguiente_id, 10);
+			const siguienteId = Number.parseInt(result.rows[0].siguiente_id, 10);
 			logger.info({ siguienteId }, "Siguiente ID de salida obtenido");
 			return siguienteId;
 		} catch (error) {
@@ -110,7 +110,7 @@ class VentasService {
 				pool.query(countQuery, countValores)
 			]);
 
-			const total = parseInt(countResult.rows[0].total, 10);
+			const total = Number.parseInt(countResult.rows[0].total, 10);
 			const totalPaginas = Math.ceil(total / limit);
 			const hayMas = page < totalPaginas;
 
@@ -252,7 +252,7 @@ class VentasService {
 				pool.query(countQuery, countValores)
 			]);
 
-			const total = parseInt(countResult.rows[0]?.total || 0, 10);
+			const total = Number.parseInt(countResult.rows[0]?.total || 0, 10);
 			const totalPages = Math.ceil(total / limit);
 
 			logger.info({ 
@@ -496,7 +496,7 @@ class VentasService {
 						AND mk.tipo_movimiento LIKE 'Venta FV-%'
 				`;
 				const salidasTotalResult = await client.query(salidasTotalQuery, [idBodega, detalle.id_producto]);
-				const totalSalidas = parseFloat(salidasTotalResult.rows[0]?.total_salidas || 0);
+				const totalSalidas = Number.parseFloat(salidasTotalResult.rows[0]?.total_salidas || 0);
 
 				// Obtener lotes ordenados por fecha_ingreso (FIFO)
 				const lotesQuery = `
@@ -518,7 +518,7 @@ class VentasService {
 				}
 
 				// Calcular stock total disponible: suma de cantidad_lote - total de salidas
-				const totalEntradas = lotesResult.rows.reduce((sum, lote) => sum + parseFloat(lote.cantidad_lote), 0);
+				const totalEntradas = lotesResult.rows.reduce((sum, lote) => sum + Number.parseFloat(lote.cantidad_lote), 0);
 				const stockTotal = totalEntradas - totalSalidas;
 
 				if (stockTotal < detalle.cantidad) {

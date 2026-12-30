@@ -338,7 +338,7 @@ const TareaKanban = ({
               onChange={(e) => setNuevaTarea(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !loading) {
-                  handleAgregarTarea();
+                  void handleAgregarTarea();
                 }
               }}
               className="flex-1"
@@ -377,7 +377,7 @@ const TareaKanban = ({
                           onChange={(e) => setTextoEditado(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && !loading) {
-                              handleGuardarEdicion(tarea.id);
+                              void handleGuardarEdicion(tarea.id);
                             } else if (e.key === "Escape") {
                               handleCancelarEdicion();
                             }
@@ -496,7 +496,7 @@ const TareaKanban = ({
                           onChange={(e) => setTextoEditado(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && !loading) {
-                              handleGuardarEdicion(tarea.id);
+                              void handleGuardarEdicion(tarea.id);
                             } else if (e.key === "Escape") {
                               handleCancelarEdicion();
                             }
@@ -624,7 +624,7 @@ const TareaKanban = ({
                           onChange={(e) => setTextoEditado(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && !loading) {
-                              handleGuardarEdicion(tarea.id);
+                              void handleGuardarEdicion(tarea.id);
                             } else if (e.key === "Escape") {
                               handleCancelarEdicion();
                             }

@@ -63,7 +63,7 @@ const AgregarParo = () => {
   const [showKeyboard, setShowKeyboard] = useState(false);
 
   const convertTo24Hour = (h12: string, m: string, p: string) => {
-    let h24 = parseInt(h12, 10);
+    let h24 = Number.parseInt(h12, 10);
     if (p === "PM" && h24 < 12) {
       h24 += 12;
     } else if (p === "AM" && h24 === 12) {
@@ -83,7 +83,7 @@ const AgregarParo = () => {
       };
       const formatter = new Intl.DateTimeFormat("en-US", options);
       const timeStr = formatter.format(date);
-      const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+      const match = timeStr.match(/(\d{1,2}):(\d{2})\s?(AM|PM)/i);
       if (match) {
         return { 
           hours: match[1].padStart(2, "0"), 
@@ -108,7 +108,7 @@ const AgregarParo = () => {
 
   // Inicializar catálogos y hora actual de Colombia
   useEffect(() => {
-    cargarTiposMaquina();
+    void cargarTiposMaquina();
     const { hours, minutes, period } = getLocalColombiaTime();
     setHora(hours);
     setMinuto(minutes);
@@ -123,7 +123,7 @@ const AgregarParo = () => {
   // Cargar máquinas cuando cambia el tipo
   useEffect(() => {
     if (idTipoMaquina) {
-      cargarMaquinas(idTipoMaquina);
+      void cargarMaquinas(idTipoMaquina);
     } else {
       setMaquinas([]);
       setIdMaquina(null);

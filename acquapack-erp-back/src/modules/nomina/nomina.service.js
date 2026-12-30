@@ -160,27 +160,27 @@ class NominaService {
 
 			// Calcular totales
 			const totalHoras = datosNomina.detalles_horas?.reduce((sum, detalle) => {
-				const cantidadHoras = parseFloat(detalle.cantidad_horas) || 0;
-				const valorHora = parseFloat(detalle.valor_hora) || 0;
+				const cantidadHoras = Number.parseFloat(detalle.cantidad_horas) || 0;
+				const valorHora = Number.parseFloat(detalle.valor_hora) || 0;
 				return sum + (cantidadHoras * valorHora);
 			}, 0) || 0;
 
 			const totalBrutoNomina = Math.round((valorBase + totalHoras) * 100) / 100;
 
 			const totalDeducciones = datosNomina.detalles_deducciones?.reduce((sum, deduccion) => {
-				return sum + (parseFloat(deduccion.valor_deduccion) || 0);
+				return sum + (Number.parseFloat(deduccion.valor_deduccion) || 0);
 			}, 0) || 0;
 
-			const diasTrabajados = parseInt(datosNomina.dias_trabajados, 10) || 0;
+			const diasTrabajados = Number.parseInt(datosNomina.dias_trabajados, 10) || 0;
 			let valorAuxilioTransporte;
 			if (diasTrabajados > 0) {
 				const vigenteResult = await client.query(`
 					SELECT valor FROM public.valor_auxilio_transporte WHERE id = 1
 				`);
-				const valorPorDia = vigenteResult.rows.length > 0 ? parseFloat(vigenteResult.rows[0].valor) || 0 : 0;
+				const valorPorDia = vigenteResult.rows.length > 0 ? Number.parseFloat(vigenteResult.rows[0].valor) || 0 : 0;
 				valorAuxilioTransporte = Math.round(valorPorDia * diasTrabajados * 100) / 100;
 			} else {
-				valorAuxilioTransporte = parseFloat(datosNomina.valor_auxilio_transporte) || 0;
+				valorAuxilioTransporte = Number.parseFloat(datosNomina.valor_auxilio_transporte) || 0;
 			}
 			const totalPagar = totalBrutoNomina - totalDeducciones + valorAuxilioTransporte;
 
@@ -232,8 +232,8 @@ class NominaService {
 			// Insertar detalles de horas
 			if (datosNomina.detalles_horas && datosNomina.detalles_horas.length > 0) {
 				for (const detalle of datosNomina.detalles_horas) {
-					const cantidadHoras = parseFloat(detalle.cantidad_horas) || 0;
-					const valorHora = parseFloat(detalle.valor_hora) || 0;
+					const cantidadHoras = Number.parseFloat(detalle.cantidad_horas) || 0;
+					const valorHora = Number.parseFloat(detalle.valor_hora) || 0;
 					const total = cantidadHoras * valorHora;
 
 					await client.query(`
@@ -267,7 +267,7 @@ class NominaService {
 					`, [
 						idNomina,
 						deduccion.id_tipo_deduccion,
-						parseFloat(deduccion.valor_deduccion) || 0,
+						Number.parseFloat(deduccion.valor_deduccion) || 0,
 						deduccion.observaciones || null
 					]);
 				}
@@ -437,7 +437,7 @@ class NominaService {
 			return {
 				email: fila.correo_electronico || null,
 				nombre_trabajador: fila.nombre_trabajador || "Trabajador",
-				total_pagar: parseFloat(fila.total_pagar) || 0,
+				total_pagar: Number.parseFloat(fila.total_pagar) || 0,
 			};
 		} catch (error) {
 			logger.error({ err: error, idNomina }, "Error al obtener datos de email de la nómina");

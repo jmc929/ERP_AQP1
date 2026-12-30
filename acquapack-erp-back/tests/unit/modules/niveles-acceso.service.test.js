@@ -52,9 +52,17 @@ describe("Catálogo jerárquico de Niveles de Acceso", () => {
 });
 
 describe("NivelesAccesoService - resolución y administración por rol", () => {
-	it("obtenerPermisosEfectivosUsuario otorga los 59 permisos a Super Administrador sin consultar BD", async (t) => {
+	it("obtenerPermisosEfectivosUsuario otorga todos los permisos a Super Administrador según los roles en BD", async (t) => {
 		// Arrange
-		const { calls } = mockPoolQuery(t, async () => ({ rows: [] }));
+		const { calls } = mockPoolQuery(t, async () => ({
+			rows: [
+				{
+					__permisos_query: true,
+					roles: [{ id_rol: 1, nombre_rol: "Super Administrador" }],
+					codigos: [],
+				},
+			],
+		}));
 		const superAdminUser = {
 			id_usuarios: 1,
 			roles: [{ id_rol: 1, nombre_rol: "Super Administrador" }],
@@ -66,7 +74,7 @@ describe("NivelesAccesoService - resolución y administración por rol", () => {
 		// Assert
 		assert.equal(resultado.es_super_admin, true);
 		assert.equal(resultado.permisos.length, TODOS_LOS_CODIGOS_PERMISOS.length);
-		assert.equal(calls.length, 0);
+		assert.equal(calls.length, 1);
 	});
 
 	it("obtenerPermisosEfectivosUsuario respeta 0 permisos cuando todos los interruptores del rol están apagados en BD", async (t) => {

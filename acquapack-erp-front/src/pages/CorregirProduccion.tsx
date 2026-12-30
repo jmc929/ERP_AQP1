@@ -189,7 +189,7 @@ const CorregirProduccion = () => {
         setLoading(false);
       }
     };
-    cargarCatalogos();
+    void cargarCatalogos();
   }, [toast]);
 
   const getGrupoProductoPorTipoMaquina = (nombreTipo: string): number | null => {
@@ -226,7 +226,7 @@ const CorregirProduccion = () => {
         console.error("Error al cargar máquinas:", error);
       }
     };
-    cargarMaquinas();
+    void cargarMaquinas();
   }, [tipoMaquinaSeleccionado]);
 
   // Cargar primera página de productos al cambiar tipo de máquina o búsqueda debounced
@@ -270,7 +270,7 @@ const CorregirProduccion = () => {
         setPaginacionProductos(prev => ({ ...prev, cargando: false }));
       }
     };
-    cargarPrimeraPagina();
+    void cargarPrimeraPagina();
   }, [tipoMaquinaSeleccionado, tiposMaquina, busquedaProductoDebounced, toast]);
 
   const cargarMasProductos = async () => {
@@ -334,8 +334,8 @@ const CorregirProduccion = () => {
         if (data.paginacion) setPaginacion(data.paginacion);
         if (data.totales) {
           setTotalesGlobales({
-            totalKilos: parseFloat(data.totales.totalKilos?.toString() || "0"),
-            totalMetros: parseFloat(data.totales.totalMetros?.toString() || "0")
+            totalKilos: Number.parseFloat(data.totales.totalKilos?.toString() || "0"),
+            totalMetros: Number.parseFloat(data.totales.totalMetros?.toString() || "0")
           });
         }
         toast({ title: "Éxito", description: `Se encontraron ${data.paginacion?.totalRegistros || 0} registros` });
@@ -386,7 +386,7 @@ const CorregirProduccion = () => {
   const obtenerValorMedida = (produccion: Produccion, idMedida: number): number => {
     if (!produccion.medidas?.length) return 0;
     const medida = produccion.medidas.find(m => m.id_medida === idMedida);
-    return medida ? parseFloat(medida.cantidad.toString()) : 0;
+    return medida ? Number.parseFloat(medida.cantidad.toString()) : 0;
   };
 
   const totales = totalesGlobales;
@@ -530,7 +530,7 @@ const CorregirProduccion = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id_producto: productoIdEdit ?? produccionSeleccionada.id_producto,
-          medidas: medidasEdit.map(m => ({ id_produccion_medida: m.id_produccion_medida, cantidad: parseFloat(m.cantidad) || 0 }))
+          medidas: medidasEdit.map(m => ({ id_produccion_medida: m.id_produccion_medida, cantidad: Number.parseFloat(m.cantidad) || 0 }))
         })
       });
       const data = await response.json();
@@ -538,7 +538,7 @@ const CorregirProduccion = () => {
       toast({ title: "Éxito", description: "Producción actualizada correctamente" });
       setDialogOpen(false);
       setProduccionSeleccionada(null);
-      aplicarFiltros(pagina);
+      void aplicarFiltros(pagina);
     } catch (error) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "Error al guardar", variant: "destructive" });
     } finally {
@@ -601,7 +601,7 @@ const CorregirProduccion = () => {
         </CardContent>
       </Card>
 
-      {tipoMaquinaSeleccionado && (
+      {tipoMaquinaSeleccionado !== null && (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
@@ -657,7 +657,7 @@ const CorregirProduccion = () => {
                       onScroll={(e) => {
                         const target = e.target as HTMLElement;
                         if (target.scrollTop + target.clientHeight >= target.scrollHeight * 0.85 && paginacionProductos.hayMas && !paginacionProductos.cargando) {
-                          cargarMasProductos();
+                          void cargarMasProductos();
                         }
                       }}
                     >
@@ -738,7 +738,7 @@ const CorregirProduccion = () => {
         </Card>
       )}
 
-      {tipoMaquinaSeleccionado && (
+      {tipoMaquinaSeleccionado !== null && (
         <React.Fragment>
           {producciones.length > 0 && (
             <div className="flex justify-end mb-4">
@@ -826,7 +826,7 @@ const CorregirProduccion = () => {
                 <Label>Producto</Label>
                 <Select
                   value={productoIdEdit != null ? String(productoIdEdit) : ""}
-                  onValueChange={(v) => setProductoIdEdit(v ? parseInt(v, 10) : null)}
+                  onValueChange={(v) => setProductoIdEdit(v ? Number.parseInt(v, 10) : null)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Seleccione producto" />
@@ -837,7 +837,7 @@ const CorregirProduccion = () => {
                       onScroll={(e) => {
                         const target = e.target as HTMLElement;
                         if (target.scrollTop + target.clientHeight >= target.scrollHeight * 0.85 && paginacionProductos.hayMas && !paginacionProductos.cargando) {
-                          cargarMasProductos();
+                          void cargarMasProductos();
                         }
                       }}
                     >

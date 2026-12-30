@@ -83,7 +83,7 @@ const GestionProductos = () => {
       const nuevoProducto: Producto = {
         id: Math.max(...productos.map((p) => p.id), 0) + 1,
         nombre: formNombre.trim(),
-        cantidad: parseInt(formCantidad) || 0,
+        cantidad: Number.parseInt(formCantidad) || 0,
       };
       setProductos([...productos, nuevoProducto]);
       setFormNombre("");
@@ -96,7 +96,7 @@ const GestionProductos = () => {
       setProductos(
         productos.map((p) =>
           p.id === productoEditando.id
-            ? { ...p, nombre: formNombre.trim(), cantidad: parseInt(formCantidad) || 0 }
+            ? { ...p, nombre: formNombre.trim(), cantidad: Number.parseInt(formCantidad) || 0 }
             : p
         )
       );

@@ -140,8 +140,8 @@ const HacerNomina = () => {
   // Al cambiar días trabajados, calcular y rellenar auxilio de transporte (valor día × días)
   useEffect(() => {
     if (diasTrabajados === "") return;
-    const dias = parseInt(diasTrabajados, 10);
-    if (isNaN(dias) || dias <= 0) {
+    const dias = Number.parseInt(diasTrabajados, 10);
+    if (Number.isNaN(dias) || dias <= 0) {
       setValorAuxilioTransporte("0");
       return;
     }
@@ -201,7 +201,7 @@ const HacerNomina = () => {
 
   // Cargar datos iniciales
   useEffect(() => {
-    cargarDatos();
+    void cargarDatos();
     // Calcular período automático
     const periodo = calcularPeriodoAutomatico();
     setPeriodoInicio(periodo.inicio);
@@ -272,8 +272,8 @@ const HacerNomina = () => {
     setFilasHoras((prev) =>
       prev.map((fila) => {
         if (fila.id === filaId) {
-          const cantidadHoras = parseFloat(cantidad) || 0;
-          const valorHora = parseFloat(fila.valor_hora) || 0;
+          const cantidadHoras = Number.parseFloat(cantidad) || 0;
+          const valorHora = Number.parseFloat(fila.valor_hora) || 0;
           const total = cantidadHoras * valorHora;
           return { ...fila, cantidad_horas: cantidad, total };
         }
@@ -349,7 +349,7 @@ const HacerNomina = () => {
 
   // Calcular totales
   const calcularValorBase = () => {
-    const val = parseFloat(valorBase);
+    const val = Number.parseFloat(valorBase);
     return Number.isFinite(val) && val > 0 ? val : 0;
   };
 
@@ -363,7 +363,7 @@ const HacerNomina = () => {
 
   const calcularTotalDeducciones = () => {
     return filasDeducciones.reduce(
-      (sum, fila) => sum + (parseFloat(fila.valor_deduccion) || 0),
+      (sum, fila) => sum + (Number.parseFloat(fila.valor_deduccion) || 0),
       0
     );
   };
@@ -371,7 +371,7 @@ const HacerNomina = () => {
   const calcularTotalPagar = () => {
     const totalBruto = calcularTotalBrutoNomina();
     const totalDeducciones = calcularTotalDeducciones();
-    const auxilioTransporte = parseFloat(valorAuxilioTransporte) || 0;
+    const auxilioTransporte = Number.parseFloat(valorAuxilioTransporte) || 0;
     return totalBruto - totalDeducciones + auxilioTransporte;
   };
 
@@ -493,7 +493,7 @@ const HacerNomina = () => {
     }
 
     // Validar salario base y horas
-    const valorBaseNum = valorBase.trim() === "" ? 0 : parseFloat(valorBase);
+    const valorBaseNum = valorBase.trim() === "" ? 0 : Number.parseFloat(valorBase);
     if (!Number.isFinite(valorBaseNum) || valorBaseNum < 0) {
       toast({
         title: "Error",
@@ -505,7 +505,7 @@ const HacerNomina = () => {
 
     // Validar que haya salario base o al menos una fila de horas con datos
     const filasHorasValidas = filasHoras.filter(
-      (f) => f.id_tipo_hora && f.cantidad_horas && parseFloat(f.cantidad_horas) > 0
+      (f) => f.id_tipo_hora && f.cantidad_horas && Number.parseFloat(f.cantidad_horas) > 0
     );
 
     if (valorBaseNum <= 0 && filasHorasValidas.length === 0) {
@@ -521,16 +521,16 @@ const HacerNomina = () => {
       setGuardando(true);
 
       const detallesHoras = filasHorasValidas.map((fila) => ({
-        id_tipo_hora: parseInt(fila.id_tipo_hora),
-        valor_hora: parseFloat(fila.valor_hora),
-        cantidad_horas: parseFloat(fila.cantidad_horas),
+        id_tipo_hora: Number.parseInt(fila.id_tipo_hora),
+        valor_hora: Number.parseFloat(fila.valor_hora),
+        cantidad_horas: Number.parseFloat(fila.cantidad_horas),
       }));
 
       const detallesDeducciones = filasDeducciones
-        .filter((f) => f.id_tipo_deduccion && f.valor_deduccion && parseFloat(f.valor_deduccion) > 0)
+        .filter((f) => f.id_tipo_deduccion && f.valor_deduccion && Number.parseFloat(f.valor_deduccion) > 0)
         .map((fila) => ({
-          id_tipo_deduccion: parseInt(fila.id_tipo_deduccion),
-          valor_deduccion: parseFloat(fila.valor_deduccion),
+          id_tipo_deduccion: Number.parseInt(fila.id_tipo_deduccion),
+          valor_deduccion: Number.parseFloat(fila.valor_deduccion),
           observaciones: fila.observaciones || null,
         }));
 
@@ -543,17 +543,17 @@ const HacerNomina = () => {
         method: "POST",
         headers,
         body: JSON.stringify({
-          id_usuario_trabajador: parseInt(idTrabajador),
+          id_usuario_trabajador: Number.parseInt(idTrabajador),
           periodo_inicio: periodoInicio,
           periodo_fin: periodoFin,
           fecha_nomina: fechaNomina,
-          id_estado: parseInt(idEstado),
+          id_estado: Number.parseInt(idEstado),
           id_usuario_creador: usuarioLogueado?.id_usuarios || null,
           valor_base: valorBaseNum,
           detalles_horas: detallesHoras,
           detalles_deducciones: detallesDeducciones,
-          valor_auxilio_transporte: parseFloat(valorAuxilioTransporte) || 249095,
-          dias_trabajados: parseInt(diasTrabajados, 10) || 0,
+          valor_auxilio_transporte: Number.parseFloat(valorAuxilioTransporte) || 249095,
+          dias_trabajados: Number.parseInt(diasTrabajados, 10) || 0,
           observaciones: observaciones || null,
         }),
       });
@@ -796,7 +796,7 @@ const HacerNomina = () => {
               <div className="flex justify-between">
                 <span className="font-medium">Auxilio Transporte:</span>
                 <span className="font-bold">
-                  ${(parseFloat(valorAuxilioTransporte) || 0).toLocaleString("es-CO", {
+                  ${(Number.parseFloat(valorAuxilioTransporte) || 0).toLocaleString("es-CO", {
                     minimumFractionDigits: 2,
                   })}
                 </span>
@@ -886,7 +886,7 @@ const HacerNomina = () => {
                   <TableCell>{fila.recargo || "-"}</TableCell>
                   <TableCell>
                     {fila.valor_hora
-                      ? `$${parseFloat(fila.valor_hora).toLocaleString("es-CO", {
+                      ? `$${Number.parseFloat(fila.valor_hora).toLocaleString("es-CO", {
                           minimumFractionDigits: 2,
                         })}`
                       : "-"}

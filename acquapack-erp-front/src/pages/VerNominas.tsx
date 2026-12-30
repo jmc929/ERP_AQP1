@@ -198,7 +198,7 @@ const VerNominas = () => {
       }
     };
 
-    cargarNominas();
+    void cargarNominas();
   }, [toast]);
 
   // Filtrar nóminas según búsqueda (incluye título de quincena/mes)
@@ -226,7 +226,7 @@ const VerNominas = () => {
     for (const nomina of nominasFiltradas) {
       const info = obtenerInfoGrupoNomina(nomina);
       const existente = mapa.get(info.key);
-      const totalNomina = parseFloat(nomina.total_pagar as any) || 0;
+      const totalNomina = Number.parseFloat(nomina.total_pagar as any) || 0;
 
       if (existente) {
         existente.nominas.push(nomina);
@@ -304,7 +304,7 @@ const VerNominas = () => {
 
   // Formatear moneda
   const formatearMoneda = (valor: number | string) => {
-    const num = typeof valor === "string" ? parseFloat(valor) : valor;
+    const num = typeof valor === "string" ? Number.parseFloat(valor) : valor;
     return new Intl.NumberFormat("es-CO", {
       style: "currency",
       currency: "COP",
@@ -464,7 +464,7 @@ const VerNominas = () => {
           const tipoText = doc.splitTextToSize(deduccion.tipo_deduccion_nombre || "N/A", pageWidth - margin - 80);
           doc.text(tipoText, margin, yPos);
           doc.text(
-            formatearMoneda(parseFloat(deduccion.valor_deduccion as any) || 0),
+            formatearMoneda(Number.parseFloat(deduccion.valor_deduccion as any) || 0),
             pageWidth - margin,
             yPos,
             { align: "right" }
@@ -489,7 +489,7 @@ const VerNominas = () => {
         doc.setFont("helvetica", "bold");
         doc.text("Total Deducciones:", pageWidth - margin - 60, yPos, { align: "right" });
         doc.text(
-          formatearMoneda(parseFloat(nominaCompleta.total_deducciones as any) || 0),
+          formatearMoneda(Number.parseFloat(nominaCompleta.total_deducciones as any) || 0),
           pageWidth - margin,
           yPos,
           { align: "right" }
@@ -514,7 +514,7 @@ const VerNominas = () => {
       doc.setFont("helvetica", "normal");
       doc.text("Total Bruto Nómina:", margin, yPos);
       doc.text(
-        formatearMoneda(parseFloat(nominaCompleta.total_bruto_nomina as any) || 0),
+        formatearMoneda(Number.parseFloat(nominaCompleta.total_bruto_nomina as any) || 0),
         pageWidth - margin,
         yPos,
         { align: "right" }
@@ -524,7 +524,7 @@ const VerNominas = () => {
       doc.setTextColor(200, 0, 0);
       doc.text("Total Deducciones:", margin, yPos);
       doc.text(
-        `-${formatearMoneda(parseFloat(nominaCompleta.total_deducciones as any) || 0)}`,
+        `-${formatearMoneda(Number.parseFloat(nominaCompleta.total_deducciones as any) || 0)}`,
         pageWidth - margin,
         yPos,
         { align: "right" }
@@ -534,7 +534,7 @@ const VerNominas = () => {
       doc.setTextColor(0, 0, 0);
       doc.text("Auxilio de Transporte:", margin, yPos);
       doc.text(
-        formatearMoneda(parseFloat(nominaCompleta.valor_auxilio_transporte as any) || 0),
+        formatearMoneda(Number.parseFloat(nominaCompleta.valor_auxilio_transporte as any) || 0),
         pageWidth - margin,
         yPos,
         { align: "right" }
@@ -549,7 +549,7 @@ const VerNominas = () => {
       doc.setTextColor(0, 150, 0);
       doc.text("TOTAL A PAGAR:", margin, yPos);
       doc.text(
-        formatearMoneda(parseFloat(nominaCompleta.total_pagar as any) || 0),
+        formatearMoneda(Number.parseFloat(nominaCompleta.total_pagar as any) || 0),
         pageWidth - margin,
         yPos,
         { align: "right" }
@@ -936,10 +936,10 @@ const VerNominas = () => {
                               </TableCell>
                               <TableCell>{detalle.horario || "-"}</TableCell>
                               <TableCell>{detalle.recargo || "-"}</TableCell>
-                              <TableCell>{formatearMoneda(parseFloat(detalle.valor_hora as any) || 0)}</TableCell>
-                              <TableCell>{(parseFloat(detalle.cantidad_horas as any) || 0).toFixed(2)}</TableCell>
+                              <TableCell>{formatearMoneda(Number.parseFloat(detalle.valor_hora as any) || 0)}</TableCell>
+                              <TableCell>{(Number.parseFloat(detalle.cantidad_horas as any) || 0).toFixed(2)}</TableCell>
                               <TableCell className="text-right font-medium">
-                                {formatearMoneda(parseFloat(detalle.total as any) || 0)}
+                                {formatearMoneda(Number.parseFloat(detalle.total as any) || 0)}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -948,7 +948,7 @@ const VerNominas = () => {
                               Total Bruto Nómina:
                             </TableCell>
                             <TableCell className="text-right">
-                              {formatearMoneda(parseFloat(nominaCompleta.total_bruto_nomina as any) || 0)}
+                              {formatearMoneda(Number.parseFloat(nominaCompleta.total_bruto_nomina as any) || 0)}
                             </TableCell>
                           </TableRow>
                         </>
@@ -985,7 +985,7 @@ const VerNominas = () => {
                                 {deduccion.tipo_deduccion_nombre || "N/A"}
                               </TableCell>
                               <TableCell className="font-medium">
-                                {formatearMoneda(parseFloat(deduccion.valor_deduccion as any) || 0)}
+                                {formatearMoneda(Number.parseFloat(deduccion.valor_deduccion as any) || 0)}
                               </TableCell>
                               <TableCell>{deduccion.observaciones || "-"}</TableCell>
                             </TableRow>
@@ -995,7 +995,7 @@ const VerNominas = () => {
                               Total Deducciones:
                             </TableCell>
                             <TableCell className="font-medium">
-                              {formatearMoneda(parseFloat(nominaCompleta.total_deducciones as any) || 0)}
+                              {formatearMoneda(Number.parseFloat(nominaCompleta.total_deducciones as any) || 0)}
                             </TableCell>
                           </TableRow>
                         </>
@@ -1013,36 +1013,36 @@ const VerNominas = () => {
 
               {/* Resumen Final */}
               <div className="border-t pt-4 space-y-2">
-                {parseFloat(nominaCompleta.valor_base as any) > 0 && (
+                {Number.parseFloat(nominaCompleta.valor_base as any) > 0 && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Salario Base:</span>
                     <span className="font-medium">
-                      {formatearMoneda(parseFloat(nominaCompleta.valor_base as any) || 0)}
+                      {formatearMoneda(Number.parseFloat(nominaCompleta.valor_base as any) || 0)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Total Bruto Nómina:</span>
                   <span className="font-medium">
-                    {formatearMoneda(parseFloat(nominaCompleta.total_bruto_nomina as any) || 0)}
+                    {formatearMoneda(Number.parseFloat(nominaCompleta.total_bruto_nomina as any) || 0)}
                   </span>
                 </div>
                 <div className="flex justify-between text-red-600">
                   <span className="text-muted-foreground">Total Deducciones:</span>
                   <span className="font-medium">
-                    -{formatearMoneda(parseFloat(nominaCompleta.total_deducciones as any) || 0)}
+                    -{formatearMoneda(Number.parseFloat(nominaCompleta.total_deducciones as any) || 0)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Auxilio de Transporte:</span>
                   <span className="font-medium">
-                    {formatearMoneda(parseFloat(nominaCompleta.valor_auxilio_transporte as any) || 0)}
+                    {formatearMoneda(Number.parseFloat(nominaCompleta.valor_auxilio_transporte as any) || 0)}
                   </span>
                 </div>
                 <div className="flex justify-between border-t pt-3 mt-3">
                   <span className="text-lg font-bold">Total a Pagar:</span>
                   <span className="text-lg font-bold text-green-600">
-                    {formatearMoneda(parseFloat(nominaCompleta.total_pagar as any) || 0)}
+                    {formatearMoneda(Number.parseFloat(nominaCompleta.total_pagar as any) || 0)}
                   </span>
                 </div>
               </div>

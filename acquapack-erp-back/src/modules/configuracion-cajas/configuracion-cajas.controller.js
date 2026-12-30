@@ -65,7 +65,7 @@ async function actualizarTipoMovimiento(req, res) {
 			});
 		}
 
-		const tipoMovimiento = await configuracionCajasService.actualizarTipoMovimiento(parseInt(id), { nombre });
+		const tipoMovimiento = await configuracionCajasService.actualizarTipoMovimiento(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Tipo de movimiento actualizado exitosamente",
@@ -98,7 +98,7 @@ async function actualizarTipoMovimiento(req, res) {
 async function eliminarTipoMovimiento(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionCajasService.eliminarTipoMovimiento(parseInt(id));
+		await configuracionCajasService.eliminarTipoMovimiento(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de movimiento eliminado exitosamente"
@@ -196,7 +196,7 @@ async function actualizarCaja(req, res) {
 		const { id } = req.params;
 		const { nombre, descripcion, saldo_actual } = req.body;
 
-		const caja = await configuracionCajasService.actualizarCaja(parseInt(id), {
+		const caja = await configuracionCajasService.actualizarCaja(Number.parseInt(id), {
 			nombre,
 			descripcion,
 			saldo_actual
@@ -242,7 +242,7 @@ async function archivarCaja(req, res) {
 			});
 		}
 
-		const caja = await configuracionCajasService.archivarCaja(parseInt(id), parseInt(id_estado));
+		const caja = await configuracionCajasService.archivarCaja(Number.parseInt(id), Number.parseInt(id_estado));
 		res.json({
 			success: true,
 			message: "Caja archivada exitosamente",
@@ -269,7 +269,7 @@ async function desarchivarCaja(req, res) {
 	try {
 		const { id } = req.params;
 
-		const caja = await configuracionCajasService.desarchivarCaja(parseInt(id));
+		const caja = await configuracionCajasService.desarchivarCaja(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Caja desarchivada exitosamente",

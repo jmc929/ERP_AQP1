@@ -80,7 +80,7 @@ const CatalogoGeneral = () => {
       }
     };
 
-    cargarCatalogos();
+    void cargarCatalogos();
   }, [toast]);
 
   // Cargar productos cuando cambian los filtros, búsqueda o página
@@ -129,7 +129,7 @@ const CatalogoGeneral = () => {
       }
     };
 
-    cargarProductos();
+    void cargarProductos();
   }, [busquedaDebounced, filtros, pagina, toast]);
 
   // Resetear a página 1 cuando cambian los filtros o búsqueda

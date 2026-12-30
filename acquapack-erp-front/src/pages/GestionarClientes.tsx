@@ -158,7 +158,7 @@ const GestionarClientes = () => {
       }
     };
 
-    cargarCatalogos();
+    void cargarCatalogos();
   }, [toast]);
 
   // Cargar clientes con paginación
@@ -191,7 +191,7 @@ const GestionarClientes = () => {
       }
     };
 
-    cargarClientes();
+    void cargarClientes();
   }, [paginaActual, busqueda, toast]);
 
   // Resetear a página 1 cuando cambia la búsqueda
@@ -287,28 +287,28 @@ const GestionarClientes = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id_tipo_entidad: idTipoEntidad ? parseInt(idTipoEntidad) : null,
-          id_tipo_identificacion: idTipoIdentificacion ? parseInt(idTipoIdentificacion) : null,
+          id_tipo_entidad: idTipoEntidad ? Number.parseInt(idTipoEntidad) : null,
+          id_tipo_identificacion: idTipoIdentificacion ? Number.parseInt(idTipoIdentificacion) : null,
           identificacion: identificacion.trim(),
-          dv: dv ? parseInt(dv) : undefined,
+          dv: dv ? Number.parseInt(dv) : undefined,
           telefono: telefono.trim() || null,
           razon_social: razonSocial.trim() || null,
           nombre_comercial: nombreComercial.trim() || null,
-          id_ciudad: idCiudad ? parseInt(idCiudad) : null,
+          id_ciudad: idCiudad ? Number.parseInt(idCiudad) : null,
           direccion: direccion.trim() || null,
           nombre_contacto: nombreContacto.trim() || null,
           apellido_contacto: apellidoContacto.trim() || null,
           correo_electronico: correoElectronico.trim() || null,
-          id_tipo_regimen_iva: idTipoRegimenIva ? parseInt(idTipoRegimenIva) : null,
-          id_responsabilidad_fiscal: idResponsabilidadFiscal ? parseInt(idResponsabilidadFiscal) : null,
-          id_estado: idEstado ? parseInt(idEstado) : null,
+          id_tipo_regimen_iva: idTipoRegimenIva ? Number.parseInt(idTipoRegimenIva) : null,
+          id_responsabilidad_fiscal: idResponsabilidadFiscal ? Number.parseInt(idResponsabilidadFiscal) : null,
+          id_estado: idEstado ? Number.parseInt(idEstado) : null,
           telefono_contacto: telefonoContacto.trim() || null,
           correo_electronico_contacto: correoElectronicoContacto.trim() || null,
           representante_legal: rlNombre.trim() ? {
             nombre_completo_representante: rlNombre.trim(),
-            id_tipo_documento: rlIdTipoDocumento ? parseInt(rlIdTipoDocumento) : null,
+            id_tipo_documento: rlIdTipoDocumento ? Number.parseInt(rlIdTipoDocumento) : null,
             numero_documento: rlNumeroDocumento.trim() || null,
-            id_pais: rlIdPais ? parseInt(rlIdPais) : null,
+            id_pais: rlIdPais ? Number.parseInt(rlIdPais) : null,
             persona_politicamente_pep: rlPep,
           } : undefined,
         }),
@@ -398,29 +398,29 @@ const GestionarClientes = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id_tipo_entidad: idTipoEntidad ? parseInt(idTipoEntidad) : null,
-          id_tipo_identificacion: idTipoIdentificacion ? parseInt(idTipoIdentificacion) : null,
+          id_tipo_entidad: idTipoEntidad ? Number.parseInt(idTipoEntidad) : null,
+          id_tipo_identificacion: idTipoIdentificacion ? Number.parseInt(idTipoIdentificacion) : null,
           identificacion: identificacion.trim(),
           // El DV se calcula automáticamente en el backend si no se envía
-          dv: dv ? parseInt(dv) : undefined,
+          dv: dv ? Number.parseInt(dv) : undefined,
           telefono: telefono.trim() || null,
           razon_social: razonSocial.trim() || null,
           nombre_comercial: nombreComercial.trim() || null,
-          id_ciudad: idCiudad ? parseInt(idCiudad) : null,
+          id_ciudad: idCiudad ? Number.parseInt(idCiudad) : null,
           direccion: direccion.trim() || null,
           nombre_contacto: nombreContacto.trim() || null,
           apellido_contacto: apellidoContacto.trim() || null,
           correo_electronico: correoElectronico.trim() || null,
-          id_tipo_regimen_iva: idTipoRegimenIva ? parseInt(idTipoRegimenIva) : null,
-          id_responsabilidad_fiscal: idResponsabilidadFiscal ? parseInt(idResponsabilidadFiscal) : null,
-          id_estado: idEstado ? parseInt(idEstado) : null,
+          id_tipo_regimen_iva: idTipoRegimenIva ? Number.parseInt(idTipoRegimenIva) : null,
+          id_responsabilidad_fiscal: idResponsabilidadFiscal ? Number.parseInt(idResponsabilidadFiscal) : null,
+          id_estado: idEstado ? Number.parseInt(idEstado) : null,
           telefono_contacto: telefonoContacto.trim() || null,
           correo_electronico_contacto: correoElectronicoContacto.trim() || null,
           representante_legal: rlNombre.trim() ? {
             nombre_completo_representante: rlNombre.trim(),
-            id_tipo_documento: rlIdTipoDocumento ? parseInt(rlIdTipoDocumento) : null,
+            id_tipo_documento: rlIdTipoDocumento ? Number.parseInt(rlIdTipoDocumento) : null,
             numero_documento: rlNumeroDocumento.trim() || null,
-            id_pais: rlIdPais ? parseInt(rlIdPais) : null,
+            id_pais: rlIdPais ? Number.parseInt(rlIdPais) : null,
             persona_politicamente_pep: rlPep,
           } : undefined,
         }),

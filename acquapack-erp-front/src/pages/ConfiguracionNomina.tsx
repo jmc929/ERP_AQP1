@@ -88,7 +88,7 @@ const ConfiguracionNomina = () => {
 
   // Cargar datos según la pestaña activa
   useEffect(() => {
-    cargarDatos(tabActivo);
+    void cargarDatos(tabActivo);
   }, [tabActivo]);
 
   // Al cambiar de pestaña, cancelar edición para no mezclar formularios
@@ -156,7 +156,7 @@ const ConfiguracionNomina = () => {
           nombre: formTipoHora.nombre.trim(),
           horario: formTipoHora.horario.trim() || null,
           recargo: formTipoHora.recargo.trim() || null,
-          valor_hora: parseFloat(formTipoHora.valor_hora) || 0,
+          valor_hora: Number.parseFloat(formTipoHora.valor_hora) || 0,
         }),
       });
 
@@ -172,7 +172,7 @@ const ConfiguracionNomina = () => {
       });
 
       setFormTipoHora({ nombre: "", horario: "", recargo: "", valor_hora: "" });
-      cargarDatos("tipo-hora");
+      void cargarDatos("tipo-hora");
     } catch (error) {
       toast({
         title: "Error",
@@ -219,7 +219,7 @@ const ConfiguracionNomina = () => {
       });
 
       setFormTipoDeduccion({ nombre: "", descripcion: "" });
-      cargarDatos("tipo-deduccion");
+      void cargarDatos("tipo-deduccion");
     } catch (error) {
       toast({
         title: "Error",
@@ -283,7 +283,7 @@ const ConfiguracionNomina = () => {
           nombre: formTipoHora.nombre.trim(),
           horario: formTipoHora.horario.trim() || null,
           recargo: formTipoHora.recargo.trim() || null,
-          valor_hora: parseFloat(formTipoHora.valor_hora) || 0,
+          valor_hora: Number.parseFloat(formTipoHora.valor_hora) || 0,
         }),
       });
 
@@ -380,7 +380,7 @@ const ConfiguracionNomina = () => {
         description: "Tipo de hora eliminado exitosamente",
       });
 
-      cargarDatos("tipo-hora");
+      void cargarDatos("tipo-hora");
     } catch (error) {
       toast({
         title: "Error",
@@ -414,7 +414,7 @@ const ConfiguracionNomina = () => {
         description: "Tipo de deducción eliminado exitosamente",
       });
 
-      cargarDatos("tipo-deduccion");
+      void cargarDatos("tipo-deduccion");
     } catch (error) {
       toast({
         title: "Error",
@@ -445,14 +445,14 @@ const ConfiguracionNomina = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: formValorAuxilioTransporte.nombre.trim() || null,
-          valor: parseFloat(formValorAuxilioTransporte.valor) || 0,
+          valor: Number.parseFloat(formValorAuxilioTransporte.valor) || 0,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Error al crear");
       toast({ title: "Éxito", description: "Valor de auxilio de transporte creado" });
       setFormValorAuxilioTransporte({ nombre: "", valor: "" });
-      cargarDatos("valor-auxilio-transporte");
+      void cargarDatos("valor-auxilio-transporte");
     } catch (error) {
       toast({
         title: "Error",
@@ -484,7 +484,7 @@ const ConfiguracionNomina = () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             nombre: formValorAuxilioTransporte.nombre.trim() || null,
-            valor: parseFloat(formValorAuxilioTransporte.valor) || 0,
+            valor: Number.parseFloat(formValorAuxilioTransporte.valor) || 0,
           }),
         }
       );
@@ -515,7 +515,7 @@ const ConfiguracionNomina = () => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Error al eliminar");
       toast({ title: "Éxito", description: "Valor eliminado exitosamente" });
-      cargarDatos("valor-auxilio-transporte");
+      void cargarDatos("valor-auxilio-transporte");
     } catch (error) {
       toast({
         title: "Error",
@@ -620,7 +620,7 @@ const ConfiguracionNomina = () => {
                 <TableCell>{tipoHora.nombre}</TableCell>
                 <TableCell>{tipoHora.horario || "-"}</TableCell>
                 <TableCell>{tipoHora.recargo || "-"}</TableCell>
-                <TableCell>${parseFloat(tipoHora.valor_hora.toString()).toLocaleString('es-CO', { minimumFractionDigits: 2 })}</TableCell>
+                <TableCell>${Number.parseFloat(tipoHora.valor_hora.toString()).toLocaleString('es-CO', { minimumFractionDigits: 2 })}</TableCell>
                 <TableCell>
                   <div className="flex gap-2">
                     <Button
@@ -804,7 +804,7 @@ const ConfiguracionNomina = () => {
                 <TableCell className="font-medium">{item.id}</TableCell>
                 <TableCell>{item.nombre || "-"}</TableCell>
                 <TableCell>
-                  ${parseFloat(item.valor.toString()).toLocaleString("es-CO", { minimumFractionDigits: 2 })}
+                  ${Number.parseFloat(item.valor.toString()).toLocaleString("es-CO", { minimumFractionDigits: 2 })}
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-2">

@@ -144,7 +144,7 @@ class ProductosService {
 				pool.query(countQuery, valores.slice(0, -2)) // Excluir LIMIT y OFFSET
 			]);
 
-			const total = parseInt(countResult.rows[0].total);
+			const total = Number.parseInt(countResult.rows[0].total);
 			const totalPaginas = Math.ceil(total / limite);
 
 			return {
@@ -528,10 +528,10 @@ class ProductosService {
 				id_producto: row.id_producto,
 				codigo: row.codigo || '',
 				producto: row.nombre || '',
-				stock_total: parseFloat(row.stock_total) || 0,
-				costo_promedio_unitario: parseFloat(row.costo_promedio_unitario) || 0,
-				ultimo_costo_compra: parseFloat(row.ultimo_costo_compra) || 0,
-				valor_total_inventario: parseFloat(row.valor_total_inventario) || 0
+				stock_total: Number.parseFloat(row.stock_total) || 0,
+				costo_promedio_unitario: Number.parseFloat(row.costo_promedio_unitario) || 0,
+				ultimo_costo_compra: Number.parseFloat(row.ultimo_costo_compra) || 0,
+				valor_total_inventario: Number.parseFloat(row.valor_total_inventario) || 0
 			}));
 		} catch (error) {
 			logger.error({ err: error }, "Error al obtener costos por productos");

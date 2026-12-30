@@ -213,7 +213,7 @@ const ExpedienteUsuario = () => {
   }, [id, toast]);
 
   useEffect(() => {
-    cargarExpediente();
+    void cargarExpediente();
   }, [cargarExpediente]);
 
   // Limpiar blob URL al cerrar el visor
@@ -752,7 +752,7 @@ const ExpedienteUsuario = () => {
                                       {doc.fecha_vencimiento && (
                                         <span>Vence: {formatearFecha(doc.fecha_vencimiento)}</span>
                                       )}
-                                      {doc.tamano_bytes && (
+                                      {Boolean(doc.tamano_bytes) && (
                                         <span>{formatearTamanoArchivo(doc.tamano_bytes)}</span>
                                       )}
                                       <span>Subido: {formatearFecha(doc.fecha_subida)}</span>
@@ -1201,7 +1201,7 @@ const ExpedienteUsuario = () => {
                   value={fechaVencimiento}
                   onChange={(e) => setFechaVencimiento(e.target.value)}
                 />
-                {tipoSeleccionado?.vigencia_meses && (
+                {Boolean(tipoSeleccionado?.vigencia_meses) && (
                   <p className="text-[11px] text-muted-foreground">
                     Automático (+{tipoSeleccionado.vigencia_meses}m) si lo dejas vacío.
                   </p>

@@ -108,7 +108,7 @@ class CajasService {
 				throw new Error("Caja no encontrada");
 			}
 
-			const saldoActual = parseFloat(cajaQuery.rows[0].saldo_actual) || 0;
+			const saldoActual = Number.parseFloat(cajaQuery.rows[0].saldo_actual) || 0;
 
 			// Obtener todos los movimientos ordenados por fecha (más antiguos primero para calcular saldo acumulado)
 			// Como fecha_hora es "timestamp without time zone", ya está guardada en hora local de Colombia
@@ -136,7 +136,7 @@ class CajasService {
 			for (const movimiento of movimientos) {
 				const tipoNombre = (movimiento.tipo_movimiento_nombre || "").toLowerCase();
 				const esIngreso = tipoNombre.includes("ingreso");
-				const monto = parseFloat(movimiento.monto) || 0;
+				const monto = Number.parseFloat(movimiento.monto) || 0;
 				if (esIngreso) {
 					saldoInicial -= monto; // Restar ingresos para obtener el saldo inicial
 				} else {
@@ -149,7 +149,7 @@ class CajasService {
 			const historial = movimientos.map((movimiento) => {
 				const tipoNombre = (movimiento.tipo_movimiento_nombre || "").toLowerCase();
 				const esIngreso = tipoNombre.includes("ingreso");
-				const monto = parseFloat(movimiento.monto) || 0;
+				const monto = Number.parseFloat(movimiento.monto) || 0;
 				
 				// Calcular saldo después de este movimiento
 				if (esIngreso) {
@@ -160,7 +160,7 @@ class CajasService {
 
 				return {
 					...movimiento,
-					saldo_despues: parseFloat(saldoAcumulado.toFixed(2)),
+					saldo_despues: Number.parseFloat(saldoAcumulado.toFixed(2)),
 					es_ingreso: esIngreso
 				};
 			});
@@ -264,7 +264,7 @@ class CajasService {
 				throw new Error("Caja no encontrada");
 			}
 
-			const saldoActual = parseFloat(cajaExistente.rows[0].saldo_actual) || 0;
+			const saldoActual = Number.parseFloat(cajaExistente.rows[0].saldo_actual) || 0;
 
 			// Obtener el tipo de movimiento para saber si es ingreso o egreso
 			const tipoMovimiento = await client.query(
@@ -277,7 +277,7 @@ class CajasService {
 			}
 
 			const esIngreso = tipoMovimiento.rows[0].nombre.toLowerCase().includes("ingreso");
-			const monto = parseFloat(datosMovimiento.monto);
+			const monto = Number.parseFloat(datosMovimiento.monto);
 
 			if (monto <= 0) {
 				throw new Error("El monto debe ser mayor a cero");

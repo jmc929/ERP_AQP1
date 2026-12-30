@@ -76,7 +76,7 @@ const ContarInventario = () => {
       }
     };
 
-    verificarConfig();
+    void verificarConfig();
 
     const handleConfigUpdated = (event: Event) => {
       const custom = event as CustomEvent<{ permitir_agregar_operarios?: boolean }>;
@@ -112,7 +112,7 @@ const ContarInventario = () => {
   }, []);
 
   useEffect(() => {
-    cargarProductos(busquedaDebounced);
+    void cargarProductos(busquedaDebounced);
   }, [busquedaDebounced, cargarProductos]);
 
   const cantidadNumerica = Number(cantidad.replace(",", "."));
@@ -170,7 +170,7 @@ const ContarInventario = () => {
       setProductoSeleccionado(null);
       setCantidad("");
       setBusqueda("");
-      cargarProductos("");
+      void cargarProductos("");
     } catch (error) {
       console.error("Error registrando conteo:", error);
       toast({
@@ -239,7 +239,7 @@ const ContarInventario = () => {
         total_contado: Number(prod.total_contado) || 0,
       });
       setCantidad("");
-      cargarProductos(busquedaDebounced);
+      void cargarProductos(busquedaDebounced);
     } catch (error) {
       console.error("Error agregando producto desde conteo:", error);
       toast({

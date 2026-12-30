@@ -1,6 +1,7 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
 const nivelesAccesoService = require("../niveles-acceso/niveles-acceso.service");
+const { esNombreRolSuperAdmin } = require("../niveles-acceso/permisos.catalogo");
 
 /**
  * Servicio para operaciones de configuración de usuarios
@@ -672,8 +673,19 @@ class ConfiguracionUsuariosService {
 		}
 	}
 
-	async crearRol(datos) {
+	_errorRol(mensaje, statusCode) {
+		const err = new Error(mensaje);
+		err.statusCode = statusCode;
+		return err;
+	}
+
+	async crearRol(datos, { ejecutorEsSuperAdmin = false } = {}) {
 		try {
+			// El acceso total se determina por el nombre del rol
+			if (!ejecutorEsSuperAdmin && esNombreRolSuperAdmin(datos.nombre)) {
+				throw this._errorRol("Solo un Super Administrador puede crear un rol con ese nombre", 403);
+			}
+
 			const nombreExistente = await pool.query(
 				"SELECT id_rol FROM public.rol WHERE nombre = $1",
 				[datos.nombre]
@@ -697,15 +709,30 @@ class ConfiguracionUsuariosService {
 		}
 	}
 
-	async actualizarRol(id, datos) {
+	async actualizarRol(id, datos, { ejecutorEsSuperAdmin = false } = {}) {
 		try {
 			const rolExistente = await pool.query(
-				"SELECT id_rol FROM public.rol WHERE id_rol = $1",
+				"SELECT id_rol, nombre FROM public.rol WHERE id_rol = $1",
 				[id]
 			);
 
 			if (rolExistente.rows.length === 0) {
 				throw new Error("Rol no encontrado");
+			}
+
+			const eraSuper = esNombreRolSuperAdmin(rolExistente.rows[0].nombre);
+			const seraSuper = esNombreRolSuperAdmin(datos.nombre);
+			if (!ejecutorEsSuperAdmin && (eraSuper || seraSuper)) {
+				throw this._errorRol(
+					"Solo un Super Administrador puede modificar el rol Super Administrador o usar ese nombre",
+					403
+				);
+			}
+			if (eraSuper && !seraSuper) {
+				throw this._errorRol(
+					"El rol Super Administrador no puede renombrarse porque perdería el acceso total",
+					400
+				);
 			}
 
 			if (datos.nombre) {
@@ -735,6 +762,14 @@ class ConfiguracionUsuariosService {
 
 	async eliminarRol(id) {
 		try {
+			const rolExistente = await pool.query(
+				"SELECT nombre FROM public.rol WHERE id_rol = $1",
+				[id]
+			);
+			if (esNombreRolSuperAdmin(rolExistente.rows[0]?.nombre)) {
+				throw this._errorRol("El rol Super Administrador no puede eliminarse", 400);
+			}
+
 			const result = await pool.query(
 				"DELETE FROM public.rol WHERE id_rol = $1 RETURNING id_rol",
 				[id]
@@ -761,7 +796,7 @@ class ConfiguracionUsuariosService {
 			.replace(/[\u0300-\u036f]/g, "")
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "_")
-			.replace(/^_+|_+$/g, "")
+			.replace(/^_|_$/g, "") // el paso anterior ya deja como máximo un "_" por extremo
 			.slice(0, 80);
 	}
 

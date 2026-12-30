@@ -75,13 +75,13 @@ const ConfiguracionProduccion = () => {
 
   // Cargar datos según la pestaña activa
   useEffect(() => {
-    cargarDatos(tabActivo);
+    void cargarDatos(tabActivo);
   }, [tabActivo]);
 
   // Cargar tipos de máquina cuando se abre el tab de máquinas
   useEffect(() => {
     if (tabActivo === "maquina" && tiposMaquina.length === 0) {
-      cargarDatos("tipo-maquina");
+      void cargarDatos("tipo-maquina");
     }
   }, [tabActivo]);
 
@@ -148,7 +148,7 @@ const ConfiguracionProduccion = () => {
       });
 
       setFormTipoMaquina({ nombre: "", descripcion: "" });
-      cargarDatos("tipo-maquina");
+      void cargarDatos("tipo-maquina");
     } catch (error) {
       toast({
         title: "Error",
@@ -178,7 +178,7 @@ const ConfiguracionProduccion = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id_tipo_maquina: formMaquina.id_tipo_maquina && formMaquina.id_tipo_maquina !== "none" ? parseInt(formMaquina.id_tipo_maquina) : null,
+          id_tipo_maquina: formMaquina.id_tipo_maquina && formMaquina.id_tipo_maquina !== "none" ? Number.parseInt(formMaquina.id_tipo_maquina) : null,
           nombre: formMaquina.nombre.trim(),
           observaciones: formMaquina.observaciones.trim() || null,
         }),
@@ -196,7 +196,7 @@ const ConfiguracionProduccion = () => {
       });
 
       setFormMaquina({ id_tipo_maquina: "", nombre: "", observaciones: "" });
-      cargarDatos("maquina");
+      void cargarDatos("maquina");
     } catch (error) {
       toast({
         title: "Error",
@@ -302,7 +302,7 @@ const ConfiguracionProduccion = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id_tipo_maquina: formMaquina.id_tipo_maquina && formMaquina.id_tipo_maquina !== "none" ? parseInt(formMaquina.id_tipo_maquina) : null,
+          id_tipo_maquina: formMaquina.id_tipo_maquina && formMaquina.id_tipo_maquina !== "none" ? Number.parseInt(formMaquina.id_tipo_maquina) : null,
           nombre: formMaquina.nombre.trim(),
           observaciones: formMaquina.observaciones.trim() || null,
         }),
@@ -354,7 +354,7 @@ const ConfiguracionProduccion = () => {
         description: "Tipo de máquina eliminado exitosamente",
       });
 
-      cargarDatos("tipo-maquina");
+      void cargarDatos("tipo-maquina");
     } catch (error) {
       toast({
         title: "Error",
@@ -388,7 +388,7 @@ const ConfiguracionProduccion = () => {
         description: "Máquina eliminada exitosamente",
       });
 
-      cargarDatos("maquina");
+      void cargarDatos("maquina");
     } catch (error) {
       toast({
         title: "Error",

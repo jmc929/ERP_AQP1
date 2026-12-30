@@ -102,7 +102,7 @@ const GestionarBodegas = () => {
       }
     };
 
-    cargarDatos();
+    void cargarDatos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -175,7 +175,7 @@ const GestionarBodegas = () => {
         },
         body: JSON.stringify({
           nombre: nombre.trim(),
-          id_estado: idEstado ? parseInt(idEstado) : null,
+          id_estado: idEstado ? Number.parseInt(idEstado) : null,
         }),
       });
 
@@ -243,7 +243,7 @@ const GestionarBodegas = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id_estado: parseInt(nuevoEstadoId),
+          id_estado: Number.parseInt(nuevoEstadoId),
         }),
       });
 

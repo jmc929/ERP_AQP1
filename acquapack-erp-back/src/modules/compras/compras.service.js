@@ -14,7 +14,7 @@ class ComprasService {
 			const result = await pool.query(
 				"SELECT COALESCE(MAX(id_facturas), 0) + 1 as siguiente_id FROM public.facturas"
 			);
-			const siguienteId = parseInt(result.rows[0].siguiente_id, 10);
+			const siguienteId = Number.parseInt(result.rows[0].siguiente_id, 10);
 			logger.info({ siguienteId }, "Siguiente ID de factura obtenido");
 			return siguienteId;
 		} catch (error) {
@@ -110,7 +110,7 @@ class ComprasService {
 				pool.query(countQuery, countValores)
 			]);
 
-			const total = parseInt(countResult.rows[0].total, 10);
+			const total = Number.parseInt(countResult.rows[0].total, 10);
 			const totalPaginas = Math.ceil(total / limit);
 			const hayMas = page < totalPaginas;
 
@@ -195,7 +195,7 @@ class ComprasService {
 				pool.query(countQuery, countValores)
 			]);
 
-			const total = parseInt(countResult.rows[0].total, 10);
+			const total = Number.parseInt(countResult.rows[0].total, 10);
 			const totalPaginas = Math.ceil(total / limit);
 
 			logger.info({ 

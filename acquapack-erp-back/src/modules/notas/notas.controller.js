@@ -7,7 +7,7 @@ const { logger } = require("../../common/logger");
 async function obtenerNotasPorUsuario(req, res) {
 	try {
 		const { idUsuario } = req.params;
-		const notas = await notasService.obtenerNotasPorUsuario(parseInt(idUsuario));
+		const notas = await notasService.obtenerNotasPorUsuario(Number.parseInt(idUsuario));
 		res.json({
 			success: true,
 			notas
@@ -48,7 +48,7 @@ async function obtenerTodasLasNotas(req, res) {
 async function obtenerNotaPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const nota = await notasService.obtenerNotaPorId(parseInt(id));
+		const nota = await notasService.obtenerNotaPorId(Number.parseInt(id));
 		res.json({
 			success: true,
 			nota
@@ -102,7 +102,7 @@ async function crearNota(req, res) {
 		const notaCreada = await notasService.crearNota({
 			titulo,
 			nota,
-			id_usuario: parseInt(id_usuario),
+			id_usuario: Number.parseInt(id_usuario),
 			id_usuario_creador: idUsuarioCreador
 		});
 
@@ -137,7 +137,7 @@ async function actualizarNota(req, res) {
 			});
 		}
 
-		const notaActualizada = await notasService.actualizarNota(parseInt(id), {
+		const notaActualizada = await notasService.actualizarNota(Number.parseInt(id), {
 			titulo,
 			nota
 		});
@@ -172,7 +172,7 @@ async function actualizarNota(req, res) {
 async function eliminarNota(req, res) {
 	try {
 		const { id } = req.params;
-		await notasService.eliminarNota(parseInt(id));
+		await notasService.eliminarNota(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Nota eliminada exitosamente"

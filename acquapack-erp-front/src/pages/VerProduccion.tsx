@@ -170,7 +170,7 @@ const VerProduccion = () => {
       }
     };
 
-    cargarCatalogos();
+    void cargarCatalogos();
   }, [toast]);
 
   // Mapeo de tipos de máquina a grupos de productos (igual que en AgregarProduccion)
@@ -238,7 +238,7 @@ const VerProduccion = () => {
       }
     };
 
-    cargarProductosYMaquinas();
+    void cargarProductosYMaquinas();
   }, [tipoMaquinaSeleccionado, tiposMaquina, toast]);
 
   // Filtrar productos locales según la búsqueda
@@ -318,8 +318,8 @@ const VerProduccion = () => {
         }
         if (data.totales) {
           setTotalesGlobales({
-            totalKilos: parseFloat(data.totales.totalKilos?.toString() || "0"),
-            totalMetros: parseFloat(data.totales.totalMetros?.toString() || "0")
+            totalKilos: Number.parseFloat(data.totales.totalKilos?.toString() || "0"),
+            totalMetros: Number.parseFloat(data.totales.totalMetros?.toString() || "0")
           });
         }
         toast({
@@ -353,7 +353,7 @@ const VerProduccion = () => {
 
   // Handler para cambiar de página
   const handlePageChange = (nuevaPagina: number) => {
-    aplicarFiltros(nuevaPagina);
+    void aplicarFiltros(nuevaPagina);
   };
 
   // Limpiar filtros
@@ -411,7 +411,7 @@ const VerProduccion = () => {
   const obtenerValorMedida = (produccion: Produccion, idMedida: number): number => {
     if (!produccion.medidas || produccion.medidas.length === 0) return 0;
     const medida = produccion.medidas.find(m => m.id_medida === idMedida);
-    return medida ? parseFloat(medida.cantidad.toString()) : 0;
+    return medida ? Number.parseFloat(medida.cantidad.toString()) : 0;
   };
 
   // Usar los totales globales calculados por el backend
@@ -571,7 +571,7 @@ const VerProduccion = () => {
       </Card>
 
       {/* Filtros */}
-      {tipoMaquinaSeleccionado && (
+      {tipoMaquinaSeleccionado !== null && (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
@@ -773,7 +773,7 @@ const VerProduccion = () => {
       )}
 
       {/* Tabla de Resultados */}
-      {tipoMaquinaSeleccionado && (
+      {tipoMaquinaSeleccionado !== null && (
         <React.Fragment>
           {producciones.length > 0 && (
             <div className="flex justify-end mb-4">

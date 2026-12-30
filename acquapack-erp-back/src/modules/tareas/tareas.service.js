@@ -214,21 +214,10 @@ class TareasService {
 				datosTarea.fecha_asignacion !== undefined &&
 				String(datosTarea.fecha_asignacion).trim() !== "";
 
-			console.log("=== SERVICIO DEBUG ===");
-			console.log("id_usuario_creador recibido en servicio:", datosTarea.id_usuario_creador);
-			console.log("Tipo de id_usuario_creador:", typeof datosTarea.id_usuario_creador);
-			console.log("id_usuario_creador es null/undefined?:", datosTarea.id_usuario_creador == null);
-			logger.info("id_usuario_creador recibido en servicio:", datosTarea.id_usuario_creador);
-			logger.info("Tipo de id_usuario_creador:", typeof datosTarea.id_usuario_creador);
-			logger.info("id_usuario_creador es null/undefined?:", datosTarea.id_usuario_creador == null);
-
 			// Asegurar que id_usuario_creador sea un número válido o null
 			const idUsuarioCreadorFinal = (datosTarea.id_usuario_creador != null && datosTarea.id_usuario_creador !== undefined && datosTarea.id_usuario_creador !== '')
-				? parseInt(datosTarea.id_usuario_creador)
+				? Number.parseInt(datosTarea.id_usuario_creador)
 				: null;
-
-			console.log("id_usuario_creador final que se insertará:", idUsuarioCreadorFinal);
-			logger.info("id_usuario_creador final que se insertará:", idUsuarioCreadorFinal);
 
 			const query = tieneFechaAsignacion
 				? `
@@ -270,32 +259,9 @@ class TareasService {
 					idUsuarioCreadorFinal
 				];
 
-			console.log("=== ANTES DE INSERTAR ===");
-			console.log("Valores que se insertarán:", valores);
-			console.log("Query a ejecutar:", query);
-			console.log("Valor específico de id_usuario_creador en array (último elemento):", valores[valores.length - 1]);
-			console.log("Índice del último elemento:", valores.length - 1);
-			logger.info("Valores que se insertarán:", valores);
-			logger.info("Query a ejecutar:", query);
-			logger.info("Valor específico de id_usuario_creador en array:", valores[valores.length - 1]);
-
 			try {
-				// Log directo antes de ejecutar - FORZAR SALIDA
-				console.log("\n\n========== EJECUTANDO INSERCIÓN ==========");
-				console.log("VALORES:", JSON.stringify(valores, null, 2));
-				console.log("QUERY:", query.replace(/\s+/g, ' ').trim());
-				console.log("idUsuarioCreadorFinal:", idUsuarioCreadorFinal);
-				console.log("Tipo:", typeof idUsuarioCreadorFinal);
-				console.log("==========================================\n");
-				
 				const result = await pool.query(query, valores);
-				
-				console.log("\n========== RESULTADO DE LA INSERCIÓN ==========");
-				console.log("id_tareas:", result.rows[0].id_tareas);
-				console.log("id_usuario_creador guardado:", result.rows[0].id_usuario_creador);
-				console.log("Fila completa:", JSON.stringify(result.rows[0], null, 2));
-				console.log("==============================================\n\n");
-				
+
 				logger.info({ 
 					tareaId: result.rows[0].id_tareas,
 					id_usuario_creador_guardado: result.rows[0].id_usuario_creador,
@@ -304,20 +270,12 @@ class TareasService {
 				
 				// Verificar que el valor se guardó correctamente
 				if (result.rows[0].id_usuario_creador === null && idUsuarioCreadorFinal !== null) {
-					console.error("❌ ERROR: El id_usuario_creador se envió pero se guardó como NULL");
-					console.error("Valor enviado:", idUsuarioCreadorFinal);
-					console.error("Valor guardado:", result.rows[0].id_usuario_creador);
-					console.error("Query:", query);
-					console.error("Valores:", valores);
-					
 					logger.error({
 						valorEnviado: idUsuarioCreadorFinal,
 						valorGuardado: result.rows[0].id_usuario_creador,
 						query: query,
 						valores: valores
 					}, "ERROR: El id_usuario_creador se envió pero se guardó como NULL");
-				} else if (result.rows[0].id_usuario_creador !== null) {
-					console.log("✅ ÉXITO: id_usuario_creador se guardó correctamente:", result.rows[0].id_usuario_creador);
 				}
 				
 				return result.rows[0];

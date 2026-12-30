@@ -46,7 +46,7 @@ async function obtenerMedidas(req, res) {
  */
 async function obtenerMaquinas(req, res) {
 	try {
-		const idTipoMaquina = req.query.id_tipo_maquina ? parseInt(req.query.id_tipo_maquina) : null;
+		const idTipoMaquina = req.query.id_tipo_maquina ? Number.parseInt(req.query.id_tipo_maquina) : null;
 		const maquinas = await produccionService.obtenerMaquinas(idTipoMaquina);
 		res.json({
 			success: true,
@@ -68,9 +68,9 @@ async function obtenerMaquinas(req, res) {
  */
 async function obtenerProductos(req, res) {
 	try {
-		const idGrupoProducto = req.query.id_grupo_producto ? parseInt(req.query.id_grupo_producto) : null;
-		const page = req.query.page ? parseInt(req.query.page) : null;
-		const limit = req.query.limit ? parseInt(req.query.limit) : 30;
+		const idGrupoProducto = req.query.id_grupo_producto ? Number.parseInt(req.query.id_grupo_producto) : null;
+		const page = req.query.page ? Number.parseInt(req.query.page) : null;
+		const limit = req.query.limit ? Number.parseInt(req.query.limit) : 30;
 		const busqueda = req.query.busqueda ? String(req.query.busqueda).trim() : null;
 
 		if (idGrupoProducto != null && page != null && page >= 1) {
@@ -249,7 +249,7 @@ async function obtenerProduccionesFiltradas(req, res) {
 		const parseId = (value) => {
 			if (!value || value === '' || value === 'none' || value === 'null' || value === 'undefined') return null;
 			const parsed = Number(value);
-			return isNaN(parsed) ? null : parsed;
+			return Number.isNaN(parsed) ? null : parsed;
 		};
 
 		const filtros = {
@@ -273,8 +273,8 @@ async function obtenerProduccionesFiltradas(req, res) {
 		}
 
 		// Obtener parámetros de paginación
-		const pagina = parseInt(req.query.pagina) || 1;
-		const limite = parseInt(req.query.limite) || 50;
+		const pagina = Number.parseInt(req.query.pagina) || 1;
+		const limite = Number.parseInt(req.query.limite) || 50;
 
 		logger.info({ 
 			filtros, 
@@ -311,7 +311,7 @@ async function obtenerProduccionesFiltradas(req, res) {
  */
 async function obtenerProduccionPorId(req, res) {
 	try {
-		const idProduccion = parseInt(req.params.id);
+		const idProduccion = Number.parseInt(req.params.id);
 		const produccion = await produccionService.obtenerProduccionPorId(idProduccion);
 		res.json({
 			success: true,
@@ -338,7 +338,7 @@ async function obtenerProduccionPorId(req, res) {
  */
 async function actualizarProduccion(req, res) {
 	try {
-		const idProduccion = parseInt(req.params.id);
+		const idProduccion = Number.parseInt(req.params.id);
 		const datos = req.body;
 		const produccion = await produccionService.actualizarProduccion(idProduccion, datos);
 		res.json({
@@ -406,14 +406,14 @@ async function crearParo(req, res) {
 async function obtenerParosFiltrados(req, res) {
 	try {
 		const filtros = {
-			id_tipo_maquina: req.query.id_tipo_maquina ? parseInt(req.query.id_tipo_maquina, 10) : null,
-			id_maquina: req.query.id_maquina ? parseInt(req.query.id_maquina, 10) : null,
+			id_tipo_maquina: req.query.id_tipo_maquina ? Number.parseInt(req.query.id_tipo_maquina, 10) : null,
+			id_maquina: req.query.id_maquina ? Number.parseInt(req.query.id_maquina, 10) : null,
 			fecha_desde: req.query.fecha_desde || null,
 			fecha_hasta: req.query.fecha_hasta || null
 		};
 
-		const pagina = parseInt(req.query.pagina, 10) || 1;
-		const limite = parseInt(req.query.limite, 10) || 50;
+		const pagina = Number.parseInt(req.query.pagina, 10) || 1;
+		const limite = Number.parseInt(req.query.limite, 10) || 50;
 
 		const resultado = await produccionService.obtenerParosFiltrados(filtros, pagina, limite);
 		res.json({

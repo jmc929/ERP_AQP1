@@ -28,7 +28,7 @@ class ProveedoresService {
 			// Multiplicar cada dígito por su primo correspondiente y sumar
 			let suma = 0;
 			for (let i = 0; i < nitInvertido.length; i++) {
-				const digito = parseInt(nitInvertido[i], 10);
+				const digito = Number.parseInt(nitInvertido[i], 10);
 				const primo = primos[i % primos.length]; // Usar módulo para repetir la serie si es necesario
 				suma += digito * primo;
 			}
@@ -168,7 +168,7 @@ class ProveedoresService {
 				pool.query(countQuery, countValores)
 			]);
 
-			const total = parseInt(countResult.rows[0].total, 10);
+			const total = Number.parseInt(countResult.rows[0].total, 10);
 			const totalPaginas = Math.ceil(total / limit);
 
 			logger.info({ 

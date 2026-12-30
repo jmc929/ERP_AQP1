@@ -108,7 +108,7 @@ const ConfiguracionUsuarios = () => {
 
   // Cargar datos según la pestaña activa
   useEffect(() => {
-    cargarDatos(tabActivo);
+    void cargarDatos(tabActivo);
   }, [tabActivo]);
 
   const cargarDatos = async (tipo: TipoRegistro) => {
@@ -247,7 +247,7 @@ const ConfiguracionUsuarios = () => {
       });
 
       setNombreNuevo("");
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     } catch (error) {
       toast({
         title: "Error",
@@ -344,7 +344,7 @@ const ConfiguracionUsuarios = () => {
         description: `${getTituloSingular(tabActivo)} eliminado exitosamente`,
       });
 
-      cargarDatos(tabActivo);
+      void cargarDatos(tabActivo);
     } catch (error) {
       toast({
         title: "Error",
@@ -456,7 +456,7 @@ const ConfiguracionUsuarios = () => {
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleGuardarEdicion();
+                      void handleGuardarEdicion();
                     } else if (e.key === "Escape") {
                       handleCancelarEdicion();
                     }
@@ -526,7 +526,7 @@ const ConfiguracionUsuarios = () => {
               placeholder={`Ingrese el nombre del ${getTituloSingular(tipo).toLowerCase()}`}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  handleCrear();
+                  void handleCrear();
                 }
               }}
             />
@@ -596,9 +596,9 @@ const ConfiguracionUsuarios = () => {
         obligatorio: docObligatorio,
         permite_multiples: docPermiteMultiples,
         requiere_fecha: docRequiereFecha,
-        vigencia_meses: docVigenciaMeses.trim() ? parseInt(docVigenciaMeses, 10) : null,
+        vigencia_meses: docVigenciaMeses.trim() ? Number.parseInt(docVigenciaMeses, 10) : null,
         prioridad_alerta: docPrioridad,
-        orden: docOrden.trim() ? parseInt(docOrden, 10) : 0,
+        orden: docOrden.trim() ? Number.parseInt(docOrden, 10) : 0,
         activo: docActivo,
       };
 
@@ -823,7 +823,7 @@ const ConfiguracionUsuarios = () => {
                       Con fecha
                     </Badge>
                   )}
-                  {doc.vigencia_meses && (
+                  {Boolean(doc.vigencia_meses) && (
                     <Badge variant="outline" className="text-xs">
                       {formatearPeriodicidad(doc.vigencia_meses)}
                     </Badge>

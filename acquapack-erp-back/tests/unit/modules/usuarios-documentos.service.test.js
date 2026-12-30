@@ -643,9 +643,9 @@ describe("UsuariosService - transiciones de estado y fecha_egreso", () => {
 		});
 
 		// Act
-		const inactivado = await usuariosService.actualizarEstadoUsuario(4, 2);
+		const inactivado = await usuariosService.actualizarEstadoUsuario(4, 2, { ejecutorEsSuperAdmin: true });
 		nombreEstadoSimulado = "Activo";
-		const reactivado = await usuariosService.actualizarEstadoUsuario(4, 1);
+		const reactivado = await usuariosService.actualizarEstadoUsuario(4, 1, { ejecutorEsSuperAdmin: true });
 
 		// Assert
 		assert.equal(inactivado.fecha_egreso, "2026-12-14");

@@ -60,12 +60,12 @@ const ProductosXProveedor = () => {
 
   // Cargar datos al montar el componente
   useEffect(() => {
-    cargarDatos();
+    void cargarDatos();
   }, []);
 
   // Cargar datos cuando cambia el filtro de proveedor
   useEffect(() => {
-    cargarProductosXProveedor();
+    void cargarProductosXProveedor();
   }, [filtroProveedor]);
 
   const cargarDatos = async () => {

@@ -53,7 +53,7 @@ async function obtenerNominas(req, res) {
 async function obtenerNominaPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const nomina = await nominaService.obtenerNominaPorId(parseInt(id));
+		const nomina = await nominaService.obtenerNominaPorId(Number.parseInt(id));
 		res.json({
 			success: true,
 			nomina
@@ -212,7 +212,7 @@ async function enviarNominaPorEmail(req, res) {
 			});
 		}
 
-		const idNominaNum = parseInt(req.body.id_nomina, 10);
+		const idNominaNum = Number.parseInt(req.body.id_nomina, 10);
 
 		if (!idNominaNum || Number.isNaN(idNominaNum)) {
 			return res.status(400).json({
@@ -265,7 +265,7 @@ async function enviarNominaPorEmail(req, res) {
 
 		// Formatear el total a pagar
 		const formatearMoneda = (valor) => {
-			const num = typeof valor === "string" ? parseFloat(valor) : valor;
+			const num = typeof valor === "string" ? Number.parseFloat(valor) : valor;
 			return new Intl.NumberFormat("es-CO", {
 				style: "currency",
 				currency: "COP",

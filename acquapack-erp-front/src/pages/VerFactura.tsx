@@ -113,8 +113,8 @@ const VerFactura = () => {
 
   // Cargar facturas y datos para filtros al montar el componente
   useEffect(() => {
-    cargarFacturas();
-    cargarDatosFiltros();
+    void cargarFacturas();
+    void cargarDatosFiltros();
   }, []);
 
   const cargarDatosFiltros = async () => {

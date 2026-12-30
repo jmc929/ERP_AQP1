@@ -1,5 +1,6 @@
 const configuracionUsuariosService = require("./configuracion-usuarios.service");
 const { logger } = require("../../common/logger");
+const { resolveRequestPermissions } = require("../../common/middlewares/auth");
 
 // ========== TIPO IDENTIFICACION ==========
 
@@ -65,7 +66,7 @@ async function actualizarTipoIdentificacion(req, res) {
 			});
 		}
 
-		const tipo = await configuracionUsuariosService.actualizarTipoIdentificacion(parseInt(id), { nombre });
+		const tipo = await configuracionUsuariosService.actualizarTipoIdentificacion(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Tipo de identificación actualizado exitosamente",
@@ -98,7 +99,7 @@ async function actualizarTipoIdentificacion(req, res) {
 async function eliminarTipoIdentificacion(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarTipoIdentificacion(parseInt(id));
+		await configuracionUsuariosService.eliminarTipoIdentificacion(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de identificación eliminado exitosamente"
@@ -184,7 +185,7 @@ async function actualizarTipoContrato(req, res) {
 			});
 		}
 
-		const tipo = await configuracionUsuariosService.actualizarTipoContrato(parseInt(id), { nombre });
+		const tipo = await configuracionUsuariosService.actualizarTipoContrato(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Tipo de contrato actualizado exitosamente",
@@ -217,7 +218,7 @@ async function actualizarTipoContrato(req, res) {
 async function eliminarTipoContrato(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarTipoContrato(parseInt(id));
+		await configuracionUsuariosService.eliminarTipoContrato(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Tipo de contrato eliminado exitosamente"
@@ -303,7 +304,7 @@ async function actualizarEstadoCivil(req, res) {
 			});
 		}
 
-		const estado = await configuracionUsuariosService.actualizarEstadoCivil(parseInt(id), { nombre });
+		const estado = await configuracionUsuariosService.actualizarEstadoCivil(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Estado civil actualizado exitosamente",
@@ -336,7 +337,7 @@ async function actualizarEstadoCivil(req, res) {
 async function eliminarEstadoCivil(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarEstadoCivil(parseInt(id));
+		await configuracionUsuariosService.eliminarEstadoCivil(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Estado civil eliminado exitosamente"
@@ -422,7 +423,7 @@ async function actualizarArl(req, res) {
 			});
 		}
 
-		const arl = await configuracionUsuariosService.actualizarArl(parseInt(id), { nombre });
+		const arl = await configuracionUsuariosService.actualizarArl(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "ARL actualizada exitosamente",
@@ -455,7 +456,7 @@ async function actualizarArl(req, res) {
 async function eliminarArl(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarArl(parseInt(id));
+		await configuracionUsuariosService.eliminarArl(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "ARL eliminada exitosamente"
@@ -541,7 +542,7 @@ async function actualizarEps(req, res) {
 			});
 		}
 
-		const eps = await configuracionUsuariosService.actualizarEps(parseInt(id), { nombre });
+		const eps = await configuracionUsuariosService.actualizarEps(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "EPS actualizada exitosamente",
@@ -574,7 +575,7 @@ async function actualizarEps(req, res) {
 async function eliminarEps(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarEps(parseInt(id));
+		await configuracionUsuariosService.eliminarEps(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "EPS eliminada exitosamente"
@@ -660,7 +661,7 @@ async function actualizarCajaCompensacion(req, res) {
 			});
 		}
 
-		const caja = await configuracionUsuariosService.actualizarCajaCompensacion(parseInt(id), { nombre });
+		const caja = await configuracionUsuariosService.actualizarCajaCompensacion(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Caja de compensación actualizada exitosamente",
@@ -693,7 +694,7 @@ async function actualizarCajaCompensacion(req, res) {
 async function eliminarCajaCompensacion(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarCajaCompensacion(parseInt(id));
+		await configuracionUsuariosService.eliminarCajaCompensacion(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Caja de compensación eliminada exitosamente"
@@ -779,7 +780,7 @@ async function actualizarFondoPensiones(req, res) {
 			});
 		}
 
-		const fondo = await configuracionUsuariosService.actualizarFondoPensiones(parseInt(id), { nombre });
+		const fondo = await configuracionUsuariosService.actualizarFondoPensiones(Number.parseInt(id), { nombre });
 		res.json({
 			success: true,
 			message: "Fondo de pensiones actualizado exitosamente",
@@ -812,7 +813,7 @@ async function actualizarFondoPensiones(req, res) {
 async function eliminarFondoPensiones(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarFondoPensiones(parseInt(id));
+		await configuracionUsuariosService.eliminarFondoPensiones(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Fondo de pensiones eliminado exitosamente"
@@ -863,7 +864,8 @@ async function crearRol(req, res) {
 			});
 		}
 
-		const rol = await configuracionUsuariosService.crearRol({ nombre });
+		const { es_super_admin: ejecutorEsSuperAdmin } = await resolveRequestPermissions(req);
+		const rol = await configuracionUsuariosService.crearRol({ nombre }, { ejecutorEsSuperAdmin });
 		res.status(201).json({
 			success: true,
 			message: "Rol creado exitosamente",
@@ -872,6 +874,13 @@ async function crearRol(req, res) {
 	} catch (error) {
 		logger.error({ err: error }, "Error en crearRol controller");
 		
+		if (error.statusCode) {
+			return res.status(error.statusCode).json({
+				error: error.statusCode === 403 ? "Acceso denegado" : "Error de validación",
+				message: error.message
+			});
+		}
+
 		if (error.message === "Ya existe un rol con este nombre") {
 			return res.status(409).json({
 				error: "Rol duplicado",
@@ -898,7 +907,12 @@ async function actualizarRol(req, res) {
 			});
 		}
 
-		const rol = await configuracionUsuariosService.actualizarRol(parseInt(id), { nombre });
+		const { es_super_admin: ejecutorEsSuperAdmin } = await resolveRequestPermissions(req);
+		const rol = await configuracionUsuariosService.actualizarRol(
+			Number.parseInt(id),
+			{ nombre },
+			{ ejecutorEsSuperAdmin }
+		);
 		res.json({
 			success: true,
 			message: "Rol actualizado exitosamente",
@@ -907,6 +921,13 @@ async function actualizarRol(req, res) {
 	} catch (error) {
 		logger.error({ err: error }, "Error en actualizarRol controller");
 		
+		if (error.statusCode) {
+			return res.status(error.statusCode).json({
+				error: error.statusCode === 403 ? "Acceso denegado" : "Error de validación",
+				message: error.message
+			});
+		}
+
 		if (error.message === "Rol no encontrado") {
 			return res.status(404).json({
 				error: "No encontrado",
@@ -931,7 +952,7 @@ async function actualizarRol(req, res) {
 async function eliminarRol(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarRol(parseInt(id));
+		await configuracionUsuariosService.eliminarRol(Number.parseInt(id));
 		res.json({
 			success: true,
 			message: "Rol eliminado exitosamente"
@@ -939,6 +960,13 @@ async function eliminarRol(req, res) {
 	} catch (error) {
 		logger.error({ err: error }, "Error en eliminarRol controller");
 		
+		if (error.statusCode) {
+			return res.status(error.statusCode).json({
+				error: error.statusCode === 403 ? "Acceso denegado" : "Error de validación",
+				message: error.message
+			});
+		}
+
 		if (error.message === "Rol no encontrado") {
 			return res.status(404).json({
 				error: "No encontrado",
@@ -1005,7 +1033,7 @@ async function actualizarTipoDocumentoUsuario(req, res) {
 	try {
 		const { id } = req.params;
 		const tipoDocumento = await configuracionUsuariosService.actualizarTipoDocumentoUsuario(
-			parseInt(id, 10),
+			Number.parseInt(id, 10),
 			req.body || {}
 		);
 		res.json({
@@ -1039,7 +1067,7 @@ async function actualizarTipoDocumentoUsuario(req, res) {
 async function eliminarTipoDocumentoUsuario(req, res) {
 	try {
 		const { id } = req.params;
-		await configuracionUsuariosService.eliminarTipoDocumentoUsuario(parseInt(id, 10));
+		await configuracionUsuariosService.eliminarTipoDocumentoUsuario(Number.parseInt(id, 10));
 		res.json({
 			success: true,
 			message: "Tipo de documento eliminado exitosamente"

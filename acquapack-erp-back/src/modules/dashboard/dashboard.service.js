@@ -423,8 +423,8 @@ class DashboardService {
 			mapa7Dias.set(row.fecha, {
 				fecha: row.fecha,
 				registros: Number(row.registros) || 0,
-				kilos: Math.round((parseFloat(row.kilos) || 0) * 100) / 100,
-				metros: Math.round((parseFloat(row.metros) || 0) * 100) / 100,
+				kilos: Math.round((Number.parseFloat(row.kilos) || 0) * 100) / 100,
+				metros: Math.round((Number.parseFloat(row.metros) || 0) * 100) / 100,
 			});
 		}
 
@@ -469,11 +469,11 @@ class DashboardService {
 				id_tipo_maquina: r.id_tipo_maquina,
 				tipo_maquina: r.tipo_maquina,
 				registros_hoy: Number(r.registros_hoy) || 0,
-				kilos_hoy: redondear2(parseFloat(r.kilos_hoy)),
-				metros_hoy: redondear2(parseFloat(r.metros_hoy)),
+				kilos_hoy: redondear2(Number.parseFloat(r.kilos_hoy)),
+				metros_hoy: redondear2(Number.parseFloat(r.metros_hoy)),
 				registros_mes: Number(r.registros_mes) || 0,
-				kilos_mes: redondear2(parseFloat(r.kilos_mes)),
-				metros_mes: redondear2(parseFloat(r.metros_mes)),
+				kilos_mes: redondear2(Number.parseFloat(r.kilos_mes)),
+				metros_mes: redondear2(Number.parseFloat(r.metros_mes)),
 			}));
 
 		const maquinasCatalogo = (prodPorMaquinaRes.rows || [])
@@ -484,11 +484,11 @@ class DashboardService {
 				id_tipo_maquina: r.id_tipo_maquina ?? null,
 				tipo_maquina: r.tipo_maquina || "Sin tipo",
 				registros_hoy: Number(r.registros_hoy) || 0,
-				kilos_hoy: redondear2(parseFloat(r.kilos_hoy)),
-				metros_hoy: redondear2(parseFloat(r.metros_hoy)),
+				kilos_hoy: redondear2(Number.parseFloat(r.kilos_hoy)),
+				metros_hoy: redondear2(Number.parseFloat(r.metros_hoy)),
 				registros_mes: Number(r.registros_mes) || 0,
-				kilos_mes: redondear2(parseFloat(r.kilos_mes)),
-				metros_mes: redondear2(parseFloat(r.metros_mes)),
+				kilos_mes: redondear2(Number.parseFloat(r.kilos_mes)),
+				metros_mes: redondear2(Number.parseFloat(r.metros_mes)),
 			}));
 
 		const todosDetallesDias = (prodUltimos7DiasDetalleRes.rows || [])
@@ -499,8 +499,8 @@ class DashboardService {
 				id_maquina: r.id_maquina ?? null,
 				id_tipo_maquina: r.id_tipo_maquina ?? null,
 				registros: Number(r.registros) || 0,
-				kilos: redondear2(parseFloat(r.kilos)),
-				metros: redondear2(parseFloat(r.metros)),
+				kilos: redondear2(Number.parseFloat(r.kilos)),
+				metros: redondear2(Number.parseFloat(r.metros)),
 			}));
 
 		// Catálogo de turnos disponibles (con fallback al turnoActual si la tabla viene vacía en mocks)
@@ -567,11 +567,11 @@ class DashboardService {
 
 			for (const fila of filasDeEsteTurno) {
 				const rJor = Number(usarJornadaAyer ? fila.registros_ayer : fila.registros_hoy) || 0;
-				const kJor = parseFloat(usarJornadaAyer ? fila.kilos_ayer : fila.kilos_hoy) || 0;
-				const mJor = parseFloat(usarJornadaAyer ? fila.metros_ayer : fila.metros_hoy) || 0;
+				const kJor = Number.parseFloat(usarJornadaAyer ? fila.kilos_ayer : fila.kilos_hoy) || 0;
+				const mJor = Number.parseFloat(usarJornadaAyer ? fila.metros_ayer : fila.metros_hoy) || 0;
 				const rMes = Number(fila.registros_mes) || 0;
-				const kMes = parseFloat(fila.kilos_mes) || 0;
-				const mMes = parseFloat(fila.metros_mes) || 0;
+				const kMes = Number.parseFloat(fila.kilos_mes) || 0;
+				const mMes = Number.parseFloat(fila.metros_mes) || 0;
 
 				regHoyTurno += rJor;
 				kgHoyTurno += kJor;
@@ -754,19 +754,19 @@ class DashboardService {
 								? Number(prodRow.registros_hoy) || 0
 								: 0,
 							kilos_hoy: bloquesAutorizados.produccion
-								? redondear2(parseFloat(prodRow.kilos_hoy))
+								? redondear2(Number.parseFloat(prodRow.kilos_hoy))
 								: 0,
 							metros_hoy: bloquesAutorizados.produccion
-								? redondear2(parseFloat(prodRow.metros_hoy))
+								? redondear2(Number.parseFloat(prodRow.metros_hoy))
 								: 0,
 							registros_mes: bloquesAutorizados.produccion
 								? Number(prodRow.registros_mes) || 0
 								: 0,
 							kilos_mes: bloquesAutorizados.produccion
-								? redondear2(parseFloat(prodRow.kilos_mes))
+								? redondear2(Number.parseFloat(prodRow.kilos_mes))
 								: 0,
 							metros_mes: bloquesAutorizados.produccion
-								? redondear2(parseFloat(prodRow.metros_mes))
+								? redondear2(Number.parseFloat(prodRow.metros_mes))
 								: 0,
 							paros_hoy: bloquesAutorizados.paros
 								? Number(parosRow.paros_hoy) || 0
@@ -809,7 +809,7 @@ class DashboardService {
 				? {
 						cantidad_mes: Number(nominaRow.cantidad_mes) || 0,
 						total_pagado_mes:
-							Math.round((parseFloat(nominaRow.total_pagado_mes) || 0) * 100) / 100,
+							Math.round((Number.parseFloat(nominaRow.total_pagado_mes) || 0) * 100) / 100,
 					}
 				: null,
 			comercial:
@@ -819,13 +819,13 @@ class DashboardService {
 								? Number(ventasRow.cantidad_mes) || 0
 								: null,
 							ventas_total_mes: bloquesAutorizados.ventas
-								? Math.round((parseFloat(ventasRow.total_mes) || 0) * 100) / 100
+								? Math.round((Number.parseFloat(ventasRow.total_mes) || 0) * 100) / 100
 								: null,
 							compras_cantidad_mes: bloquesAutorizados.compras
 								? Number(comprasRow.cantidad_mes) || 0
 								: null,
 							compras_total_mes: bloquesAutorizados.compras
-								? Math.round((parseFloat(comprasRow.total_mes) || 0) * 100) / 100
+								? Math.round((Number.parseFloat(comprasRow.total_mes) || 0) * 100) / 100
 								: null,
 						}
 					: null,
@@ -833,7 +833,7 @@ class DashboardService {
 				? {
 						cantidad_activas: Number(cajasRow.cantidad_activas) || 0,
 						saldo_total:
-							Math.round((parseFloat(cajasRow.saldo_total) || 0) * 100) / 100,
+							Math.round((Number.parseFloat(cajasRow.saldo_total) || 0) * 100) / 100,
 					}
 				: null,
 			inventario: bloquesAutorizados.inventario

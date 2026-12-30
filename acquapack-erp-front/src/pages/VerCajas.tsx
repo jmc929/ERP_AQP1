@@ -66,7 +66,7 @@ const VerCajas = () => {
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
 
   useEffect(() => {
-    cargarCajas();
+    void cargarCajas();
   }, []);
 
   const cargarCajas = async () => {
@@ -308,8 +308,8 @@ const VerCajas = () => {
                       {historialMovimientos.map((movimiento) => {
                         try {
                           const esIngreso = movimiento.es_ingreso ?? (movimiento.tipo_movimiento_nombre?.toLowerCase().includes("ingreso") ?? false);
-                          const monto = parseFloat(movimiento.monto?.toString() || "0") || 0;
-                          const saldoDespues = parseFloat(movimiento.saldo_despues?.toString() || "0") || 0;
+                          const monto = Number.parseFloat(movimiento.monto?.toString() || "0") || 0;
+                          const saldoDespues = Number.parseFloat(movimiento.saldo_despues?.toString() || "0") || 0;
                           
                           return (
                             <TableRow key={movimiento.id_movimiento_caja}>

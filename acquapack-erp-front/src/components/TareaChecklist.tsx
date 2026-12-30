@@ -168,7 +168,7 @@ const TareaChecklist = ({ trabajadorId, trabajadorNombre, tareas, onTareasChange
             onChange={(e) => setNuevaTarea(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !loading) {
-                handleAgregarTarea();
+                void handleAgregarTarea();
               }
             }}
             className="flex-1"

@@ -1,6 +1,7 @@
 const usuariosService = require("./usuarios.service");
 const usuariosDocumentosService = require("./usuarios-documentos.service");
 const { logger } = require("../../common/logger");
+const { resolveRequestPermissions } = require("../../common/middlewares/auth");
 
 /**
  * Crea un nuevo usuario
@@ -17,7 +18,8 @@ async function crearUsuario(req, res) {
 			});
 		}
 
-		const usuarioCreado = await usuariosService.crearUsuario(datosUsuario);
+		const { es_super_admin: ejecutorEsSuperAdmin } = await resolveRequestPermissions(req);
+		const usuarioCreado = await usuariosService.crearUsuario(datosUsuario, { ejecutorEsSuperAdmin });
 
 		res.status(201).json({
 			success: true,
@@ -27,6 +29,13 @@ async function crearUsuario(req, res) {
 	} catch (error) {
 		logger.error({ err: error }, "Error en crearUsuario controller");
 		
+		if (error.statusCode) {
+			return res.status(error.statusCode).json({
+				error: error.statusCode === 403 ? "Acceso denegado" : "Error de validación",
+				message: error.message
+			});
+		}
+
 		if (error.message === "Ya existe un usuario con este documento") {
 			return res.status(409).json({
 				error: "Usuario duplicado",
@@ -87,7 +96,7 @@ async function obtenerUsuarios(req, res) {
 async function obtenerUsuarioPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const usuario = await usuariosService.obtenerUsuarioPorId(parseInt(id));
+		const usuario = await usuariosService.obtenerUsuarioPorId(Number.parseInt(id));
 		
 		res.json({
 			success: true,
@@ -125,9 +134,11 @@ async function actualizarEstadoUsuario(req, res) {
 			});
 		}
 
+		const { es_super_admin: ejecutorEsSuperAdmin } = await resolveRequestPermissions(req);
 		const usuarioActualizado = await usuariosService.actualizarEstadoUsuario(
-			parseInt(id),
-			parseInt(id_estado)
+			Number.parseInt(id),
+			Number.parseInt(id_estado),
+			{ ejecutorEsSuperAdmin }
 		);
 
 		res.json({
@@ -138,6 +149,13 @@ async function actualizarEstadoUsuario(req, res) {
 	} catch (error) {
 		logger.error({ err: error }, "Error en actualizarEstadoUsuario controller");
 		
+		if (error.statusCode) {
+			return res.status(error.statusCode).json({
+				error: error.statusCode === 403 ? "Acceso denegado" : "Error de validación",
+				message: error.message
+			});
+		}
+
 		if (error.message === "Usuario no encontrado") {
 			return res.status(404).json({
 				error: "Usuario no encontrado",
@@ -160,9 +178,11 @@ async function actualizarUsuario(req, res) {
 		const { id } = req.params;
 		const datosUsuario = req.body;
 
+		const { es_super_admin: ejecutorEsSuperAdmin } = await resolveRequestPermissions(req);
 		const usuarioActualizado = await usuariosService.actualizarUsuario(
-			parseInt(id),
-			datosUsuario
+			Number.parseInt(id),
+			datosUsuario,
+			{ ejecutorEsSuperAdmin, idEjecutor: req.user?.id ?? null }
 		);
 
 		res.json({
@@ -173,6 +193,13 @@ async function actualizarUsuario(req, res) {
 	} catch (error) {
 		logger.error({ err: error }, "Error en actualizarUsuario controller");
 		
+		if (error.statusCode) {
+			return res.status(error.statusCode).json({
+				error: error.statusCode === 403 ? "Acceso denegado" : "Error de validación",
+				message: error.message
+			});
+		}
+
 		if (error.message === "Usuario no encontrado" || error.message === "Ya existe otro usuario con este documento") {
 			return res.status(400).json({
 				error: "Error de validación",
@@ -212,7 +239,7 @@ async function obtenerAlertasUsuarios(req, res) {
  */
 async function obtenerExpedienteUsuario(req, res) {
 	try {
-		const idUsuario = parseInt(req.params.id, 10);
+		const idUsuario = Number.parseInt(req.params.id, 10);
 		if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
 			return res.status(400).json({ error: "ID inválido", message: "El ID de usuario es inválido" });
 		}
@@ -236,7 +263,7 @@ async function obtenerExpedienteUsuario(req, res) {
  */
 async function registrarDocumentoUsuario(req, res) {
 	try {
-		const idUsuario = parseInt(req.params.id, 10);
+		const idUsuario = Number.parseInt(req.params.id, 10);
 		if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
 			return res.status(400).json({ error: "ID inválido", message: "El ID de usuario es inválido" });
 		}
@@ -274,8 +301,8 @@ async function registrarDocumentoUsuario(req, res) {
  */
 async function actualizarDocumentoUsuario(req, res) {
 	try {
-		const idUsuario = parseInt(req.params.id, 10);
-		const idDocumento = parseInt(req.params.docId, 10);
+		const idUsuario = Number.parseInt(req.params.id, 10);
+		const idDocumento = Number.parseInt(req.params.docId, 10);
 		if (!Number.isInteger(idUsuario) || idUsuario <= 0 || !Number.isInteger(idDocumento) || idDocumento <= 0) {
 			return res.status(400).json({ error: "ID inválido", message: "Los parámetros de ruta son inválidos" });
 		}
@@ -308,8 +335,8 @@ async function actualizarDocumentoUsuario(req, res) {
  */
 async function descargarArchivoDocumento(req, res) {
 	try {
-		const idUsuario = parseInt(req.params.id, 10);
-		const idDocumento = parseInt(req.params.docId, 10);
+		const idUsuario = Number.parseInt(req.params.id, 10);
+		const idDocumento = Number.parseInt(req.params.docId, 10);
 		if (!Number.isInteger(idUsuario) || idUsuario <= 0 || !Number.isInteger(idDocumento) || idDocumento <= 0) {
 			return res.status(400).json({ error: "ID inválido", message: "Los parámetros de ruta son inválidos" });
 		}
@@ -339,8 +366,8 @@ async function descargarArchivoDocumento(req, res) {
  */
 async function eliminarDocumentoUsuario(req, res) {
 	try {
-		const idUsuario = parseInt(req.params.id, 10);
-		const idDocumento = parseInt(req.params.docId, 10);
+		const idUsuario = Number.parseInt(req.params.id, 10);
+		const idDocumento = Number.parseInt(req.params.docId, 10);
 		if (!Number.isInteger(idUsuario) || idUsuario <= 0 || !Number.isInteger(idDocumento) || idDocumento <= 0) {
 			return res.status(400).json({ error: "ID inválido", message: "Los parámetros de ruta son inválidos" });
 		}

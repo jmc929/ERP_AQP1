@@ -40,9 +40,9 @@ async function calcularValorTotal(req, res) {
     let porcentajeIva = 0;
     if (idIva) {
       const iva = await comprasService.obtenerIvas();
-      const ivaSeleccionado = iva.find(i => i.id_iva === parseInt(idIva));
+      const ivaSeleccionado = iva.find(i => i.id_iva === Number.parseInt(idIva));
       if (ivaSeleccionado) {
-        porcentajeIva = parseFloat(ivaSeleccionado.valor) || 0;
+        porcentajeIva = Number.parseFloat(ivaSeleccionado.valor) || 0;
         ivaMonto = (subtotalDespuesDescuento * porcentajeIva) / 100;
         subtotal = subtotal + ivaMonto;
       }
@@ -53,9 +53,9 @@ async function calcularValorTotal(req, res) {
     let porcentajeRetencion = 0;
     if (idRetencion) {
       const retenciones = await comprasService.obtenerRetenciones();
-      const retencionSeleccionada = retenciones.find(r => r.id_retefuente === parseInt(idRetencion));
+      const retencionSeleccionada = retenciones.find(r => r.id_retefuente === Number.parseInt(idRetencion));
       if (retencionSeleccionada) {
-        porcentajeRetencion = parseFloat(retencionSeleccionada.valor) || 0;
+        porcentajeRetencion = Number.parseFloat(retencionSeleccionada.valor) || 0;
         retencionMonto = (subtotalDespuesDescuento * porcentajeRetencion) / 100;
         subtotal = subtotal - retencionMonto;
       }
@@ -124,8 +124,8 @@ async function obtenerProveedores(req, res) {
 
 async function obtenerProveedoresPaginados(req, res) {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 50;
+    const page = Number.parseInt(req.query.page) || 1;
+    const limit = Number.parseInt(req.query.limit) || 50;
     const busqueda = req.query.busqueda || "";
 
     const resultado = await comprasService.obtenerProveedoresPaginados(page, limit, busqueda);
@@ -146,8 +146,8 @@ async function obtenerProveedoresPaginados(req, res) {
 
 async function obtenerProductos(req, res) {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 50;
+    const page = Number.parseInt(req.query.page) || 1;
+    const limit = Number.parseInt(req.query.limit) || 50;
     const busqueda = req.query.busqueda || "";
     
     const resultado = await comprasService.obtenerProductos(page, limit, busqueda);
@@ -260,19 +260,19 @@ async function crearFactura(req, res) {
 
     // Calcular totales
     const total_subtotal = detalles.reduce((sum, d) => {
-      const subtotal = (parseFloat(d.cantidad) || 0) * (parseFloat(d.precio_unitario) || 0);
+      const subtotal = (Number.parseFloat(d.cantidad) || 0) * (Number.parseFloat(d.precio_unitario) || 0);
       return sum + subtotal;
     }, 0);
 
-    const total_descuento = detalles.reduce((sum, d) => sum + (parseFloat(d.descuento) || 0), 0);
-    const total_iva = detalles.reduce((sum, d) => sum + (parseFloat(d.iva_valor) || 0), 0);
-    const total_retencion = detalles.reduce((sum, d) => sum + (parseFloat(d.retefuente_valor) || 0), 0);
-    const total_factura = detalles.reduce((sum, d) => sum + (parseFloat(d.valor_total) || 0), 0);
+    const total_descuento = detalles.reduce((sum, d) => sum + (Number.parseFloat(d.descuento) || 0), 0);
+    const total_iva = detalles.reduce((sum, d) => sum + (Number.parseFloat(d.iva_valor) || 0), 0);
+    const total_retencion = detalles.reduce((sum, d) => sum + (Number.parseFloat(d.retefuente_valor) || 0), 0);
+    const total_factura = detalles.reduce((sum, d) => sum + (Number.parseFloat(d.valor_total) || 0), 0);
 
     const resultado = await comprasService.crearFactura({
-      id_usuarios: parseInt(id_usuarios),
+      id_usuarios: Number.parseInt(id_usuarios),
       fecha_creacion,
-      id_proveedor: parseInt(id_proveedor),
+      id_proveedor: Number.parseInt(id_proveedor),
       numeroFacturaLetras: numeroFacturaLetras || "",
       numeroFacturaNumeros: numeroFacturaNumeros || "",
       observaciones: observaciones || null,
@@ -283,17 +283,17 @@ async function crearFactura(req, res) {
       total_retencion,
       total_factura,
       detalles: detalles.map(d => ({
-        id_producto: parseInt(d.id_producto),
-        id_bodega: parseInt(d.id_bodega),
-        cantidad: parseFloat(d.cantidad),
-        precio_unitario: parseFloat(d.precio_unitario),
-        descuento: parseFloat(d.descuento) || 0,
-        subtotal: parseFloat(d.subtotal) || 0,
-        id_iva: d.id_iva ? parseInt(d.id_iva) : null,
-        iva_valor: parseFloat(d.iva_valor) || 0,
-        id_retefuente: d.id_retefuente ? parseInt(d.id_retefuente) : null,
-        retefuente_valor: parseFloat(d.retefuente_valor) || 0,
-        valor_total: parseFloat(d.valor_total) || 0
+        id_producto: Number.parseInt(d.id_producto),
+        id_bodega: Number.parseInt(d.id_bodega),
+        cantidad: Number.parseFloat(d.cantidad),
+        precio_unitario: Number.parseFloat(d.precio_unitario),
+        descuento: Number.parseFloat(d.descuento) || 0,
+        subtotal: Number.parseFloat(d.subtotal) || 0,
+        id_iva: d.id_iva ? Number.parseInt(d.id_iva) : null,
+        iva_valor: Number.parseFloat(d.iva_valor) || 0,
+        id_retefuente: d.id_retefuente ? Number.parseInt(d.id_retefuente) : null,
+        retefuente_valor: Number.parseFloat(d.retefuente_valor) || 0,
+        valor_total: Number.parseFloat(d.valor_total) || 0
       }))
     });
 
@@ -333,14 +333,14 @@ async function obtenerDetalleFactura(req, res) {
   try {
     const { id } = req.params;
     
-    if (!id || isNaN(parseInt(id))) {
+    if (!id || Number.isNaN(Number.parseInt(id))) {
       return res.status(400).json({
         success: false,
         message: "ID de factura inválido"
       });
     }
 
-    const detalleFactura = await comprasService.obtenerDetalleFactura(parseInt(id));
+    const detalleFactura = await comprasService.obtenerDetalleFactura(Number.parseInt(id));
     res.status(200).json({
       success: true,
       ...detalleFactura
@@ -358,7 +358,7 @@ async function obtenerDetalleFactura(req, res) {
 async function obtenerProductosXProveedor(req, res) {
   try {
     const { id_proveedor } = req.query;
-    const idProveedor = id_proveedor ? parseInt(id_proveedor) : null;
+    const idProveedor = id_proveedor ? Number.parseInt(id_proveedor) : null;
     
     const productosXProveedor = await comprasService.obtenerProductosXProveedor(idProveedor);
     res.status(200).json({

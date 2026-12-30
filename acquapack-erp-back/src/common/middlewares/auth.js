@@ -135,11 +135,8 @@ function requireAnyPermission(codigosPermisos, options = {}) {
 			});
 		}
 
-		if (isSuperAdmin(req.user)) {
-			return next();
-		}
-
 		try {
+			// Los roles se resuelven en BD (no desde el JWT) para que retirar un rol surta efecto sin esperar a que expire el token
 			const info = await resolveRequestPermissions(req);
 			if (info.es_super_admin) {
 				return next();

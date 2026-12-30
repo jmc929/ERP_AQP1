@@ -141,7 +141,7 @@ const CrearUsuarios = () => {
       }
     };
 
-    cargarCatalogos();
+    void cargarCatalogos();
   }, [toast]);
 
   const actualizarDocumentoInicial = (
@@ -174,10 +174,10 @@ const CrearUsuarios = () => {
         nombre,
         apellido,
         fecha_nacimiento: fechaNacimiento || null,
-        id_estado_civil: idEstadoCivil ? parseInt(idEstadoCivil) : null,
+        id_estado_civil: idEstadoCivil ? Number.parseInt(idEstadoCivil) : null,
 
         // Identificación
-        id_tipo_identificacion: parseInt(idTipoIdentificacion),
+        id_tipo_identificacion: Number.parseInt(idTipoIdentificacion),
         documento,
 
         // Contacto y Acceso
@@ -188,13 +188,13 @@ const CrearUsuarios = () => {
 
         // Datos del Contrato
         dia_ingreso: diaIngreso || null,
-        id_tipo_contrato: idTipoContrato ? parseInt(idTipoContrato) : null,
+        id_tipo_contrato: idTipoContrato ? Number.parseInt(idTipoContrato) : null,
 
         // Seguridad Social
-        id_eps: idEps ? parseInt(idEps) : null,
-        id_arl: idArl ? parseInt(idArl) : null,
-        id_fondo_pensiones: idFondoPensiones ? parseInt(idFondoPensiones) : null,
-        id_caja_compensacion: idCajaCompensacion ? parseInt(idCajaCompensacion) : null,
+        id_eps: idEps ? Number.parseInt(idEps) : null,
+        id_arl: idArl ? Number.parseInt(idArl) : null,
+        id_fondo_pensiones: idFondoPensiones ? Number.parseInt(idFondoPensiones) : null,
+        id_caja_compensacion: idCajaCompensacion ? Number.parseInt(idCajaCompensacion) : null,
 
         // Contacto de Emergencia
         nombre_contacto: nombreContacto || null,
@@ -204,7 +204,7 @@ const CrearUsuarios = () => {
         id_estado: 1,
 
         // Roles
-        roles: rolesSeleccionados.map((r) => parseInt(r)),
+        roles: rolesSeleccionados.map((r) => Number.parseInt(r)),
       };
 
       const response = await fetch(`${API_BASE_URL}/api/usuarios`, {

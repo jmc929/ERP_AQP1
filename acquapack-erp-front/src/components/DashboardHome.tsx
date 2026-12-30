@@ -291,6 +291,7 @@ const SelectorFiltroMaquina = ({
   ariaLabel = "Filtrar por máquina",
 }: SelectorFiltroMaquinaProps) => (
   <div
+    role="presentation"
     onClick={(e) => e.stopPropagation()}
     onPointerDown={(e) => e.stopPropagation()}
     onKeyDown={(e) => e.stopPropagation()}
@@ -414,7 +415,7 @@ const DashboardHome = () => {
     const valorGuardar = esHoyOperativo ? null : nuevaFechaISO;
     setFechaSeleccionada(valorGuardar);
     setCalendarioAbierto(false);
-    cargarKpis(valorGuardar);
+    void cargarKpis(valorGuardar);
   };
 
   const handleVolverAHoy = () => {
@@ -423,11 +424,11 @@ const DashboardHome = () => {
       setTurnoSeleccionado(String(kpis.turno_actual.id_turno));
     }
     setCalendarioAbierto(false);
-    cargarKpis(null);
+    void cargarKpis(null);
   };
 
   useEffect(() => {
-    cargarKpis();
+    void cargarKpis();
   }, [cargarKpis]);
 
   const fechaLegible = new Date().toLocaleDateString("es-CO", {

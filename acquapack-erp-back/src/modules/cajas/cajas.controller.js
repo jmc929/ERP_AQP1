@@ -20,7 +20,7 @@ async function obtenerCajas(req, res) {
 async function obtenerCajaPorId(req, res) {
 	try {
 		const { id } = req.params;
-		const caja = await cajasService.obtenerCajaPorId(parseInt(id));
+		const caja = await cajasService.obtenerCajaPorId(Number.parseInt(id));
 		res.json({
 			success: true,
 			caja: caja
@@ -45,7 +45,7 @@ async function obtenerCajaPorId(req, res) {
 async function obtenerMovimientosCaja(req, res) {
 	try {
 		const { id } = req.params;
-		const movimientos = await cajasService.obtenerMovimientosCaja(parseInt(id));
+		const movimientos = await cajasService.obtenerMovimientosCaja(Number.parseInt(id));
 		res.json({
 			success: true,
 			movimientos: movimientos
@@ -62,7 +62,7 @@ async function obtenerMovimientosCaja(req, res) {
 async function obtenerHistorialCaja(req, res) {
 	try {
 		const { id } = req.params;
-		const historial = await cajasService.obtenerHistorialCaja(parseInt(id));
+		const historial = await cajasService.obtenerHistorialCaja(Number.parseInt(id));
 		res.json({
 			success: true,
 			historial: historial
@@ -136,7 +136,7 @@ async function crearMovimientoCaja(req, res) {
 			});
 		}
 
-		if (!monto || parseFloat(monto) <= 0) {
+		if (!monto || Number.parseFloat(monto) <= 0) {
 			return res.status(400).json({
 				error: "Campo requerido faltante",
 				message: "El monto es obligatorio y debe ser mayor a cero"
@@ -151,12 +151,12 @@ async function crearMovimientoCaja(req, res) {
 		}
 
 		const movimiento = await cajasService.crearMovimientoCaja({
-			id_caja: parseInt(id_caja),
-			id_tipo_movimiento: parseInt(id_tipo_movimiento),
-			monto: parseFloat(monto),
+			id_caja: Number.parseInt(id_caja),
+			id_tipo_movimiento: Number.parseInt(id_tipo_movimiento),
+			monto: Number.parseFloat(monto),
 			descripcion: descripcion || null,
 			observaciones: observaciones || null,
-			id_usuario: parseInt(id_usuario)
+			id_usuario: Number.parseInt(id_usuario)
 		});
 
 		res.status(201).json({
