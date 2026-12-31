@@ -2,30 +2,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   CalendarOff,
+  Check,
   CheckCircle2,
   Clock,
   FileText,
   FileUp,
   Loader2,
   Lock,
+  RotateCcw,
   Send,
   UserCheck,
   X,
 } from "lucide-react";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { getStoredUser } from "@/lib/auth";
@@ -36,6 +31,8 @@ interface MotivoAusentismo {
   nombre: string;
   activo: boolean;
 }
+
+type ModalidadAusentismo = "DIAS" | "HORAS" | null;
 
 const MAX_PDF_FILES = 10;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -88,15 +85,51 @@ function formatearMinutos(totalMinutos: number): string {
   return parteTiempo || "0 min";
 }
 
+interface PasoHeaderProps {
+  numero: number;
+  titulo: string;
+  subtitulo?: string;
+  completado: boolean;
+  extra?: React.ReactNode;
+}
+
+const PasoHeader = ({ numero, titulo, subtitulo, completado, extra }: PasoHeaderProps) => (
+  <div className="flex items-start justify-between gap-2 mb-3">
+    <div className="flex items-start gap-2.5 min-w-0">
+      <div
+        className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 transition-colors ${
+          completado
+            ? "bg-emerald-600 text-white"
+            : "bg-primary text-primary-foreground"
+        }`}
+      >
+        {completado ? <Check className="h-4 w-4" /> : numero}
+      </div>
+      <div className="min-w-0">
+        <h3 className="text-sm sm:text-base font-semibold text-foreground leading-tight">
+          {titulo}
+        </h3>
+        {subtitulo && (
+          <p className="text-xs text-muted-foreground mt-0.5">{subtitulo}</p>
+        )}
+      </div>
+    </div>
+    {extra && <div className="flex-shrink-0">{extra}</div>}
+  </div>
+);
+
 const RegistrarAusentismo = () => {
   const { toast } = useToast();
   const usuario = useMemo(() => getStoredUser(), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const paso2Ref = useRef<HTMLDivElement>(null);
+  const paso3Ref = useRef<HTMLDivElement>(null);
+  const paso4Ref = useRef<HTMLDivElement>(null);
 
   const [motivos, setMotivos] = useState<MotivoAusentismo[]>([]);
   const [cargandoMotivos, setCargandoMotivos] = useState(true);
 
-  const [incluyeHoras, setIncluyeHoras] = useState(false);
+  const [modalidad, setModalidad] = useState<ModalidadAusentismo>(null);
   const [fechaDesde, setFechaDesde] = useState("");
   const [horaDesde, setHoraDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
@@ -106,40 +139,89 @@ const RegistrarAusentismo = () => {
   const [archivosPdf, setArchivosPdf] = useState<File[]>([]);
   const [enviando, setEnviando] = useState(false);
 
+  const incluyeHoras = modalidad === "HORAS";
+
   const nombreTrabajador = useMemo(() => {
     const partes = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(" ").trim();
     return partes || "Usuario en sesión";
   }, [usuario]);
 
   const diasCalculados = useMemo(
-    () => (incluyeHoras ? null : calcularDias(fechaDesde, fechaHasta)),
-    [incluyeHoras, fechaDesde, fechaHasta]
+    () => (modalidad === "DIAS" ? calcularDias(fechaDesde, fechaHasta) : null),
+    [modalidad, fechaDesde, fechaHasta]
   );
 
   const minutosCalculados = useMemo(
     () =>
-      incluyeHoras ? calcularMinutos(fechaDesde, horaDesde, fechaHasta, horaHasta) : null,
-    [incluyeHoras, fechaDesde, horaDesde, fechaHasta, horaHasta]
+      modalidad === "HORAS"
+        ? calcularMinutos(fechaDesde, horaDesde, fechaHasta, horaHasta)
+        : null,
+    [modalidad, fechaDesde, horaDesde, fechaHasta, horaHasta]
   );
 
   const rangoFechasInvalido = useMemo(() => {
     if (!fechaDesde || !fechaHasta) return false;
     if (fechaHasta < fechaDesde) return true;
-    if (incluyeHoras && horaDesde && horaHasta) {
+    if (modalidad === "HORAS" && horaDesde && horaHasta) {
       return calcularMinutos(fechaDesde, horaDesde, fechaHasta, horaHasta) === null;
     }
     return false;
-  }, [incluyeHoras, fechaDesde, horaDesde, fechaHasta, horaHasta]);
+  }, [modalidad, fechaDesde, horaDesde, fechaHasta, horaHasta]);
 
   const etiquetaDuracion = useMemo(() => {
-    if (incluyeHoras && minutosCalculados !== null) {
+    if (modalidad === "HORAS" && minutosCalculados !== null) {
       return formatearMinutos(minutosCalculados);
     }
-    if (!incluyeHoras && diasCalculados !== null) {
+    if (modalidad === "DIAS" && diasCalculados !== null) {
       return `${diasCalculados} ${diasCalculados === 1 ? "día" : "días"}`;
     }
     return null;
-  }, [incluyeHoras, minutosCalculados, diasCalculados]);
+  }, [modalidad, minutosCalculados, diasCalculados]);
+
+  // Estado de desbloqueo progresivo paso a paso (en la misma pantalla)
+  const paso1Completo = modalidad !== null;
+  const inicioPaso2Completo =
+    modalidad === "DIAS"
+      ? Boolean(fechaDesde)
+      : modalidad === "HORAS"
+        ? Boolean(fechaDesde && horaDesde)
+        : false;
+  const paso2Completo =
+    paso1Completo &&
+    !rangoFechasInvalido &&
+    (modalidad === "DIAS"
+      ? Boolean(fechaDesde && fechaHasta)
+      : Boolean(fechaDesde && horaDesde && fechaHasta && horaHasta && minutosCalculados !== null));
+  const paso3Completo = paso2Completo && Boolean(idMotivo);
+
+  const pasoActualNumero = !paso1Completo
+    ? 1
+    : !paso2Completo
+      ? 2
+      : !paso3Completo
+        ? 3
+        : 4;
+
+  // Desplazamiento suave al desbloquear cada nuevo paso (muy cómodo en celular)
+  const pasoAnteriorRef = useRef<number>(1);
+  useEffect(() => {
+    if (pasoActualNumero > pasoAnteriorRef.current) {
+      const targetRef =
+        pasoActualNumero === 2
+          ? paso2Ref
+          : pasoActualNumero === 3
+            ? paso3Ref
+            : pasoActualNumero === 4
+              ? paso4Ref
+              : null;
+      if (targetRef?.current) {
+        window.setTimeout(() => {
+          targetRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 120);
+      }
+    }
+    pasoAnteriorRef.current = pasoActualNumero;
+  }, [pasoActualNumero]);
 
   useEffect(() => {
     let mounted = true;
@@ -171,6 +253,14 @@ const RegistrarAusentismo = () => {
       mounted = false;
     };
   }, [toast]);
+
+  const handleSeleccionarModalidad = (nuevaModalidad: "DIAS" | "HORAS") => {
+    setModalidad(nuevaModalidad);
+    if (nuevaModalidad === "DIAS") {
+      setHoraDesde("");
+      setHoraHasta("");
+    }
+  };
 
   const handleSeleccionarPdfs = (event: React.ChangeEvent<HTMLInputElement>) => {
     const seleccionados = Array.from(event.target.files || []);
@@ -218,7 +308,6 @@ const RegistrarAusentismo = () => {
       setArchivosPdf((prev) => [...prev, ...validos.slice(0, disponibles)]);
     }
 
-    // Permitir volver a seleccionar el mismo archivo si se eliminó
     event.target.value = "";
   };
 
@@ -227,7 +316,7 @@ const RegistrarAusentismo = () => {
   };
 
   const limpiarFormulario = () => {
-    setIncluyeHoras(false);
+    setModalidad(null);
     setFechaDesde("");
     setHoraDesde("");
     setFechaHasta("");
@@ -240,39 +329,10 @@ const RegistrarAusentismo = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!fechaDesde || !fechaHasta) {
+    if (!paso3Completo) {
       toast({
-        title: "Fechas incompletas",
-        description: "Debes seleccionar la fecha desde y la fecha hasta.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (incluyeHoras && (!horaDesde || !horaHasta)) {
-      toast({
-        title: "Horas incompletas",
-        description: "Debes indicar tanto la hora de inicio como la hora de fin.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (rangoFechasInvalido) {
-      toast({
-        title: "Rango inválido",
-        description: incluyeHoras
-          ? "La fecha y hora de fin deben ser posteriores a la fecha y hora de inicio."
-          : "La fecha hasta no puede ser anterior a la fecha desde.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!idMotivo) {
-      toast({
-        title: "Motivo requerido",
-        description: "Selecciona el motivo del ausentismo.",
+        title: "Completa los pasos anteriores",
+        description: "Verifica el tipo de ausencia, las fechas/horas y el motivo.",
         variant: "destructive",
       });
       return;
@@ -326,158 +386,200 @@ const RegistrarAusentismo = () => {
   };
 
   return (
-    <PageContainer className="max-w-3xl mx-auto">
-      <div className="flex items-center gap-3">
-        <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
-          <CalendarOff className="h-6 w-6" />
+    <PageContainer className="max-w-2xl mx-auto pb-10">
+      {/* Encabezado */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+            <CalendarOff className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <PageTitle title="Registrar Ausentismo" />
+            <p className="text-xs sm:text-sm text-muted-foreground -mt-1">
+              Completa cada paso para desbloquear el siguiente.
+            </p>
+          </div>
         </div>
-        <div>
-          <PageTitle title="Registrar Ausentismo" />
-          <p className="text-sm text-muted-foreground -mt-1">
-            Reporta tu ausencia con las fechas, el motivo y los soportes PDF si cuentas con ellos.
+
+        {paso1Completo && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={limpiarFormulario}
+            disabled={enviando}
+            className="gap-1.5 text-xs text-muted-foreground flex-shrink-0"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reiniciar
+          </Button>
+        )}
+      </div>
+
+      {/* Barra de progreso paso a paso */}
+      <div className="flex items-center gap-2">
+        {[1, 2, 3, 4].map((num) => {
+          const completado =
+            (num === 1 && paso1Completo) ||
+            (num === 2 && paso2Completo) ||
+            (num === 3 && paso3Completo);
+          const activo = num === pasoActualNumero;
+          return (
+            <div
+              key={num}
+              className={`h-2 flex-1 rounded-full transition-all duration-300 ${
+                completado
+                  ? "bg-emerald-500"
+                  : activo
+                    ? "bg-primary"
+                    : "bg-muted"
+              }`}
+            />
+          );
+        })}
+      </div>
+
+      {/* Tarjeta fija de Trabajador (solo lectura) */}
+      <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4">
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1.5">
+            <UserCheck className="h-4 w-4" />
+            Trabajador
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border">
+            <Lock className="h-3 w-3" />
+            No modificable
+          </span>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+          <p className="text-base sm:text-lg font-semibold text-foreground break-words">
+            {nombreTrabajador}
           </p>
+          {usuario?.documento && (
+            <span className="text-xs sm:text-sm text-muted-foreground font-mono">
+              Doc: {usuario.documento}
+            </span>
+          )}
         </div>
       </div>
 
-      <Card className="border-border/80 shadow-sm overflow-hidden">
-        <CardHeader className="bg-muted/35 border-b border-border/60 pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <CardTitle className="text-lg">Formulario de Ausentismo</CardTitle>
-              <CardDescription className="mt-0.5">
-                Los campos marcados con <span className="text-destructive font-semibold">*</span> son obligatorios.
-              </CardDescription>
-            </div>
-            {etiquetaDuracion && (
-              <Badge
-                variant="secondary"
-                className="w-fit px-3 py-1.5 text-sm font-semibold bg-primary/10 text-primary border border-primary/20"
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* PASO 1: Elegir si es por días completos o por horas */}
+        <Card className="border-border/80 shadow-sm">
+          <CardContent className="p-4 sm:p-5">
+            <PasoHeader
+              numero={1}
+              titulo="¿Tu ausentismo es por días o por horas?"
+              subtitulo="Selecciona una opción para continuar."
+              completado={paso1Completo}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => handleSeleccionarModalidad("DIAS")}
+                className={`relative rounded-xl border-2 p-4 text-left transition-all flex items-start gap-3 ${
+                  modalidad === "DIAS"
+                    ? "border-primary bg-primary/5 shadow-sm"
+                    : "border-border hover:border-primary/40 hover:bg-muted/30"
+                }`}
               >
-                {incluyeHoras ? (
-                  <Clock className="h-4 w-4 mr-1.5" />
-                ) : (
-                  <CalendarDays className="h-4 w-4 mr-1.5" />
-                )}
-                {etiquetaDuracion}
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-4 sm:p-6">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Trabajador (solo lectura, tomado automáticamente de la sesión) */}
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <Label className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1.5">
-                  <UserCheck className="h-4 w-4" />
-                  Trabajador
-                </Label>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border">
-                  <Lock className="h-3 w-3" />
-                  No modificable
-                </span>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                <p className="text-base sm:text-lg font-semibold text-foreground break-words">
-                  {nombreTrabajador}
-                </p>
-                {usuario?.documento && (
-                  <span className="text-xs sm:text-sm text-muted-foreground font-mono">
-                    Doc: {usuario.documento}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Selector de modalidad: Días completos vs Con hora exacta */}
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">Tipo de duración</Label>
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-muted/60 border border-border">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIncluyeHoras(false);
-                    setHoraDesde("");
-                    setHoraHasta("");
-                  }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-all ${
-                    !incluyeHoras
-                      ? "bg-background text-primary shadow-sm border border-border/80"
-                      : "text-muted-foreground hover:text-foreground"
+                <div
+                  className={`h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    modalidad === "DIAS"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
                   }`}
                 >
-                  <CalendarDays className="h-4 w-4 flex-shrink-0" />
-                  <span>Días completos</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIncluyeHoras(true)}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-all ${
-                    incluyeHoras
-                      ? "bg-background text-primary shadow-sm border border-border/80"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Clock className="h-4 w-4 flex-shrink-0" />
-                  <span>Con hora exacta</span>
-                </button>
-              </div>
-              {incluyeHoras && (
-                <p className="text-xs text-muted-foreground">
-                  Ideal para permisos por horas, turno nocturno o ausencias que inician o terminan a
-                  una hora específica.
-                </p>
-              )}
-            </div>
-
-            {/* Rango de fechas (y horas cuando aplica) */}
-            {!incluyeHoras ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="fecha-desde" className="text-sm font-medium">
-                    Fecha desde <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="fecha-desde"
-                    type="date"
-                    value={fechaDesde}
-                    onChange={(e) => {
-                      const nuevaDesde = e.target.value;
-                      setFechaDesde(nuevaDesde);
-                      if (nuevaDesde && (!fechaHasta || fechaHasta < nuevaDesde)) {
-                        setFechaHasta(nuevaDesde);
-                      }
-                    }}
-                    required
-                    className="h-11 text-base"
-                  />
+                  <CalendarDays className="h-5 w-5" />
                 </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="fecha-hasta" className="text-sm font-medium">
-                    Fecha hasta <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="fecha-hasta"
-                    type="date"
-                    min={fechaDesde || undefined}
-                    value={fechaHasta}
-                    onChange={(e) => setFechaHasta(e.target.value)}
-                    required
-                    className={`h-11 text-base ${
-                      rangoFechasInvalido ? "border-destructive focus-visible:ring-destructive" : ""
-                    }`}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="rounded-xl border border-border bg-muted/25 p-3.5 space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Inicio (Desde)
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-sm sm:text-base text-foreground">
+                    Por días completos
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Incapacidades o ausencias de 1 o varios días completos.
+                  </p>
+                </div>
+                {modalidad === "DIAS" && (
+                  <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSeleccionarModalidad("HORAS")}
+                className={`relative rounded-xl border-2 p-4 text-left transition-all flex items-start gap-3 ${
+                  modalidad === "HORAS"
+                    ? "border-primary bg-primary/5 shadow-sm"
+                    : "border-border hover:border-primary/40 hover:bg-muted/30"
+                }`}
+              >
+                <div
+                  className={`h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    modalidad === "HORAS"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <Clock className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-sm sm:text-base text-foreground">
+                    Por horas (hora exacta)
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Permisos por horas, citas médicas, turno nocturno o días + horas.
+                  </p>
+                </div>
+                {modalidad === "HORAS" && (
+                  <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0" />
+                )}
+              </button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* PASO 2: Fechas (y horas si aplica) — se desbloquea al elegir Paso 1 */}
+        {paso1Completo && (
+          <div
+            ref={paso2Ref}
+            className="animate-in fade-in slide-in-from-top-3 duration-300"
+          >
+            <Card className="border-border/80 shadow-sm">
+              <CardContent className="p-4 sm:p-5 space-y-4">
+                <PasoHeader
+                  numero={2}
+                  titulo={
+                    modalidad === "HORAS"
+                      ? "Indica el inicio y el fin con hora exacta"
+                      : "Selecciona las fechas del ausentismo"
+                  }
+                  subtitulo={
+                    modalidad === "HORAS"
+                      ? "Primero pon cuándo inicia y luego se habilita cuándo termina."
+                      : "Primero elige la fecha desde y luego se habilita la fecha hasta."
+                  }
+                  completado={paso2Completo}
+                  extra={
+                    etiquetaDuracion ? (
+                      <Badge
+                        variant="secondary"
+                        className="px-2.5 py-1 text-xs sm:text-sm font-semibold bg-primary/10 text-primary border border-primary/20"
+                      >
+                        {modalidad === "HORAS" ? (
+                          <Clock className="h-3.5 w-3.5 mr-1" />
+                        ) : (
+                          <CalendarDays className="h-3.5 w-3.5 mr-1" />
+                        )}
+                        {etiquetaDuracion}
+                      </Badge>
+                    ) : undefined
+                  }
+                />
+
+                {modalidad === "DIAS" ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <Label htmlFor="fecha-desde" className="text-sm font-medium">
                         Fecha desde <span className="text-destructive">*</span>
@@ -489,7 +591,9 @@ const RegistrarAusentismo = () => {
                         onChange={(e) => {
                           const nuevaDesde = e.target.value;
                           setFechaDesde(nuevaDesde);
-                          if (nuevaDesde && (!fechaHasta || fechaHasta < nuevaDesde)) {
+                          if (!nuevaDesde) {
+                            setFechaHasta("");
+                          } else if (fechaHasta && fechaHasta < nuevaDesde) {
                             setFechaHasta(nuevaDesde);
                           }
                         }}
@@ -497,252 +601,340 @@ const RegistrarAusentismo = () => {
                         className="h-11 text-base"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="hora-desde" className="text-sm font-medium">
-                        Hora desde <span className="text-destructive">*</span>
-                      </Label>
-                      <Input
-                        id="hora-desde"
-                        type="time"
-                        value={horaDesde}
-                        onChange={(e) => setHoraDesde(e.target.value)}
-                        required
-                        className="h-11 text-base"
-                      />
-                    </div>
+
+                    {inicioPaso2Completo && (
+                      <div className="space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-200">
+                        <Label htmlFor="fecha-hasta" className="text-sm font-medium">
+                          Fecha hasta <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="fecha-hasta"
+                          type="date"
+                          min={fechaDesde || undefined}
+                          value={fechaHasta}
+                          onChange={(e) => setFechaHasta(e.target.value)}
+                          required
+                          className={`h-11 text-base ${
+                            rangoFechasInvalido
+                              ? "border-destructive focus-visible:ring-destructive"
+                              : ""
+                          }`}
+                        />
+                      </div>
+                    )}
                   </div>
-                </div>
-
-                <div className="rounded-xl border border-border bg-muted/25 p-3.5 space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Fin (Hasta)
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="fecha-hasta" className="text-sm font-medium">
-                        Fecha hasta <span className="text-destructive">*</span>
-                      </Label>
-                      <Input
-                        id="fecha-hasta"
-                        type="date"
-                        min={fechaDesde || undefined}
-                        value={fechaHasta}
-                        onChange={(e) => setFechaHasta(e.target.value)}
-                        required
-                        className={`h-11 text-base ${
-                          rangoFechasInvalido
-                            ? "border-destructive focus-visible:ring-destructive"
-                            : ""
-                        }`}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="hora-hasta" className="text-sm font-medium">
-                        Hora hasta <span className="text-destructive">*</span>
-                      </Label>
-                      <Input
-                        id="hora-hasta"
-                        type="time"
-                        value={horaHasta}
-                        onChange={(e) => setHoraHasta(e.target.value)}
-                        required
-                        className={`h-11 text-base ${
-                          rangoFechasInvalido
-                            ? "border-destructive focus-visible:ring-destructive"
-                            : ""
-                        }`}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {rangoFechasInvalido && (
-              <p className="text-xs text-destructive font-medium -mt-2">
-                {incluyeHoras
-                  ? "La fecha y hora de fin deben ser posteriores a la fecha y hora de inicio."
-                  : "La fecha hasta debe ser igual o posterior a la fecha desde."}
-              </p>
-            )}
-
-            {/* Motivo */}
-            <div className="space-y-2">
-              <Label htmlFor="motivo-ausentismo" className="text-sm font-medium">
-                Motivo del ausentismo <span className="text-destructive">*</span>
-              </Label>
-              <Select
-                value={idMotivo}
-                onValueChange={setIdMotivo}
-                disabled={cargandoMotivos || motivos.length === 0}
-              >
-                <SelectTrigger id="motivo-ausentismo" className="h-11 text-base">
-                  <SelectValue
-                    placeholder={
-                      cargandoMotivos
-                        ? "Cargando motivos..."
-                        : motivos.length === 0
-                          ? "No hay motivos activos disponibles"
-                          : "Selecciona un motivo"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {motivos.map((motivo) => (
-                    <SelectItem
-                      key={motivo.id_motivo_ausentismo}
-                      value={String(motivo.id_motivo_ausentismo)}
-                      className="py-2.5 text-base"
-                    >
-                      {motivo.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Observaciones (opcional) */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="observaciones-ausentismo" className="text-sm font-medium">
-                  Observaciones{" "}
-                  <span className="text-xs font-normal text-muted-foreground">(Opcional)</span>
-                </Label>
-                <span className="text-xs text-muted-foreground">
-                  {observaciones.length}/2000
-                </span>
-              </div>
-              <Textarea
-                id="observaciones-ausentismo"
-                value={observaciones}
-                onChange={(e) => setObservaciones(e.target.value.slice(0, 2000))}
-                placeholder="Agrega detalles adicionales si lo consideras necesario (ej. número de incapacidad, horario del permiso, etc.)"
-                rows={3}
-                className="text-base resize-y min-h-[96px]"
-              />
-            </div>
-
-            {/* Soportes PDF (opcionales, múltiples) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between flex-wrap gap-1">
-                <Label className="text-sm font-medium">
-                  Soportes en PDF{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    (Opcional · Puedes subir varios archivos PDF)
-                  </span>
-                </Label>
-                <span className="text-xs text-muted-foreground">
-                  {archivosPdf.length}/{MAX_PDF_FILES} archivos
-                </span>
-              </div>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/pdf,.pdf"
-                multiple
-                onChange={handleSeleccionarPdfs}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={enviando || archivosPdf.length >= MAX_PDF_FILES}
-                className="w-full rounded-xl border-2 border-dashed border-border hover:border-primary/60 hover:bg-primary/5 transition-colors p-5 text-center flex flex-col items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="h-11 w-11 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                  <FileUp className="h-5 w-5" />
-                </div>
-                <div className="space-y-0.5">
-                  <p className="text-sm sm:text-base font-medium text-foreground">
-                    {archivosPdf.length > 0
-                      ? "Toca aquí para agregar más archivos PDF"
-                      : "Toca aquí para seleccionar uno o varios PDF"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Solo formato .PDF · Máximo 10 MB por archivo
-                  </p>
-                </div>
-              </button>
-
-              {archivosPdf.length > 0 && (
-                <ul className="space-y-2 pt-1">
-                  {archivosPdf.map((file, index) => (
-                    <li
-                      key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-9 w-9 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0">
-                          <FileText className="h-4 w-4" />
+                ) : (
+                  <div className="space-y-3">
+                    {/* Sub-bloque Inicio */}
+                    <div className="rounded-xl border border-border bg-muted/25 p-3.5 space-y-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Inicio (Desde)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="fecha-desde" className="text-sm font-medium">
+                            Fecha desde <span className="text-destructive">*</span>
+                          </Label>
+                          <Input
+                            id="fecha-desde"
+                            type="date"
+                            value={fechaDesde}
+                            onChange={(e) => {
+                              const nuevaDesde = e.target.value;
+                              setFechaDesde(nuevaDesde);
+                              if (!nuevaDesde) {
+                                setFechaHasta("");
+                              } else if (!fechaHasta || fechaHasta < nuevaDesde) {
+                                setFechaHasta(nuevaDesde);
+                              }
+                            }}
+                            required
+                            className="h-11 text-base"
+                          />
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground truncate">
-                            {file.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            PDF · {formatearTamano(file.size)}
-                          </p>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="hora-desde" className="text-sm font-medium">
+                            Hora desde <span className="text-destructive">*</span>
+                          </Label>
+                          <Input
+                            id="hora-desde"
+                            type="time"
+                            value={horaDesde}
+                            onChange={(e) => setHoraDesde(e.target.value)}
+                            disabled={!fechaDesde}
+                            required
+                            className="h-11 text-base"
+                          />
                         </div>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => quitarPdf(index)}
-                        disabled={enviando}
-                        aria-label={`Quitar ${file.name}`}
-                        className="h-9 w-9 flex-shrink-0 text-muted-foreground hover:text-destructive"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+                    </div>
 
-            {/* Acciones */}
-            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 border-t border-border/60">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={limpiarFormulario}
-                disabled={enviando}
-                className="w-full sm:w-auto h-11"
-              >
-                Limpiar
-              </Button>
-              <Button
-                type="submit"
-                disabled={enviando || rangoFechasInvalido || cargandoMotivos}
-                className="w-full sm:w-auto sm:min-w-[220px] h-11 text-base font-semibold gap-2"
-              >
-                {enviando ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Guardando...
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4" />
-                    Registrar Ausentismo
-                  </>
+                    {/* Sub-bloque Fin — se desbloquea al completar Fecha y Hora desde */}
+                    {inicioPaso2Completo && (
+                      <div className="rounded-xl border border-border bg-muted/25 p-3.5 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Fin (Hasta)
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="fecha-hasta" className="text-sm font-medium">
+                              Fecha hasta <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              id="fecha-hasta"
+                              type="date"
+                              min={fechaDesde || undefined}
+                              value={fechaHasta}
+                              onChange={(e) => setFechaHasta(e.target.value)}
+                              required
+                              className={`h-11 text-base ${
+                                rangoFechasInvalido
+                                  ? "border-destructive focus-visible:ring-destructive"
+                                  : ""
+                              }`}
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="hora-hasta" className="text-sm font-medium">
+                              Hora hasta <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              id="hora-hasta"
+                              type="time"
+                              value={horaHasta}
+                              onChange={(e) => setHoraHasta(e.target.value)}
+                              required
+                              className={`h-11 text-base ${
+                                rangoFechasInvalido
+                                  ? "border-destructive focus-visible:ring-destructive"
+                                  : ""
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
 
-      <div className="flex items-start gap-2.5 text-xs text-muted-foreground px-1">
-        <CheckCircle2 className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
-        <p>
-          Tu registro queda asociado automáticamente a tu cuenta y será revisado por el equipo de
-          Gestión Humana y SST.
-        </p>
-      </div>
+                {rangoFechasInvalido && (
+                  <p className="text-xs text-destructive font-medium">
+                    {modalidad === "HORAS"
+                      ? "La fecha y hora de fin deben ser posteriores a la fecha y hora de inicio."
+                      : "La fecha hasta debe ser igual o posterior a la fecha desde."}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* PASO 3: Motivo del ausentismo — se desbloquea al completar Paso 2 */}
+        {paso2Completo && (
+          <div
+            ref={paso3Ref}
+            className="animate-in fade-in slide-in-from-top-3 duration-300"
+          >
+            <Card className="border-border/80 shadow-sm">
+              <CardContent className="p-4 sm:p-5">
+                <PasoHeader
+                  numero={3}
+                  titulo="Selecciona el motivo del ausentismo"
+                  subtitulo="Toca la opción que corresponda a tu ausencia."
+                  completado={paso3Completo}
+                />
+
+                {cargandoMotivos ? (
+                  <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Cargando motivos...
+                  </div>
+                ) : motivos.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">
+                    No hay motivos activos configurados. Contacta a Gestión Humana.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {motivos.map((motivo) => {
+                      const seleccionado = idMotivo === String(motivo.id_motivo_ausentismo);
+                      return (
+                        <button
+                          key={motivo.id_motivo_ausentismo}
+                          type="button"
+                          onClick={() => setIdMotivo(String(motivo.id_motivo_ausentismo))}
+                          className={`rounded-xl border-2 px-4 py-3.5 text-left transition-all flex items-center justify-between gap-2 ${
+                            seleccionado
+                              ? "border-primary bg-primary/5 text-primary shadow-sm font-semibold"
+                              : "border-border hover:border-primary/40 hover:bg-muted/30 text-foreground font-medium"
+                          }`}
+                        >
+                          <span className="text-sm sm:text-base break-words">
+                            {motivo.nombre}
+                          </span>
+                          {seleccionado && (
+                            <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* PASO 4: Observaciones, Soportes PDF (opcionales) y Enviar — se desbloquea al completar Paso 3 */}
+        {paso3Completo && (
+          <div
+            ref={paso4Ref}
+            className="animate-in fade-in slide-in-from-top-3 duration-300"
+          >
+            <Card className="border-border/80 shadow-sm">
+              <CardContent className="p-4 sm:p-5 space-y-5">
+                <PasoHeader
+                  numero={4}
+                  titulo="Observaciones y soportes PDF"
+                  subtitulo="Ambos campos son opcionales. Cuando estés listo, envía tu reporte."
+                  completado={false}
+                />
+
+                {/* Observaciones */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="observaciones-ausentismo" className="text-sm font-medium">
+                      Observaciones{" "}
+                      <span className="text-xs font-normal text-muted-foreground">(Opcional)</span>
+                    </Label>
+                    <span className="text-xs text-muted-foreground">
+                      {observaciones.length}/2000
+                    </span>
+                  </div>
+                  <Textarea
+                    id="observaciones-ausentismo"
+                    value={observaciones}
+                    onChange={(e) => setObservaciones(e.target.value.slice(0, 2000))}
+                    placeholder="Agrega detalles adicionales si lo consideras necesario..."
+                    rows={3}
+                    className="text-base resize-y min-h-[92px]"
+                  />
+                </div>
+
+                {/* Soportes PDF múltiples */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-1">
+                    <Label className="text-sm font-medium">
+                      Soportes en PDF{" "}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        (Opcional · Puedes subir varios)
+                      </span>
+                    </Label>
+                    <span className="text-xs text-muted-foreground">
+                      {archivosPdf.length}/{MAX_PDF_FILES} archivos
+                    </span>
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    multiple
+                    onChange={handleSeleccionarPdfs}
+                    className="hidden"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={enviando || archivosPdf.length >= MAX_PDF_FILES}
+                    className="w-full rounded-xl border-2 border-dashed border-border hover:border-primary/60 hover:bg-primary/5 transition-colors p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                      <FileUp className="h-5 w-5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-sm sm:text-base font-medium text-foreground">
+                        {archivosPdf.length > 0
+                          ? "Toca aquí para agregar más archivos PDF"
+                          : "Toca aquí para subir uno o varios PDF"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Solo formato .PDF · Máximo 10 MB por archivo
+                      </p>
+                    </div>
+                  </button>
+
+                  {archivosPdf.length > 0 && (
+                    <ul className="space-y-2 pt-1">
+                      {archivosPdf.map((file, index) => (
+                        <li
+                          key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="h-9 w-9 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0">
+                              <FileText className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-foreground truncate">
+                                {file.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                PDF · {formatearTamano(file.size)}
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => quitarPdf(index)}
+                            disabled={enviando}
+                            aria-label={`Quitar ${file.name}`}
+                            className="h-9 w-9 flex-shrink-0 text-muted-foreground hover:text-destructive"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Botón enviar */}
+                <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 border-t border-border/60">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={limpiarFormulario}
+                    disabled={enviando}
+                    className="w-full sm:w-auto h-11"
+                  >
+                    Reiniciar
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={enviando}
+                    className="w-full sm:w-auto sm:min-w-[230px] h-12 text-base font-semibold gap-2"
+                  >
+                    {enviando ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Guardando...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        Registrar Ausentismo
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </form>
     </PageContainer>
   );
 };
