@@ -26,6 +26,7 @@ import ActionButton from "@/components/ActionButton";
 import FormCard from "@/components/FormCard";
 import Pagination from "@/components/Pagination";
 import { useToast } from "@/hooks/use-toast";
+import EliminarRegistroButton from "@/components/EliminarRegistroButton";
 import { API_BASE_URL } from "@/config/api";
 import {
   Dialog,
@@ -83,6 +84,7 @@ const GestionarProveedores = () => {
   const [catalogos, setCatalogos] = useState<Catalogos | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [paginaActual, setPaginaActual] = useState(1);
+  const [recarga, setRecarga] = useState(0);
   const [paginacion, setPaginacion] = useState<{
     paginaActual: number;
     totalPaginas: number;
@@ -169,7 +171,16 @@ const GestionarProveedores = () => {
     };
 
     void cargarProveedores();
-  }, [paginaActual, busqueda, toast]);
+  }, [paginaActual, busqueda, recarga, toast]);
+
+  // Si se eliminó el último registro de la página, retrocede una; si no, recarga la actual
+  const recargarTrasEliminar = () => {
+    if (proveedores.length === 1 && paginaActual > 1) {
+      setPaginaActual(paginaActual - 1);
+    } else {
+      setRecarga((prev) => prev + 1);
+    }
+  };
 
   // Resetear a página 1 cuando cambia la búsqueda
   useEffect(() => {
@@ -755,6 +766,13 @@ const GestionarProveedores = () => {
                 >
                   <Edit className="h-4 w-4" />
                 </Button>
+                <EliminarRegistroButton
+                  endpoint={`/api/proveedores/${proveedor.id_proveedor}`}
+                  tipo="el proveedor"
+                  nombre={proveedor.razon_social || proveedor.nombre_comercial || `ID ${proveedor.id_proveedor}`}
+                  onEliminado={recargarTrasEliminar}
+                  disabled={cargandoProveedor}
+                />
               </div>
             </TableCell>
           </TableRow>

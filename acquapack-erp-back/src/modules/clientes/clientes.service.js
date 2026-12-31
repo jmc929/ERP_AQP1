@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const { crearErrorEliminacion, traducirErrorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Servicio para operaciones relacionadas con clientes
@@ -536,14 +537,14 @@ class ClientesService {
 			);
 
 			if (result.rows.length === 0) {
-				throw new Error("Cliente no encontrado");
+				throw crearErrorEliminacion("Cliente no encontrado", 404);
 			}
 
 			logger.info({ clienteId: idCliente }, "Cliente eliminado exitosamente");
 			return true;
 		} catch (error) {
 			logger.error({ err: error, idCliente }, "Error al eliminar cliente");
-			throw error;
+			throw traducirErrorEliminacion(error, "No se puede eliminar este cliente porque tiene ventas registradas.");
 		}
 	}
 }

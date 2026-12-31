@@ -1,5 +1,6 @@
 const configuracionCajasService = require("./configuracion-cajas.service");
 const { logger } = require("../../common/logger");
+const { crearControladorEliminacion } = require("../../common/eliminacion");
 
 // ========== TIPO MOVIMIENTO ==========
 
@@ -315,7 +316,16 @@ async function obtenerEstados(req, res) {
 	}
 }
 
+/**
+ * Elimina definitivamente el registro (solo Super Administrador, ver src/routes/index.js)
+ */
+const eliminarCaja = crearControladorEliminacion(
+	(id) => configuracionCajasService.eliminarCaja(id),
+	"Caja eliminada exitosamente"
+);
+
 module.exports = {
+	eliminarCaja,
 	obtenerTiposMovimiento,
 	crearTipoMovimiento,
 	actualizarTipoMovimiento,

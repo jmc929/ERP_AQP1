@@ -6,11 +6,12 @@ const {
 	crearBodega,
 	actualizarBodega,
 	cambiarEstadoBodega,
+	eliminarBodega,
 	obtenerProductosPorBodega,
 	realizarTraslado,
 	obtenerMovimientosKardex,
 } = require("./bodegas.controller");
-const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+const { requirePermission, requireAnyPermission, requireSuperAdmin } = require("../../common/middlewares/auth");
 
 const PERMISOS_LECTURA_BODEGAS = [
 	"inventario.bodegas.ver_inventario",
@@ -71,5 +72,6 @@ bodegasRoutes.put(
 	requirePermission("inventario.bodegas.gestionar"),
 	actualizarBodega
 );
+bodegasRoutes.delete("/:id", requireSuperAdmin, eliminarBodega);
 
 module.exports = { bodegasRoutes };

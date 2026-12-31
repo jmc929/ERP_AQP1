@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Plus, Trash2, ChevronLeft, ChevronRight, Pencil, Check, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { API_BASE_URL } from "@/config/api";
 import { usePermisos } from "@/hooks/use-permisos";
 
@@ -443,15 +444,17 @@ const TareaKanban = ({
                               >
                                 <Pencil className="h-3 w-3" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleEliminarTarea(tarea.id)}
-                                className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                disabled={loading}
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
+                              <SoloSuperAdmin>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEliminarTarea(tarea.id)}
+                                  className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  disabled={loading}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </SoloSuperAdmin>
                             </div>
                             <Button
                               variant="outline"
@@ -571,15 +574,17 @@ const TareaKanban = ({
                               >
                                 <Pencil className="h-3 w-3" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleEliminarTarea(tarea.id)}
-                                className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                disabled={loading}
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
+                              <SoloSuperAdmin>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEliminarTarea(tarea.id)}
+                                  className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  disabled={loading}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </SoloSuperAdmin>
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -699,15 +704,17 @@ const TareaKanban = ({
                               >
                                 <Pencil className="h-3 w-3" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleEliminarTarea(tarea.id)}
-                                className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                disabled={loading}
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
+                              <SoloSuperAdmin>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEliminarTarea(tarea.id)}
+                                  className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  disabled={loading}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </SoloSuperAdmin>
                             </div>
                           </div>
                         )}

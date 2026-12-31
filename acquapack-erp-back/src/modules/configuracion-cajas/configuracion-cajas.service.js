@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const { crearErrorEliminacion, traducirErrorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Servicio para operaciones de configuración de cajas
@@ -358,6 +359,33 @@ class ConfiguracionCajasService {
 		} catch (error) {
 			logger.error({ err: error }, "Error al obtener estados");
 			throw error;
+		}
+	}
+
+	/**
+	 * Elimina definitivamente una caja sin movimientos registrados
+	 * @param {number} id - ID de la caja
+	 * @returns {Promise<boolean>} true si se eliminó correctamente
+	 */
+	async eliminarCaja(id) {
+		try {
+			const result = await pool.query(
+				"DELETE FROM public.cajas WHERE id_caja = $1 RETURNING id_caja",
+				[id]
+			);
+
+			if (result.rows.length === 0) {
+				throw crearErrorEliminacion("Caja no encontrada", 404);
+			}
+
+			logger.info({ cajaId: id }, "Caja eliminada exitosamente");
+			return true;
+		} catch (error) {
+			logger.error({ err: error, id }, "Error al eliminar caja");
+			throw traducirErrorEliminacion(
+				error,
+				"No se puede eliminar esta caja porque tiene movimientos registrados. Puede archivarla para conservar el historial."
+			);
 		}
 	}
 }

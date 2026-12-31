@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const { crearErrorEliminacion, traducirErrorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Servicio para operaciones relacionadas con productos
@@ -536,6 +537,33 @@ class ProductosService {
 		} catch (error) {
 			logger.error({ err: error }, "Error al obtener costos por productos");
 			throw error;
+		}
+	}
+
+	/**
+	 * Elimina definitivamente un producto sin compras, ventas, inventario ni producción
+	 * @param {number} idProducto - ID del producto
+	 * @returns {Promise<boolean>} true si se eliminó correctamente
+	 */
+	async eliminarProducto(idProducto) {
+		try {
+			const result = await pool.query(
+				"DELETE FROM public.producto WHERE id_producto = $1 RETURNING id_producto",
+				[idProducto]
+			);
+
+			if (result.rows.length === 0) {
+				throw crearErrorEliminacion("Producto no encontrado", 404);
+			}
+
+			logger.info({ idProducto }, "Producto eliminado exitosamente");
+			return true;
+		} catch (error) {
+			logger.error({ err: error, idProducto }, "Error al eliminar producto");
+			throw traducirErrorEliminacion(
+				error,
+				"No se puede eliminar este producto porque tiene compras, ventas, inventario, producción u otros datos asociados. Puede archivarlo para conservar el historial."
+			);
 		}
 	}
 }

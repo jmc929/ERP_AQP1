@@ -11,6 +11,8 @@ import TableCard from "@/components/TableCard";
 import FiltersDialog from "@/components/FiltersDialog";
 import Pagination from "@/components/Pagination";
 import { useToast } from "@/hooks/use-toast";
+import { usePermisos } from "@/hooks/use-permisos";
+import EliminarRegistroButton from "@/components/EliminarRegistroButton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { API_BASE_URL } from "@/config/api";
 
@@ -47,6 +49,7 @@ interface Paginacion {
 
 const ProductosArchivados = () => {
   const { toast } = useToast();
+  const { esSuperAdmin } = usePermisos();
   const [productos, setProductos] = useState<Producto[]>([]);
   const [catalogos, setCatalogos] = useState<Catalogos | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,6 +59,7 @@ const ProductosArchivados = () => {
     id_grupos_producto?: string;
   }>({});
   const [pagina, setPagina] = useState(1);
+  const [recarga, setRecarga] = useState(0);
   const [paginacion, setPaginacion] = useState<Paginacion | null>(null);
 
   // Debounce para la búsqueda
@@ -126,7 +130,16 @@ const ProductosArchivados = () => {
     };
 
     void cargarProductos();
-  }, [busquedaDebounced, filtros, pagina, toast]);
+  }, [busquedaDebounced, filtros, pagina, recarga, toast]);
+
+  // Si se eliminó el último registro de la página, retrocede una; si no, recarga la actual
+  const recargarTrasEliminar = () => {
+    if (productos.length === 1 && pagina > 1) {
+      setPagina(pagina - 1);
+    } else {
+      setRecarga((prev) => prev + 1);
+    }
+  };
 
   // Resetear a página 1 cuando cambian los filtros o búsqueda
   useEffect(() => {
@@ -189,6 +202,7 @@ const ProductosArchivados = () => {
           "Cantidad Mínima",
           "Cantidad Máxima",
           "Estado",
+          ...(esSuperAdmin ? ["Acciones"] : []),
         ]}
         emptyMessage={
           loading
@@ -197,7 +211,7 @@ const ProductosArchivados = () => {
             ? "No se encontraron productos archivados"
             : undefined
         }
-        colSpan={10}
+        colSpan={esSuperAdmin ? 11 : 10}
       >
         {productos.map((producto) => (
           <TableRow key={producto.id_producto}>
@@ -245,6 +259,16 @@ const ProductosArchivados = () => {
                 {producto.estado_nombre || "Sin estado"}
               </span>
             </TableCell>
+            {esSuperAdmin && (
+              <TableCell>
+                <EliminarRegistroButton
+                  endpoint={`/api/productos/${producto.id_producto}`}
+                  tipo="el producto"
+                  nombre={producto.nombre || producto.codigo || `ID ${producto.id_producto}`}
+                  onEliminado={recargarTrasEliminar}
+                />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableCard>

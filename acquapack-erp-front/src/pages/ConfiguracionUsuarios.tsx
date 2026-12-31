@@ -35,6 +35,7 @@ import TableCard from "@/components/TableCard";
 import FormCard from "@/components/FormCard";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { Plus, Edit, Trash2, X, Check, Search } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 import { formatearPeriodicidad } from "@/lib/expediente-categorias";
@@ -496,14 +497,16 @@ const ConfiguracionUsuarios = () => {
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleEliminar(registro.id)}
-                    disabled={loading || editandoId !== null}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <SoloSuperAdmin>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleEliminar(registro.id)}
+                      disabled={loading || editandoId !== null}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </SoloSuperAdmin>
                 </div>
               )}
             </TableCell>
@@ -862,16 +865,18 @@ const ConfiguracionUsuarios = () => {
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDocParaEliminar(doc)}
-                    disabled={loading}
-                    title="Eliminar"
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <SoloSuperAdmin>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDocParaEliminar(doc)}
+                      disabled={loading}
+                      title="Eliminar"
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </SoloSuperAdmin>
                 </div>
               </TableCell>
             </TableRow>

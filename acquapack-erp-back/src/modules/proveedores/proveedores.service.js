@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const { crearErrorEliminacion, traducirErrorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Servicio para operaciones relacionadas con proveedores
@@ -450,14 +451,14 @@ class ProveedoresService {
 			);
 
 			if (result.rows.length === 0) {
-				throw new Error("Proveedor no encontrado");
+				throw crearErrorEliminacion("Proveedor no encontrado", 404);
 			}
 
 			logger.info({ proveedorId: idProveedor }, "Proveedor eliminado exitosamente");
 			return true;
 		} catch (error) {
 			logger.error({ err: error, idProveedor }, "Error al eliminar proveedor");
-			throw error;
+			throw traducirErrorEliminacion(error, "No se puede eliminar este proveedor porque tiene facturas, inventario o productos asociados.");
 		}
 	}
 }

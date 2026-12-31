@@ -1,5 +1,5 @@
 const conteoService = require("./conteo-inventario.service");
-const { isOperarioRestringido } = require("../../common/middlewares/auth");
+const { isOperarioRestringido, resolveRequestPermissions } = require("../../common/middlewares/auth");
 const { logger } = require("../../common/logger");
 
 function responderError(res, error, fallbackMessage) {
@@ -120,6 +120,17 @@ async function importarExcel(req, res) {
 			req.body?.reemplazar === true ||
 			req.body?.reemplazar === "true" ||
 			req.body?.reemplazar === "1";
+
+		// Reemplazar borra la lista y sus conteos: misma regla fija que cualquier eliminación
+		if (reemplazar) {
+			const { es_super_admin: esSuperAdmin } = await resolveRequestPermissions(req);
+			if (!esSuperAdmin) {
+				return res.status(403).json({
+					success: false,
+					error: "Solo un Super Administrador puede reemplazar la lista, porque borra los productos y conteos anteriores",
+				});
+			}
+		}
 
 		const { productos, duplicadosEnArchivo } =
 			await conteoService.extraerProductosDesdeArchivo(

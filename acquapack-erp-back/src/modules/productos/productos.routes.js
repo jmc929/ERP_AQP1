@@ -6,9 +6,10 @@ const {
 	obtenerProductoPorId,
 	actualizarProducto,
 	crearProducto,
+	eliminarProducto,
 	obtenerCostosPorProductos,
 } = require("./productos.controller");
-const { requirePermission, requireAnyPermission } = require("../../common/middlewares/auth");
+const { requirePermission, requireAnyPermission, requireSuperAdmin } = require("../../common/middlewares/auth");
 
 const PERMISOS_LECTURA_PRODUCTOS = [
 	"inventario.productos.catalogo",
@@ -57,5 +58,6 @@ productosRoutes.post(
 	requirePermission("inventario.productos.crear_editar"),
 	crearProducto
 );
+productosRoutes.delete("/:id", requireSuperAdmin, eliminarProducto);
 
 module.exports = { productosRoutes };

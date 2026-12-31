@@ -1,5 +1,6 @@
 const { pool } = require("../../config/db");
 const { logger } = require("../../common/logger");
+const { crearErrorEliminacion, traducirErrorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Servicio para operaciones relacionadas con bodegas
@@ -1143,6 +1144,41 @@ class BodegasService {
 				stack: error.stack 
 			}, "Error al obtener movimientos kardex");
 			throw error;
+		}
+	}
+
+	/**
+	 * Elimina definitivamente una bodega sin inventario, kardex ni traslados
+	 * @param {number} idBodega - ID de la bodega
+	 * @returns {Promise<boolean>} true si se eliminó correctamente
+	 */
+	async eliminarBodega(idBodega) {
+		const mensajeEnUso =
+			"No se puede eliminar esta bodega porque tiene inventario o movimientos registrados. Puede archivarla para conservar el historial.";
+		try {
+			// traslados no tiene llave foránea hacia bodegas, por eso se valida aquí
+			const traslados = await pool.query(
+				"SELECT id_traslado FROM public.traslados WHERE bodega_origen_id = $1 OR bodega_destino_id = $1 LIMIT 1",
+				[idBodega]
+			);
+			if (traslados.rows.length > 0) {
+				throw crearErrorEliminacion(mensajeEnUso, 409);
+			}
+
+			const result = await pool.query(
+				"DELETE FROM public.bodegas WHERE id_bodega = $1 RETURNING id_bodega",
+				[idBodega]
+			);
+
+			if (result.rows.length === 0) {
+				throw crearErrorEliminacion("Bodega no encontrada", 404);
+			}
+
+			logger.info({ idBodega }, "Bodega eliminada exitosamente");
+			return true;
+		} catch (error) {
+			logger.error({ err: error, idBodega }, "Error al eliminar bodega");
+			throw traducirErrorEliminacion(error, mensajeEnUso);
 		}
 	}
 }

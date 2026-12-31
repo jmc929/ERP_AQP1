@@ -29,6 +29,8 @@ import PageTitle from "@/components/PageTitle";
 import TableCard from "@/components/TableCard";
 import FormCard from "@/components/FormCard";
 import { useToast } from "@/hooks/use-toast";
+import EliminarRegistroButton from "@/components/EliminarRegistroButton";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { Plus, Edit, Trash2, X, Check, Archive, RotateCcw } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 
@@ -531,14 +533,16 @@ const ConfiguracionCajas = () => {
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleEliminarTipoMovimiento(tipo.id_tipo_movimiento)}
-                        disabled={loading || editandoId !== null}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <SoloSuperAdmin>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEliminarTipoMovimiento(tipo.id_tipo_movimiento)}
+                          disabled={loading || editandoId !== null}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </SoloSuperAdmin>
                     </div>
                   )}
                 </TableCell>
@@ -717,6 +721,14 @@ const ConfiguracionCajas = () => {
                           <Archive className="h-4 w-4" />
                         </Button>
                       )}
+                      <EliminarRegistroButton
+                        endpoint={`/api/configuracion-cajas/cajas/${caja.id_caja}`}
+                        tipo="la caja"
+                        nombre={caja.nombre}
+                        onEliminado={() => void cargarDatos("cajas")}
+                        disabled={loading || editandoId !== null}
+                        variant="outline"
+                      />
                     </div>
                   )}
                 </TableCell>

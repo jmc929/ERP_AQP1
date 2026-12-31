@@ -183,7 +183,7 @@ describe("Seguridad - middlewares/auth.js y errorHandler Multer", () => {
 		assert.equal(adminNext, true);
 	});
 
-	it("requireSuperAdmin bloquea con 403 a no superadmins y permite Super Administrador", () => {
+	it("requireSuperAdmin bloquea con 403 a no superadmins y permite Super Administrador", async () => {
 		// Arrange
 		const reqAdmin = createMockReq({
 			user: { id: 2, roles: [{ id_rol: 2, nombre_rol: "Administrador" }] },
@@ -196,8 +196,8 @@ describe("Seguridad - middlewares/auth.js y errorHandler Multer", () => {
 		let superNext = false;
 
 		// Act
-		requireSuperAdmin(reqAdmin, resAdmin, () => {});
-		requireSuperAdmin(reqSuper, resSuper, () => {
+		await requireSuperAdmin(reqAdmin, resAdmin, () => {});
+		await requireSuperAdmin(reqSuper, resSuper, () => {
 			superNext = true;
 		});
 

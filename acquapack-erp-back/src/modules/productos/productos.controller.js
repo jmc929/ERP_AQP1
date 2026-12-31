@@ -1,5 +1,6 @@
 const productosService = require("./productos.service");
 const { logger } = require("../../common/logger");
+const { crearControladorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Obtiene productos con paginación y filtros
@@ -214,7 +215,16 @@ async function obtenerCostosPorProductos(req, res) {
 	}
 }
 
+/**
+ * Elimina definitivamente el registro (solo Super Administrador, ver src/routes/index.js)
+ */
+const eliminarProducto = crearControladorEliminacion(
+	(id) => productosService.eliminarProducto(id),
+	"Producto eliminado exitosamente"
+);
+
 module.exports = {
+	eliminarProducto,
 	obtenerProductos,
 	obtenerCatalogos,
 	obtenerSiguienteCodigoBarras,

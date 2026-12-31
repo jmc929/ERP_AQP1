@@ -1,5 +1,6 @@
 const proveedoresService = require("./proveedores.service");
 const { logger } = require("../../common/logger");
+const { crearControladorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Obtiene todos los proveedores
@@ -164,30 +165,10 @@ async function actualizarProveedor(req, res) {
 /**
  * Elimina un proveedor
  */
-async function eliminarProveedor(req, res) {
-	try {
-		const { id } = req.params;
-		await proveedoresService.eliminarProveedor(Number.parseInt(id));
-		res.json({
-			success: true,
-			message: "Proveedor eliminado exitosamente"
-		});
-	} catch (error) {
-		logger.error({ err: error }, "Error en eliminarProveedor controller");
-		
-		if (error.message === "Proveedor no encontrado") {
-			return res.status(404).json({
-				error: "No encontrado",
-				message: error.message
-			});
-		}
-
-		res.status(500).json({
-			error: "Error interno del servidor",
-			message: error.message
-		});
-	}
-}
+const eliminarProveedor = crearControladorEliminacion(
+	(id) => proveedoresService.eliminarProveedor(id),
+	"Proveedor eliminado exitosamente"
+);
 
 /**
  * Calcula el dígito verificador (DV) de una identificación

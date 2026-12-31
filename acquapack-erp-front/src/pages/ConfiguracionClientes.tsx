@@ -18,6 +18,7 @@ import TableCard from "@/components/TableCard";
 import FormCard from "@/components/FormCard";
 import Pagination from "@/components/Pagination";
 import { useToast } from "@/hooks/use-toast";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { Plus, Edit, Trash2, X, Check } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 
@@ -472,14 +473,16 @@ const ConfiguracionClientes = () => {
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleEliminar(registro.id)}
-                    disabled={loading || editandoId !== null}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <SoloSuperAdmin>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleEliminar(registro.id)}
+                      disabled={loading || editandoId !== null}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </SoloSuperAdmin>
                 </div>
               )}
             </TableCell>

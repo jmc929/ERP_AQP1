@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/config/api";
 import { Input } from "@/components/ui/input";
@@ -473,13 +474,15 @@ const GestionarNotas = () => {
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEliminar(nota.id_notas)}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
+                            <SoloSuperAdmin>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEliminar(nota.id_notas)}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </SoloSuperAdmin>
                           </div>
                         </CardHeader>
                       )}

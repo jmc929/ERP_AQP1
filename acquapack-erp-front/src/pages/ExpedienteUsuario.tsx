@@ -19,6 +19,7 @@ import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { API_BASE_URL } from "@/config/api";
 import { getStoredUser, isSuperAdminUser } from "@/lib/auth";
 import {
@@ -790,15 +791,17 @@ const ExpedienteUsuario = () => {
                                     >
                                       <Edit className="h-4 w-4" />
                                     </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => setDocParaEliminar(doc)}
-                                      title="Eliminar registro"
-                                      className="text-destructive hover:text-destructive"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                    <SoloSuperAdmin>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setDocParaEliminar(doc)}
+                                        title="Eliminar registro"
+                                        className="text-destructive hover:text-destructive"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </SoloSuperAdmin>
                                   </div>
                                 </div>
                               ))}

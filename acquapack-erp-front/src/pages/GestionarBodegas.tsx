@@ -24,6 +24,7 @@ import ActionButton from "@/components/ActionButton";
 import FormCard from "@/components/FormCard";
 import Pagination from "@/components/Pagination";
 import { useToast } from "@/hooks/use-toast";
+import EliminarRegistroButton from "@/components/EliminarRegistroButton";
 import { API_BASE_URL } from "@/config/api";
 import {
   Dialog,
@@ -465,6 +466,19 @@ const GestionarBodegas = () => {
                 >
                   <RefreshCw className="h-4 w-4" />
                 </Button>
+                <EliminarRegistroButton
+                  endpoint={`/api/bodegas/${bodega.id_bodega}`}
+                  tipo="la bodega"
+                  nombre={bodega.nombre}
+                  onEliminado={() => {
+                    setBodegas((prev) => prev.filter((b) => b.id_bodega !== bodega.id_bodega));
+                    handleCheckbox(bodega.id_bodega, false);
+                    if (bodegaEditando?.id_bodega === bodega.id_bodega) {
+                      setMostrarFormulario(false);
+                      limpiarFormulario();
+                    }
+                  }}
+                />
               </div>
             </TableCell>
           </TableRow>

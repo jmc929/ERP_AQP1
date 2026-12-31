@@ -1,5 +1,6 @@
 const bodegasService = require("./bodegas.service");
 const { logger } = require("../../common/logger");
+const { crearControladorEliminacion } = require("../../common/eliminacion");
 
 async function obtenerBodegas(req, res) {
 	try {
@@ -307,7 +308,16 @@ async function obtenerMovimientosKardex(req, res) {
 	}
 }
 
+/**
+ * Elimina definitivamente el registro (solo Super Administrador, ver src/routes/index.js)
+ */
+const eliminarBodega = crearControladorEliminacion(
+	(id) => bodegasService.eliminarBodega(id),
+	"Bodega eliminada exitosamente"
+);
+
 module.exports = {
+	eliminarBodega,
 	obtenerBodegas,
 	obtenerBodegaPorId,
 	obtenerCatalogos,

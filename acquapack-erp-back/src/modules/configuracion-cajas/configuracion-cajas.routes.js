@@ -9,6 +9,7 @@ const {
 	actualizarCaja,
 	archivarCaja,
 	desarchivarCaja,
+	eliminarCaja,
 	obtenerEstados
 } = require("./configuracion-cajas.controller");
 
@@ -26,6 +27,7 @@ configuracionCajasRoutes.post("/cajas", crearCaja);
 configuracionCajasRoutes.put("/cajas/:id", actualizarCaja);
 configuracionCajasRoutes.patch("/cajas/:id/archivar", archivarCaja);
 configuracionCajasRoutes.patch("/cajas/:id/desarchivar", desarchivarCaja);
+configuracionCajasRoutes.delete("/cajas/:id", eliminarCaja);
 
 // Rutas para Estados
 configuracionCajasRoutes.get("/estados", obtenerEstados);

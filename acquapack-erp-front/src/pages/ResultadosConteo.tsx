@@ -49,6 +49,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { usePermisos } from "@/hooks/use-permisos";
 import { API_BASE_URL } from "@/config/api";
 
 interface ProductoResumen {
@@ -132,6 +133,7 @@ const formatearFechaHora = (fechaIso: string) => {
 
 const ResultadosConteo = () => {
   const { toast } = useToast();
+  const { esSuperAdmin } = usePermisos();
   const [cargando, setCargando] = useState(true);
   const [productos, setProductos] = useState<ProductoResumen[]>([]);
   const [porUsuario, setPorUsuario] = useState<UsuarioResumen[]>([]);
@@ -1062,7 +1064,7 @@ const ResultadosConteo = () => {
       </Tabs>
 
       {/* Zona de reinicio */}
-      {totales.total_productos > 0 && (
+      {esSuperAdmin && totales.total_productos > 0 && (
         <Card className="border-destructive/30">
           <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -1133,16 +1135,18 @@ const ResultadosConteo = () => {
               />
             </div>
 
-            <div className="flex items-start space-x-2 pt-1">
-              <Checkbox
-                id="reemplazar-lista"
-                checked={reemplazarLista}
-                onCheckedChange={(checked) => setReemplazarLista(Boolean(checked))}
-              />
-              <Label htmlFor="reemplazar-lista" className="text-sm leading-snug font-normal cursor-pointer">
-                Reemplazar lista anterior (borra los productos y conteos previos antes de cargar)
-              </Label>
-            </div>
+            {esSuperAdmin && (
+              <div className="flex items-start space-x-2 pt-1">
+                <Checkbox
+                  id="reemplazar-lista"
+                  checked={reemplazarLista}
+                  onCheckedChange={(checked) => setReemplazarLista(Boolean(checked))}
+                />
+                <Label htmlFor="reemplazar-lista" className="text-sm leading-snug font-normal cursor-pointer">
+                  Reemplazar lista anterior (borra los productos y conteos previos antes de cargar)
+                </Label>
+              </div>
+            )}
           </div>
 
           <DialogFooter>

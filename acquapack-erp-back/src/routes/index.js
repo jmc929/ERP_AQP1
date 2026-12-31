@@ -25,7 +25,11 @@ const { conteoInventarioRouter } = require("../modules/conteo-inventario");
 const { dashboardRouter } = require("../modules/dashboard");
 const { nivelesAccesoRouter } = require("../modules/niveles-acceso");
 const { logger } = require("../common/logger");
-const { requireAuth, requirePermission } = require("../common/middlewares/auth");
+const {
+	requireAuth,
+	requirePermission,
+	soloSuperAdminElimina,
+} = require("../common/middlewares/auth");
 
 const routes = express.Router();
 
@@ -36,61 +40,65 @@ routes.use("/auth", authRouter);
 // Módulo de Niveles de Acceso (incluye /mis-permisos para todo autenticado y gestión protegida)
 routes.use("/niveles-acceso", requireAuth, nivelesAccesoRouter);
 
+// Sesión válida + eliminación reservada a Super Administrador en todos los módulos de negocio.
+// /niveles-acceso queda fuera porque su único DELETE retira un rol a un usuario, no elimina registros.
+const sesionProtegida = [requireAuth, soloSuperAdminElimina];
+
 // Módulos con RBAC granular por endpoint dentro de su router
-routes.use("/produccion", requireAuth, produccionRouter);
-routes.use("/configuracion-produccion", requireAuth, configuracionProduccionRouter);
-routes.use("/conteo-inventario", requireAuth, conteoInventarioRouter);
-routes.use("/compras", requireAuth, comprasRouter);
-routes.use("/usuarios", requireAuth, usuariosRouter);
-routes.use("/productos", requireAuth, productosRouter);
-routes.use("/configuracion-productos", requireAuth, configuracionProductosRouter);
-routes.use("/configuracion-usuarios", requireAuth, configuracionUsuariosRoutes);
-routes.use("/configuracion-nomina", requireAuth, configuracionNominaRouter);
-routes.use("/nomina", requireAuth, nominaRouter);
-routes.use("/tareas", requireAuth, tareasRoutes);
-routes.use("/bodegas", requireAuth, bodegasRoutes);
-routes.use("/ventas", requireAuth, ventasRouter);
-routes.use("/notas", requireAuth, notasRoutes);
-routes.use("/cajas", requireAuth, cajasRouter);
+routes.use("/produccion", sesionProtegida, produccionRouter);
+routes.use("/configuracion-produccion", sesionProtegida, configuracionProduccionRouter);
+routes.use("/conteo-inventario", sesionProtegida, conteoInventarioRouter);
+routes.use("/compras", sesionProtegida, comprasRouter);
+routes.use("/usuarios", sesionProtegida, usuariosRouter);
+routes.use("/productos", sesionProtegida, productosRouter);
+routes.use("/configuracion-productos", sesionProtegida, configuracionProductosRouter);
+routes.use("/configuracion-usuarios", sesionProtegida, configuracionUsuariosRoutes);
+routes.use("/configuracion-nomina", sesionProtegida, configuracionNominaRouter);
+routes.use("/nomina", sesionProtegida, nominaRouter);
+routes.use("/tareas", sesionProtegida, tareasRoutes);
+routes.use("/bodegas", sesionProtegida, bodegasRoutes);
+routes.use("/ventas", sesionProtegida, ventasRouter);
+routes.use("/notas", sesionProtegida, notasRoutes);
+routes.use("/cajas", sesionProtegida, cajasRouter);
 
 // Módulos con permiso único de pantalla/submódulo
 routes.use(
 	"/configuracion-proveedores",
-	requireAuth,
+	sesionProtegida,
 	requirePermission("compras.configuracion_proveedores"),
 	configuracionProveedoresRoutes
 );
 routes.use(
 	"/configuracion-clientes",
-	requireAuth,
+	sesionProtegida,
 	requirePermission("ventas.configuracion_clientes"),
 	configuracionClientesRoutes
 );
 routes.use(
 	"/proveedores",
-	requireAuth,
+	sesionProtegida,
 	requirePermission("compras.gestionar_proveedores"),
 	proveedoresRoutes
 );
 routes.use(
 	"/clientes",
-	requireAuth,
+	sesionProtegida,
 	requirePermission("ventas.gestionar_clientes"),
 	clientesRoutes
 );
 routes.use(
 	"/inventario",
-	requireAuth,
+	sesionProtegida,
 	requirePermission("inventario.bodegas.ajustes"),
 	inventarioRouter
 );
 routes.use(
 	"/configuracion-cajas",
-	requireAuth,
+	sesionProtegida,
 	requirePermission("cajas.configuracion"),
 	configuracionCajasRouter
 );
-routes.use("/dashboard", requireAuth, requirePermission("inicio"), dashboardRouter);
+routes.use("/dashboard", sesionProtegida, requirePermission("inicio"), dashboardRouter);
 
 logger.info(
 	"Rutas cargadas con RBAC dinámico (Niveles de Acceso): /health, /auth, /niveles-acceso, /produccion, /configuracion-produccion, /conteo-inventario, /compras, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /dashboard"

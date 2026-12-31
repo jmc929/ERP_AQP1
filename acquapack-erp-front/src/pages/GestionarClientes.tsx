@@ -26,6 +26,7 @@ import ActionButton from "@/components/ActionButton";
 import FormCard from "@/components/FormCard";
 import Pagination from "@/components/Pagination";
 import { useToast } from "@/hooks/use-toast";
+import EliminarRegistroButton from "@/components/EliminarRegistroButton";
 import { API_BASE_URL } from "@/config/api";
 import {
   Dialog,
@@ -96,6 +97,7 @@ const GestionarClientes = () => {
   const [catalogos, setCatalogos] = useState<Catalogos | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [paginaActual, setPaginaActual] = useState(1);
+  const [recarga, setRecarga] = useState(0);
   const [paginacion, setPaginacion] = useState<{
     paginaActual: number;
     totalPaginas: number;
@@ -192,7 +194,16 @@ const GestionarClientes = () => {
     };
 
     void cargarClientes();
-  }, [paginaActual, busqueda, toast]);
+  }, [paginaActual, busqueda, recarga, toast]);
+
+  // Si se eliminó el último registro de la página, retrocede una; si no, recarga la actual
+  const recargarTrasEliminar = () => {
+    if (clientes.length === 1 && paginaActual > 1) {
+      setPaginaActual(paginaActual - 1);
+    } else {
+      setRecarga((prev) => prev + 1);
+    }
+  };
 
   // Resetear a página 1 cuando cambia la búsqueda
   useEffect(() => {
@@ -963,6 +974,13 @@ const GestionarClientes = () => {
                 >
                   <Edit className="h-4 w-4" />
                 </Button>
+                <EliminarRegistroButton
+                  endpoint={`/api/clientes/${cliente.id_cliente}`}
+                  tipo="el cliente"
+                  nombre={cliente.razon_social || cliente.nombre_comercial || `ID ${cliente.id_cliente}`}
+                  onEliminado={recargarTrasEliminar}
+                  disabled={cargandoCliente}
+                />
               </div>
             </TableCell>
           </TableRow>

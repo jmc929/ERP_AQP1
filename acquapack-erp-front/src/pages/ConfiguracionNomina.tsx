@@ -22,6 +22,7 @@ import PageTitle from "@/components/PageTitle";
 import TableCard from "@/components/TableCard";
 import FormCard from "@/components/FormCard";
 import { useToast } from "@/hooks/use-toast";
+import SoloSuperAdmin from "@/components/SoloSuperAdmin";
 import { Plus, Edit, Trash2, X, Check } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 
@@ -631,14 +632,16 @@ const ConfiguracionNomina = () => {
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEliminarTipoHora(tipoHora.id_tipo_hora)}
-                      disabled={loading || editandoId !== null}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <SoloSuperAdmin>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEliminarTipoHora(tipoHora.id_tipo_hora)}
+                        disabled={loading || editandoId !== null}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </SoloSuperAdmin>
                   </div>
                 </TableCell>
               </TableRow>
@@ -718,14 +721,16 @@ const ConfiguracionNomina = () => {
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEliminarTipoDeduccion(tipoDeduccion.id_tipo_deduccion)}
-                      disabled={loading || editandoId !== null}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <SoloSuperAdmin>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEliminarTipoDeduccion(tipoDeduccion.id_tipo_deduccion)}
+                        disabled={loading || editandoId !== null}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </SoloSuperAdmin>
                   </div>
                 </TableCell>
               </TableRow>
@@ -816,14 +821,16 @@ const ConfiguracionNomina = () => {
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEliminarValorAuxilioTransporte(item.id)}
-                      disabled={loading || editandoId !== null}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <SoloSuperAdmin>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEliminarValorAuxilioTransporte(item.id)}
+                        disabled={loading || editandoId !== null}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </SoloSuperAdmin>
                   </div>
                 </TableCell>
               </TableRow>

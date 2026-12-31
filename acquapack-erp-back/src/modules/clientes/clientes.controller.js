@@ -1,5 +1,6 @@
 const clientesService = require("./clientes.service");
 const { logger } = require("../../common/logger");
+const { crearControladorEliminacion } = require("../../common/eliminacion");
 
 /**
  * Obtiene todos los clientes
@@ -164,30 +165,10 @@ async function actualizarCliente(req, res) {
 /**
  * Elimina un cliente
  */
-async function eliminarCliente(req, res) {
-	try {
-		const { id } = req.params;
-		await clientesService.eliminarCliente(Number.parseInt(id));
-		res.json({
-			success: true,
-			message: "Cliente eliminado exitosamente"
-		});
-	} catch (error) {
-		logger.error({ err: error }, "Error en eliminarCliente controller");
-		
-		if (error.message === "Cliente no encontrado") {
-			return res.status(404).json({
-				error: "No encontrado",
-				message: error.message
-			});
-		}
-
-		res.status(500).json({
-			error: "Error interno del servidor",
-			message: error.message
-		});
-	}
-}
+const eliminarCliente = crearControladorEliminacion(
+	(id) => clientesService.eliminarCliente(id),
+	"Cliente eliminado exitosamente"
+);
 
 /**
  * Calcula el dígito verificador (DV) de una identificación

@@ -190,8 +190,9 @@ function denyOperarioOnly(req, res, next) {
 
 /**
  * Middleware RBAC que restringe el acceso únicamente a Super Administrador.
+ * El rol se resuelve en BD (no desde el JWT) y no depende de ningún permiso configurable en Niveles de Acceso.
  */
-function requireSuperAdmin(req, res, next) {
+async function requireSuperAdmin(req, res, next) {
 	if (!req.user) {
 		return res.status(401).json({
 			success: false,
@@ -200,15 +201,33 @@ function requireSuperAdmin(req, res, next) {
 		});
 	}
 
-	if (!isSuperAdmin(req.user)) {
-		return res.status(403).json({
+	try {
+		const info = await resolveRequestPermissions(req);
+		if (!info.es_super_admin) {
+			return res.status(403).json({
+				success: false,
+				error: "Acceso denegado",
+				message: "Esta acción requiere rol de Super Administrador",
+			});
+		}
+		return next();
+	} catch (_err) {
+		return res.status(500).json({
 			success: false,
-			error: "Acceso denegado",
-			message: "Esta acción requiere rol de Super Administrador",
+			error: "Error interno del servidor",
+			message: "No se pudieron verificar los permisos del usuario",
 		});
 	}
+}
 
-	return next();
+/**
+ * Regla fija del sistema: toda petición DELETE exige Super Administrador, sin importar los permisos del rol.
+ */
+function soloSuperAdminElimina(req, res, next) {
+	if (req.method !== "DELETE") {
+		return next();
+	}
+	return requireSuperAdmin(req, res, next);
 }
 
 module.exports = {
@@ -221,4 +240,5 @@ module.exports = {
 	requireAnyPermission,
 	denyOperarioOnly,
 	requireSuperAdmin,
+	soloSuperAdminElimina,
 };
