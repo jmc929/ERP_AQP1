@@ -53,6 +53,9 @@ import GestionHumanaSubmodulo from "./pages/GestionHumanaSubmodulo";
 import InventarioSubmodulo from "./pages/InventarioSubmodulo";
 import ModuloEnConstruccion from "./pages/ModuloEnConstruccion";
 import NivelesAcceso from "./pages/NivelesAcceso";
+import RegistrarAusentismo from "./pages/RegistrarAusentismo";
+import VerAusentismos from "./pages/VerAusentismos";
+import ConfiguracionAusentismos from "./pages/ConfiguracionAusentismos";
 import NotFound from "./pages/NotFound";
 import { PermisosProvider } from "./hooks/use-permisos";
 
@@ -124,15 +127,10 @@ const App = () => {
               <Route path="gestion-humana/usuarios" element={<GestionHumanaSubmodulo tipo="usuarios" />} />
               <Route path="gestion-humana/nomina" element={<GestionHumanaSubmodulo tipo="nomina" />} />
               <Route path="gestion-humana/niveles-de-acceso" element={<NivelesAcceso />} />
-              <Route
-                path="gestion-humana/ausentismo"
-                element={
-                  <ModuloEnConstruccion
-                    titulo="Ausentismo"
-                    descripcion="Control de incapacidades, permisos, licencias y ausencias del personal."
-                  />
-                }
-              />
+              <Route path="gestion-humana/ausentismo" element={<GestionHumanaSubmodulo tipo="ausentismo" />} />
+              <Route path="ausentismo/registrar" element={<RegistrarAusentismo />} />
+              <Route path="ausentismo/ver" element={<VerAusentismos />} />
+              <Route path="ausentismo/configuracion" element={<ConfiguracionAusentismos />} />
               <Route
                 path="gestion-humana/sst"
                 element={

@@ -679,6 +679,7 @@ model usuarios {
   tbl_usuario_documentos_usuario                    tbl_usuario_documentos[] @relation("tbl_usuario_documentos_id_usuariosTousuarios")
   tbl_usuario_documentos_subio                      tbl_usuario_documentos[] @relation("tbl_usuario_documentos_id_usuario_subioTousuarios")
   tbl_conteo_movimientos                            tbl_conteo_movimientos[]
+  tbl_ausentismos                                   tbl_ausentismos[]
   arl                                               arl?                     @relation(fields: [id_arl], references: [id_arl], onDelete: NoAction, onUpdate: NoAction, map: "id_arl")
   caja_compensacion                                 caja_compensacion?       @relation(fields: [id_caja_compensacion], references: [id_caja_compensacion], onDelete: NoAction, onUpdate: NoAction, map: "id_caja_compensacion")
   eps                                               eps?                     @relation(fields: [id_eps], references: [id_eps], onDelete: NoAction, onUpdate: NoAction, map: "id_eps")
@@ -846,5 +847,47 @@ model tbl_rol_permisos {
   @@unique([id_rol, id_permiso], map: "uq_rol_permiso")
   @@index([id_rol], map: "idx_rol_permisos_rol")
   @@index([id_permiso], map: "idx_rol_permisos_permiso")
+}
+
+model tbl_motivos_ausentismo {
+  id_motivo_ausentismo Int               @id @default(autoincrement())
+  nombre               String            @unique(map: "uq_motivo_ausentismo_nombre") @db.VarChar(120)
+  activo               Boolean           @default(true)
+  created_at           DateTime          @default(now()) @db.Timestamptz(6)
+  tbl_ausentismos      tbl_ausentismos[]
+}
+
+model tbl_ausentismos {
+  id_ausentismo             Int                         @id @default(autoincrement())
+  id_usuario                Int
+  id_motivo_ausentismo      Int
+  fecha_desde               DateTime                    @db.Date
+  fecha_hasta               DateTime                    @db.Date
+  incluye_horas             Boolean                     @default(false)
+  hora_desde                DateTime?                   @db.Time(0)
+  hora_hasta                DateTime?                   @db.Time(0)
+  observaciones             String?                     @db.Text
+  fecha_registro            DateTime                    @default(now()) @db.Timestamptz(6)
+  usuario                   usuarios                    @relation(fields: [id_usuario], references: [id_usuarios], onDelete: Restrict, onUpdate: NoAction, map: "fk_ausentismo_usuario")
+  motivo                    tbl_motivos_ausentismo      @relation(fields: [id_motivo_ausentismo], references: [id_motivo_ausentismo], onDelete: Restrict, onUpdate: NoAction, map: "fk_ausentismo_motivo")
+  tbl_ausentismo_documentos tbl_ausentismo_documentos[]
+
+  @@index([id_usuario], map: "idx_ausentismos_usuario")
+  @@index([id_motivo_ausentismo], map: "idx_ausentismos_motivo")
+  @@index([fecha_desde, fecha_hasta], map: "idx_ausentismos_fechas")
+  @@index([fecha_registro(sort: Desc)], map: "idx_ausentismos_fecha_registro")
+}
+
+model tbl_ausentismo_documentos {
+  id_documento_ausentismo Int             @id @default(autoincrement())
+  id_ausentismo           Int
+  nombre_original         String          @db.VarChar(255)
+  ruta_archivo            String          @db.Text
+  mime_type               String          @default("application/pdf") @db.VarChar(120)
+  tamano_bytes            Int             @default(0)
+  fecha_subida            DateTime        @default(now()) @db.Timestamptz(6)
+  ausentismo              tbl_ausentismos @relation(fields: [id_ausentismo], references: [id_ausentismo], onDelete: Cascade, onUpdate: NoAction, map: "fk_ausentismo_doc_ausentismo")
+
+  @@index([id_ausentismo], map: "idx_ausentismo_doc_ausentismo")
 }
 

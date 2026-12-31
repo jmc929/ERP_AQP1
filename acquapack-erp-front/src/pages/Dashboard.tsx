@@ -129,7 +129,16 @@ const moduleOptions: Record<Exclude<Module, null>, ModuleOption[]> = {
       icon: ShieldCheck,
       path: "/dashboard/gestion-humana/niveles-de-acceso",
     },
-    { title: "Ausentismo", icon: CalendarOff, path: "/dashboard/gestion-humana/ausentismo", badge: "En construcción" },
+    {
+      title: "Ausentismo",
+      icon: CalendarOff,
+      path: "/dashboard/gestion-humana/ausentismo",
+      children: [
+        { title: "Registrar Ausentismo", icon: Plus, path: "/dashboard/ausentismo/registrar" },
+        { title: "Ver Ausentismos", icon: CalendarOff, path: "/dashboard/ausentismo/ver" },
+        { title: "Configuración de Ausentismos", icon: Cog, path: "/dashboard/ausentismo/configuracion" },
+      ],
+    },
     { title: "SST", icon: HardHat, path: "/dashboard/gestion-humana/sst", badge: "En construcción" },
     { title: "Bienestar", icon: HeartHandshake, path: "/dashboard/gestion-humana/bienestar", badge: "En construcción" },
     { title: "Contratación", icon: FileSignature, path: "/dashboard/gestion-humana/contratacion", badge: "En construcción" },
@@ -458,6 +467,7 @@ const Dashboard = () => {
   const location = useLocation();
   const { toast } = useToast();
   const {
+    esRolOperarioPlanta,
     tienePermiso,
     puedeAccederRuta,
     usarConteoDirectoSidebar,
@@ -617,9 +627,14 @@ const Dashboard = () => {
   ]);
 
   // Si el rol no tiene "Inicio" habilitado, autoseleccionar su primer módulo permitido al entrar a /dashboard
+  // (para operarios de planta priorizar Producción para mantener el flujo habitual de tablets)
   useEffect(() => {
     if (!puedeVerInicio && location.pathname === "/dashboard" && !selectedModule) {
-      const primerModulo = allowedModules[0]?.id ?? null;
+      const moduloProduccion =
+        esRolOperarioPlanta && allowedModules.some((m) => m.id === "produccion")
+          ? ("produccion" as Module)
+          : null;
+      const primerModulo = moduloProduccion ?? allowedModules[0]?.id ?? null;
       if (primerModulo) {
         if (primerModulo === "gestion-tareas") {
           navigate("/dashboard/gestion-tareas", { replace: true });
@@ -633,7 +648,7 @@ const Dashboard = () => {
         }
       }
     }
-  }, [puedeVerInicio, location.pathname, selectedModule, allowedModules, navigate]);
+  }, [puedeVerInicio, esRolOperarioPlanta, location.pathname, selectedModule, allowedModules, navigate]);
 
   // Mapeo de rutas a módulos y opciones
   const routeToModuleAndOption = useCallback(
@@ -661,6 +676,7 @@ const Dashboard = () => {
       if (
         pathname.startsWith("/dashboard/usuarios") ||
         pathname.startsWith("/dashboard/nomina") ||
+        pathname.startsWith("/dashboard/ausentismo") ||
         pathname.startsWith("/dashboard/gestion-humana")
       ) {
         return { module: "gestion-humana", option: null };

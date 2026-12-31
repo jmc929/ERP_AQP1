@@ -21,6 +21,7 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { es } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
 import {
   ResponsiveContainer,
   BarChart,
@@ -33,6 +34,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -133,6 +135,10 @@ interface DashboardKpis {
   fecha_hoy: string;
   fecha_turno_hoy: string;
   fecha_consultada?: string;
+  fecha_desde?: string;
+  fecha_hasta?: string;
+  es_rango?: boolean;
+  dias_rango?: number;
   es_fecha_personalizada?: boolean;
   inicio_mes: string;
   bloques_autorizados?: BloquesAutorizados;
@@ -369,22 +375,31 @@ const DashboardHome = () => {
   const [filtroMaquinaHoy, setFiltroMaquinaHoy] = useState<string>("all");
   const [filtroMaquina7Dias, setFiltroMaquina7Dias] = useState<string>("all");
   const [turnoSeleccionado, setTurnoSeleccionado] = useState<string>("");
-  const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(null);
+  const [rangoSeleccionado, setRangoSeleccionado] = useState<{
+    desde: string;
+    hasta: string;
+  } | null>(null);
+  const [rangoBorrador, setRangoBorrador] = useState<DateRange | undefined>(undefined);
   const [calendarioAbierto, setCalendarioAbierto] = useState(false);
   const turnoInicializadoRef = useRef(false);
 
   const nombreUsuario = obtenerNombreUsuario();
 
   const cargarKpis = useCallback(
-    async (fechaOverride?: string | null) => {
+    async (rangoOverride?: { desde: string; hasta: string } | null) => {
       try {
         setLoading(true);
         setError(null);
-        const fechaParaConsultar =
-          fechaOverride !== undefined ? fechaOverride : fechaSeleccionada;
-        const query = fechaParaConsultar
-          ? `?fecha=${encodeURIComponent(fechaParaConsultar)}`
-          : "";
+        const rangoParaConsultar =
+          rangoOverride !== undefined ? rangoOverride : rangoSeleccionado;
+        let query = "";
+        if (rangoParaConsultar) {
+          if (rangoParaConsultar.desde === rangoParaConsultar.hasta) {
+            query = `?fecha=${encodeURIComponent(rangoParaConsultar.desde)}`;
+          } else {
+            query = `?fecha_desde=${encodeURIComponent(rangoParaConsultar.desde)}&fecha_hasta=${encodeURIComponent(rangoParaConsultar.hasta)}`;
+          }
+        }
         const res = await fetch(`${API_BASE_URL}/api/dashboard/kpis${query}`);
         const data = await res.json();
         if (!res.ok || !data.success) {
@@ -405,21 +420,41 @@ const DashboardHome = () => {
         setLoading(false);
       }
     },
-    [fechaSeleccionada]
+    [rangoSeleccionado]
   );
 
-  const handleSeleccionarFechaCalendario = (date?: Date) => {
-    if (!date || !kpis) return;
-    const nuevaFechaISO = dateLocalAIso(date);
-    const esHoyOperativo = nuevaFechaISO === kpis.fecha_turno_hoy;
-    const valorGuardar = esHoyOperativo ? null : nuevaFechaISO;
-    setFechaSeleccionada(valorGuardar);
+  const aplicarRangoFechas = (desdeISO: string, hastaISO: string) => {
+    if (!kpis) return;
+    const d1 = desdeISO <= hastaISO ? desdeISO : hastaISO;
+    const d2 = desdeISO <= hastaISO ? hastaISO : desdeISO;
+    const esHoyOperativo = d1 === kpis.fecha_turno_hoy && d2 === kpis.fecha_turno_hoy;
+    const valorGuardar = esHoyOperativo ? null : { desde: d1, hasta: d2 };
+    setRangoSeleccionado(valorGuardar);
     setCalendarioAbierto(false);
     void cargarKpis(valorGuardar);
   };
 
+  const handleAbrirCalendario = (open: boolean) => {
+    if (open && kpis) {
+      const fDesde = kpis.fecha_desde || kpis.fecha_consultada || kpis.fecha_turno_hoy;
+      const fHasta = kpis.fecha_hasta || kpis.fecha_consultada || kpis.fecha_turno_hoy;
+      setRangoBorrador({
+        from: isoADateLocal(fDesde),
+        to: isoADateLocal(fHasta),
+      });
+    }
+    setCalendarioAbierto(open);
+  };
+
+  const handleAplicarBorrador = () => {
+    if (!rangoBorrador?.from) return;
+    const desdeISO = dateLocalAIso(rangoBorrador.from);
+    const hastaISO = rangoBorrador.to ? dateLocalAIso(rangoBorrador.to) : desdeISO;
+    aplicarRangoFechas(desdeISO, hastaISO);
+  };
+
   const handleVolverAHoy = () => {
-    setFechaSeleccionada(null);
+    setRangoSeleccionado(null);
     if (kpis?.turno_actual) {
       setTurnoSeleccionado(String(kpis.turno_actual.id_turno));
     }
@@ -480,15 +515,27 @@ const DashboardHome = () => {
   };
 
   const mostrarControlesJornada = aut.produccion || aut.paros;
+  const mostrarSelectorFechas =
+    aut.produccion || aut.paros || aut.ventas || aut.compras || aut.nomina;
   const prodBase = kpis.produccion || PRODUCCION_VACIA;
 
   const fechaConsultadaActiva = kpis.fecha_consultada || kpis.fecha_turno_hoy;
+  const fechaDesdeActiva = kpis.fecha_desde || fechaConsultadaActiva;
+  const fechaHastaActiva = kpis.fecha_hasta || fechaConsultadaActiva;
+  const esRangoActivo = Boolean(kpis.es_rango || fechaDesdeActiva < fechaHastaActiva);
+  const diasRangoActivos = kpis.dias_rango || 1;
   const esDiaPersonalizado = Boolean(
     kpis.es_fecha_personalizada ||
-      (fechaSeleccionada && fechaSeleccionada !== kpis.fecha_turno_hoy)
+      esRangoActivo ||
+      (rangoSeleccionado &&
+        (rangoSeleccionado.desde !== kpis.fecha_turno_hoy ||
+          rangoSeleccionado.hasta !== kpis.fecha_turno_hoy))
   );
-  const dateCalendarioSeleccionado = isoADateLocal(fechaConsultadaActiva);
+  const etiquetaRangoCorto = `${formatearDiaCorto(fechaDesdeActiva)} – ${formatearDiaCorto(fechaHastaActiva)}`;
   const ayerOperativoISO = restarDiasLocalISO(kpis.fecha_turno_hoy, 1);
+  const hace6DiasHoyISO = restarDiasLocalISO(kpis.fecha_turno_hoy, 6);
+  const hace29DiasHoyISO = restarDiasLocalISO(kpis.fecha_turno_hoy, 29);
+  const inicioMesHoyISO = `${kpis.fecha_turno_hoy.slice(0, 7)}-01`;
 
   const turnosDisponibles: TurnoDisponible[] =
     kpis.turnos_disponibles && kpis.turnos_disponibles.length > 0
@@ -692,9 +739,11 @@ const DashboardHome = () => {
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {fechaJornadaVista === kpis.fecha_turno_hoy
-                    ? "Producción Hoy"
-                    : `Producción (${formatearDiaCorto(fechaJornadaVista)})`}
+                  {esRangoActivo
+                    ? `Producción (${etiquetaRangoCorto})`
+                    : fechaJornadaVista === kpis.fecha_turno_hoy
+                      ? "Producción Hoy"
+                      : `Producción (${formatearDiaCorto(fechaJornadaVista)})`}
                 </p>
                 <SelectorFiltroMaquina
                   value={filtroMaquinaHoy}
@@ -702,7 +751,7 @@ const DashboardHome = () => {
                   tiposMaquina={tiposMaquina}
                   maquinas={listaMaquinas}
                   compact
-                  ariaLabel="Filtrar Producción Hoy por máquina"
+                  ariaLabel="Filtrar Producción por máquina"
                 />
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -722,18 +771,31 @@ const DashboardHome = () => {
           </div>
           <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              Mes:{" "}
-              <strong className="text-foreground">
-                {formatearNumero(resumenProduccionHoy.kilos_mes, 0)} kg
-              </strong>
-              {resumenProduccionHoy.metros_mes > 0
-                ? ` · ${formatearNumero(resumenProduccionHoy.metros_mes, 0)} m`
-                : ""}
+              {esRangoActivo ? (
+                <>
+                  Rango:{" "}
+                  <strong className="text-foreground">
+                    {diasRangoActivos} {diasRangoActivos === 1 ? "día" : "días"}
+                  </strong>
+                </>
+              ) : (
+                <>
+                  Mes:{" "}
+                  <strong className="text-foreground">
+                    {formatearNumero(resumenProduccionHoy.kilos_mes, 0)} kg
+                  </strong>
+                  {resumenProduccionHoy.metros_mes > 0
+                    ? ` · ${formatearNumero(resumenProduccionHoy.metros_mes, 0)} m`
+                    : ""}
+                </>
+              )}
             </span>
             <span>
-              {esDiaPersonalizado
-                ? `${resumenProduccionHoy.registros_hoy} reg. día`
-                : `${resumenProduccionHoy.registros_hoy} reg. hoy`}
+              {esRangoActivo
+                ? `${resumenProduccionHoy.registros_hoy} reg. rango`
+                : esDiaPersonalizado
+                  ? `${resumenProduccionHoy.registros_hoy} reg. día`
+                  : `${resumenProduccionHoy.registros_hoy} reg. hoy`}
             </span>
           </div>
         </CardContent>
@@ -841,9 +903,11 @@ const DashboardHome = () => {
               <p className="text-2xl font-bold text-foreground">
                 {vistaProduccion.paros_hoy}{" "}
                 <span className="text-sm font-medium text-muted-foreground">
-                  {fechaJornadaVista === kpis.fecha_turno_hoy
-                    ? "hoy"
-                    : formatearDiaCorto(fechaJornadaVista)}
+                  {esRangoActivo
+                    ? "en rango"
+                    : fechaJornadaVista === kpis.fecha_turno_hoy
+                      ? "hoy"
+                      : formatearDiaCorto(fechaJornadaVista)}
                 </span>
               </p>
             </div>
@@ -853,8 +917,16 @@ const DashboardHome = () => {
           </div>
           <div className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              Acumulado mes:{" "}
-              <strong className="text-foreground">{vistaProduccion.paros_mes}</strong>
+              {esRangoActivo ? (
+                <>
+                  Periodo: <strong className="text-foreground">{etiquetaRangoCorto}</strong>
+                </>
+              ) : (
+                <>
+                  Acumulado mes:{" "}
+                  <strong className="text-foreground">{vistaProduccion.paros_mes}</strong>
+                </>
+              )}
             </span>
             <span className="inline-flex items-center gap-0.5 text-primary">
               Ver paros <ArrowRight className="h-3 w-3" />
@@ -914,7 +986,7 @@ const DashboardHome = () => {
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1 min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Ventas del Mes
+                {esRangoActivo ? "Ventas del Rango" : "Ventas del Mes"}
               </p>
               <p className="text-xl md:text-2xl font-bold text-emerald-600 dark:text-emerald-400 truncate">
                 {formatearMoneda(kpis.comercial.ventas_total_mes)}
@@ -929,7 +1001,7 @@ const DashboardHome = () => {
             {kpis.comercial.ventas_cantidad_mes === 1
               ? "venta registrada"
               : "ventas registradas"}{" "}
-            este mes
+            {esRangoActivo ? `(${etiquetaRangoCorto})` : "este mes"}
           </p>
         </CardContent>
       </Card>
@@ -948,7 +1020,7 @@ const DashboardHome = () => {
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1 min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Compras del Mes
+                {esRangoActivo ? "Compras del Rango" : "Compras del Mes"}
               </p>
               <p className="text-xl md:text-2xl font-bold text-foreground truncate">
                 {formatearMoneda(kpis.comercial.compras_total_mes)}
@@ -960,7 +1032,8 @@ const DashboardHome = () => {
           </div>
           <p className="mt-3 pt-2.5 border-t text-xs text-muted-foreground">
             {kpis.comercial.compras_cantidad_mes || 0}{" "}
-            {kpis.comercial.compras_cantidad_mes === 1 ? "factura" : "facturas"} este mes
+            {kpis.comercial.compras_cantidad_mes === 1 ? "factura" : "facturas"}{" "}
+            {esRangoActivo ? `(${etiquetaRangoCorto})` : "este mes"}
           </p>
         </CardContent>
       </Card>
@@ -979,7 +1052,7 @@ const DashboardHome = () => {
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1 min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Nómina del Mes
+                {esRangoActivo ? "Nómina del Rango" : "Nómina del Mes"}
               </p>
               <p className="text-xl md:text-2xl font-bold text-foreground truncate">
                 {formatearMoneda(kpis.nomina.total_pagado_mes)}
@@ -994,7 +1067,7 @@ const DashboardHome = () => {
             {kpis.nomina.cantidad_mes === 1
               ? "nómina liquidada"
               : "nóminas liquidadas"}{" "}
-            este mes
+            {esRangoActivo ? `(${etiquetaRangoCorto})` : "este mes"}
           </p>
         </CardContent>
       </Card>
@@ -1069,8 +1142,10 @@ const DashboardHome = () => {
                 <Clock className="h-4 w-4 shrink-0" />
                 <span>
                   {etiquetaTurnoVista}
-                  {esVistaTurnoActual ? " (Actual)" : ""} · Jornada{" "}
-                  {formatearDiaCorto(fechaJornadaVista)}
+                  {esVistaTurnoActual ? " (Actual)" : ""} ·{" "}
+                  {esRangoActivo
+                    ? etiquetaRangoCorto
+                    : `Jornada ${formatearDiaCorto(fechaJornadaVista)}`}
                 </span>
               </SelectTrigger>
               <SelectContent align="end">
@@ -1085,27 +1160,32 @@ const DashboardHome = () => {
                       className="text-xs sm:text-sm"
                     >
                       Turno {t.nombre}
-                      {t.es_actual ? " (Actual)" : ""} · Jornada{" "}
-                      {formatearDiaCorto(t.fecha_jornada)}
+                      {t.es_actual ? " (Actual)" : ""} ·{" "}
+                      {esRangoActivo
+                        ? etiquetaRangoCorto
+                        : `Jornada ${formatearDiaCorto(t.fecha_jornada)}`}
                     </SelectItem>
                   ))}
                 </SelectGroup>
                 <SelectSeparator />
                 <SelectItem value="all" className="text-xs sm:text-sm">
-                  Todos los turnos · Jornada {formatearDiaCorto(fechaConsultadaActiva)}
+                  Todos los turnos ·{" "}
+                  {esRangoActivo
+                    ? etiquetaRangoCorto
+                    : `Jornada ${formatearDiaCorto(fechaConsultadaActiva)}`}
                 </SelectItem>
               </SelectContent>
             </Select>
           )}
 
-          {mostrarControlesJornada && (
-            <Popover open={calendarioAbierto} onOpenChange={setCalendarioAbierto}>
+          {mostrarSelectorFechas && (
+            <Popover open={calendarioAbierto} onOpenChange={handleAbrirCalendario}>
               <PopoverTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label="Seleccionar día en el calendario"
+                  aria-label="Seleccionar día o rango de fechas"
                   className={`h-9 rounded-full px-3.5 gap-2 text-xs sm:text-sm font-medium ${
                     esDiaPersonalizado
                       ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/15"
@@ -1114,18 +1194,25 @@ const DashboardHome = () => {
                 >
                   <CalendarDays className="h-4 w-4 shrink-0" />
                   <span>
-                    {esDiaPersonalizado
-                      ? `Día: ${formatearDiaCorto(fechaConsultadaActiva)}`
-                      : `Hoy (${formatearDiaCorto(kpis.fecha_turno_hoy)})`}
+                    {esRangoActivo
+                      ? `${etiquetaRangoCorto} (${diasRangoActivos}d)`
+                      : esDiaPersonalizado
+                        ? `Día: ${formatearDiaCorto(fechaConsultadaActiva)}`
+                        : `Hoy (${formatearDiaCorto(kpis.fecha_turno_hoy)})`}
                   </span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="end">
-                <div className="flex items-center justify-between gap-1.5 px-3 py-2 border-b bg-muted/30">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Jornada operativa
-                  </span>
-                  <div className="flex items-center gap-1">
+                <div className="px-3 py-2.5 border-b bg-muted/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Día o rango de fechas
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      Clic 1 día o rango
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
                     <Button
                       type="button"
                       variant={!esDiaPersonalizado ? "default" : "outline"}
@@ -1138,27 +1225,143 @@ const DashboardHome = () => {
                     <Button
                       type="button"
                       variant={
-                        fechaConsultadaActiva === ayerOperativoISO ? "default" : "outline"
+                        !esRangoActivo && fechaConsultadaActiva === ayerOperativoISO
+                          ? "default"
+                          : "outline"
                       }
                       size="sm"
                       className="h-6 px-2 text-[11px]"
-                      onClick={() =>
-                        handleSeleccionarFechaCalendario(isoADateLocal(ayerOperativoISO))
-                      }
+                      onClick={() => aplicarRangoFechas(ayerOperativoISO, ayerOperativoISO)}
                     >
                       Ayer
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={
+                        esRangoActivo &&
+                        fechaDesdeActiva === hace6DiasHoyISO &&
+                        fechaHastaActiva === kpis.fecha_turno_hoy
+                          ? "default"
+                          : "outline"
+                      }
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => aplicarRangoFechas(hace6DiasHoyISO, kpis.fecha_turno_hoy)}
+                    >
+                      7 días
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={
+                        esRangoActivo &&
+                        fechaDesdeActiva === hace29DiasHoyISO &&
+                        fechaHastaActiva === kpis.fecha_turno_hoy
+                          ? "default"
+                          : "outline"
+                      }
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => aplicarRangoFechas(hace29DiasHoyISO, kpis.fecha_turno_hoy)}
+                    >
+                      30 días
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={
+                        esRangoActivo &&
+                        fechaDesdeActiva === inicioMesHoyISO &&
+                        fechaHastaActiva === kpis.fecha_turno_hoy
+                          ? "default"
+                          : "outline"
+                      }
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => aplicarRangoFechas(inicioMesHoyISO, kpis.fecha_turno_hoy)}
+                    >
+                      Este mes
                     </Button>
                   </div>
                 </div>
                 <Calendar
-                  mode="single"
+                  mode="range"
                   locale={es}
-                  selected={dateCalendarioSeleccionado}
-                  defaultMonth={dateCalendarioSeleccionado}
-                  onSelect={handleSeleccionarFechaCalendario}
+                  selected={rangoBorrador}
+                  defaultMonth={rangoBorrador?.to || rangoBorrador?.from || isoADateLocal(fechaHastaActiva)}
+                  onSelect={setRangoBorrador}
                   disabled={(date) => dateLocalAIso(date) > kpis.fecha_turno_hoy}
                   initialFocus
                 />
+                <div className="p-3 border-t bg-muted/20 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-medium text-muted-foreground block">
+                        Desde
+                      </span>
+                      <Input
+                        type="date"
+                        max={kpis.fecha_turno_hoy}
+                        value={rangoBorrador?.from ? dateLocalAIso(rangoBorrador.from) : ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          const nuevaFrom = isoADateLocal(val);
+                          setRangoBorrador((prev) => ({
+                            from: nuevaFrom,
+                            to: prev?.to && prev.to >= nuevaFrom ? prev.to : nuevaFrom,
+                          }));
+                        }}
+                        className="h-8 text-xs px-2"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-medium text-muted-foreground block">
+                        Hasta
+                      </span>
+                      <Input
+                        type="date"
+                        min={rangoBorrador?.from ? dateLocalAIso(rangoBorrador.from) : undefined}
+                        max={kpis.fecha_turno_hoy}
+                        value={
+                          rangoBorrador?.to
+                            ? dateLocalAIso(rangoBorrador.to)
+                            : rangoBorrador?.from
+                              ? dateLocalAIso(rangoBorrador.from)
+                              : ""
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          const nuevaTo = isoADateLocal(val);
+                          setRangoBorrador((prev) => ({
+                            from: prev?.from && prev.from <= nuevaTo ? prev.from : nuevaTo,
+                            to: nuevaTo,
+                          }));
+                        }}
+                        className="h-8 text-xs px-2"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => setCalendarioAbierto(false)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!rangoBorrador?.from}
+                      className="h-7 text-xs px-3"
+                      onClick={handleAplicarBorrador}
+                    >
+                      Aplicar
+                    </Button>
+                  </div>
+                </div>
               </PopoverContent>
             </Popover>
           )}
@@ -1191,10 +1394,14 @@ const DashboardHome = () => {
               <div>
                 <CardTitle className="text-base sm:text-lg flex items-center gap-2">
                   <BarChart3 className="h-5 w-5 text-primary" />
-                  Producción — Últimos 7 Días Operativos
+                  {esRangoActivo
+                    ? `Producción — Rango (${etiquetaRangoCorto})`
+                    : "Producción — Últimos 7 Días Operativos"}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Agrupado por jornada operativa en hora Colombia (06:15 – 06:14) ·{" "}
+                  {esRangoActivo
+                    ? `${diasRangoActivos} jornadas operativas en hora Colombia (06:15 – 06:14) · `
+                    : "Agrupado por jornada operativa en hora Colombia (06:15 – 06:14) · "}
                   <span className="font-medium text-foreground">{etiquetaTurnoVista}</span>
                 </p>
               </div>
@@ -1274,7 +1481,9 @@ const DashboardHome = () => {
               <div>
                 <CardTitle className="text-base sm:text-lg">Por Tipo de Máquina</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Acumulado del mes · {etiquetaTurnoVista}
+                  {esRangoActivo
+                    ? `Acumulado del rango (${etiquetaRangoCorto}) · ${etiquetaTurnoVista}`
+                    : `Acumulado del mes · ${etiquetaTurnoVista}`}
                 </p>
               </div>
               {tienePermiso("produccion.informes") && (
@@ -1325,10 +1534,19 @@ const DashboardHome = () => {
                         />
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                        {esRangoActivo ? (
+                          <span>Periodo: {etiquetaRangoCorto}</span>
+                        ) : (
+                          <span>
+                            {esDiaPersonalizado
+                              ? `${formatearDiaCorto(fechaJornadaVista)}: `
+                              : "Hoy: "}
+                            {formatearNumero(valorHoy, 1)} {unidad}
+                          </span>
+                        )}
                         <span>
-                          Hoy: {formatearNumero(valorHoy, 1)} {unidad}
+                          {item.registros_mes} {esRangoActivo ? "reg. rango" : "reg. mes"}
                         </span>
-                        <span>{item.registros_mes} reg. mes</span>
                       </div>
                     </div>
                   );

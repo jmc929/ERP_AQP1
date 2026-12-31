@@ -12,6 +12,9 @@ import {
 const OPERARIO_ROLE_IDS = [8, 9, 10, 11];
 
 const PERMISOS_OPERARIO_FALLBACK = [
+  "gestion_humana",
+  "gestion_humana.ausentismo",
+  "gestion_humana.ausentismo.registrar",
   "produccion",
   "produccion.agregar",
   "produccion.paro_maquina",
@@ -34,6 +37,7 @@ const PERMISOS_ADMIN_FALLBACK = [
   "gestion_humana.nomina.ver",
   "gestion_humana.nomina.configuracion",
   "gestion_humana.ausentismo",
+  "gestion_humana.ausentismo.registrar",
   "gestion_humana.sst",
   "gestion_humana.bienestar",
   "gestion_humana.contratacion",
@@ -108,9 +112,14 @@ const REGLAS_RUTA_PERMISOS: Array<{
   { match: (p) => p === "/dashboard/nomina/ver-nominas", permisos: ["gestion_humana.nomina.ver"] },
   { match: (p) => p === "/dashboard/nomina/configuracion", permisos: ["gestion_humana.nomina.configuracion"] },
 
+  // Gestión Humana - Ausentismo
+  { match: (p) => p === "/dashboard/gestion-humana/ausentismo", permisos: ["gestion_humana.ausentismo"] },
+  { match: (p) => p === "/dashboard/ausentismo/registrar", permisos: ["gestion_humana.ausentismo.registrar"] },
+  { match: (p) => p === "/dashboard/ausentismo/ver", permisos: ["gestion_humana.ausentismo.ver"] },
+  { match: (p) => p === "/dashboard/ausentismo/configuracion", permisos: ["gestion_humana.ausentismo.configuracion"] },
+
   // Gestión Humana - Niveles de Acceso y otros apartados
   { match: (p) => p === "/dashboard/gestion-humana/niveles-de-acceso", permisos: ["gestion_humana.niveles_acceso"] },
-  { match: (p) => p === "/dashboard/gestion-humana/ausentismo", permisos: ["gestion_humana.ausentismo"] },
   { match: (p) => p === "/dashboard/gestion-humana/sst", permisos: ["gestion_humana.sst"] },
   { match: (p) => p === "/dashboard/gestion-humana/bienestar", permisos: ["gestion_humana.bienestar"] },
   { match: (p) => p === "/dashboard/gestion-humana/contratacion", permisos: ["gestion_humana.contratacion"] },

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users, Cog, Receipt } from "lucide-react";
+import { ArrowLeft, Users, Cog, Receipt, CalendarOff, Plus } from "lucide-react";
 import PageContainer from "@/components/PageContainer";
 import PageTitle from "@/components/PageTitle";
 import ModuleCard from "@/components/ModuleCard";
@@ -13,7 +13,7 @@ interface SubmoduloOption {
 }
 
 const SUBMODULOS: Record<
-  "usuarios" | "nomina",
+  "usuarios" | "nomina" | "ausentismo",
   { titulo: string; opciones: SubmoduloOption[] }
 > = {
   usuarios: {
@@ -32,10 +32,18 @@ const SUBMODULOS: Record<
       { title: "Configuración de Nómina", icon: Cog, path: "/dashboard/nomina/configuracion" },
     ],
   },
+  ausentismo: {
+    titulo: "Ausentismo",
+    opciones: [
+      { title: "Registrar Ausentismo", icon: Plus, path: "/dashboard/ausentismo/registrar" },
+      { title: "Ver Ausentismos", icon: CalendarOff, path: "/dashboard/ausentismo/ver" },
+      { title: "Configuración de Ausentismos", icon: Cog, path: "/dashboard/ausentismo/configuracion" },
+    ],
+  },
 };
 
 interface GestionHumanaSubmoduloProps {
-  tipo: "usuarios" | "nomina";
+  tipo: "usuarios" | "nomina" | "ausentismo";
 }
 
 const GestionHumanaSubmodulo = ({ tipo }: GestionHumanaSubmoduloProps) => {

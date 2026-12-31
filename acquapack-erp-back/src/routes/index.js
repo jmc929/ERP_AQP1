@@ -24,6 +24,7 @@ const { configuracionCajasRouter } = require("../modules/configuracion-cajas");
 const { conteoInventarioRouter } = require("../modules/conteo-inventario");
 const { dashboardRouter } = require("../modules/dashboard");
 const { nivelesAccesoRouter } = require("../modules/niveles-acceso");
+const { ausentismoRouter } = require("../modules/ausentismo");
 const { logger } = require("../common/logger");
 const {
 	requireAuth,
@@ -60,6 +61,7 @@ routes.use("/bodegas", sesionProtegida, bodegasRoutes);
 routes.use("/ventas", sesionProtegida, ventasRouter);
 routes.use("/notas", sesionProtegida, notasRoutes);
 routes.use("/cajas", sesionProtegida, cajasRouter);
+routes.use("/ausentismo", sesionProtegida, ausentismoRouter);
 
 // Módulos con permiso único de pantalla/submódulo
 routes.use(
@@ -101,7 +103,7 @@ routes.use(
 routes.use("/dashboard", sesionProtegida, requirePermission("inicio"), dashboardRouter);
 
 logger.info(
-	"Rutas cargadas con RBAC dinámico (Niveles de Acceso): /health, /auth, /niveles-acceso, /produccion, /configuracion-produccion, /conteo-inventario, /compras, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /dashboard"
+	"Rutas cargadas con RBAC dinámico (Niveles de Acceso): /health, /auth, /niveles-acceso, /produccion, /configuracion-produccion, /conteo-inventario, /compras, /usuarios, /productos, /configuracion-productos, /configuracion-usuarios, /configuracion-proveedores, /configuracion-clientes, /configuracion-nomina, /nomina, /tareas, /proveedores, /clientes, /bodegas, /inventario, /ventas, /notas, /cajas, /configuracion-cajas, /ausentismo, /dashboard"
 );
 
 module.exports = { routes };

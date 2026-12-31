@@ -11,7 +11,7 @@ const nivelesAccesoService = require("../../../src/modules/niveles-acceso/nivele
 const { mockPoolQuery, mockPoolTransaction } = require("../../helpers/db.mock");
 
 describe("Catálogo jerárquico de Niveles de Acceso", () => {
-	it("construirArbolPermisos organiza los 64 permisos en 10 módulos raíz con hasta 3 niveles", () => {
+	it("construirArbolPermisos organiza los 67 permisos en 10 módulos raíz con hasta 3 niveles", () => {
 		// Arrange
 		const catalogo = PERMISOS_CATALOGO;
 
@@ -19,13 +19,16 @@ describe("Catálogo jerárquico de Niveles de Acceso", () => {
 		const arbol = construirArbolPermisos(catalogo);
 
 		// Assert
-		assert.equal(catalogo.length, 64);
+		assert.equal(catalogo.length, 67);
 		assert.equal(arbol.length, 10);
 		const gh = arbol.find((m) => m.codigo === "gestion_humana");
 		assert.ok(gh);
 		const subUsuarios = gh.children.find((s) => s.codigo === "gestion_humana.usuarios");
 		assert.ok(subUsuarios);
 		assert.equal(subUsuarios.children.length, 5);
+		const subAusentismo = gh.children.find((s) => s.codigo === "gestion_humana.ausentismo");
+		assert.ok(subAusentismo);
+		assert.equal(subAusentismo.children.length, 3);
 		assert.ok(
 			gh.children.some((s) => s.codigo === "gestion_humana.niveles_acceso")
 		);

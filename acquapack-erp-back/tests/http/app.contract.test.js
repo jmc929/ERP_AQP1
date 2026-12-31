@@ -467,7 +467,7 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 		assert.equal(matrizBloqueadaRes.status, 403);
 	});
 
-	it("GET /api/niveles-acceso devuelve árbol de 64 permisos y roles detallados a Super Administrador", async (t) => {
+	it("GET /api/niveles-acceso devuelve árbol de 67 permisos y roles detallados a Super Administrador", async (t) => {
 		// Arrange
 		const superHeaders = buildBearerHeader({ id: 1 });
 		mockPoolQuery(t, async (sql) => {
@@ -485,7 +485,7 @@ describe("Contrato HTTP de Express (src/app.js)", () => {
 		// Assert
 		assert.equal(res.status, 200);
 		assert.equal(res.body.success, true);
-		assert.equal(res.body.total_permisos_catalogo, 64);
+		assert.equal(res.body.total_permisos_catalogo, 67);
 		assert.equal(res.body.arbol.length, 10);
 		assert.equal(res.body.roles.length, 1);
 		assert.equal(res.body.roles[0].es_super_admin, true);

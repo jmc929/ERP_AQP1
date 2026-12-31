@@ -38,6 +38,18 @@ function isAllowedFile(file) {
 	return false;
 }
 
+function isAllowedPdfFile(file) {
+	if (!file) return false;
+	const mime = String(file.mimetype || "").toLowerCase();
+	const ext = path.extname(String(file.originalname || "")).toLowerCase();
+	return mime === "application/pdf" || (mime === "application/octet-stream" && ext === ".pdf");
+}
+
+function hasPdfSignature(buffer) {
+	if (!Buffer.isBuffer(buffer) || buffer.length < 5) return false;
+	return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
 function getSafeExtension(originalname, mimetype) {
 	const mime = String(mimetype || "").toLowerCase();
 	if (ALLOWED_MIME_TYPES.has(mime)) {
@@ -81,6 +93,22 @@ async function guardarArchivoUsuario({ idUsuario, buffer, originalname, mimetype
 	};
 }
 
+async function guardarArchivoAusentismo({ idUsuario, buffer, originalname }) {
+	const filename = `${crypto.randomUUID()}.pdf`;
+	const relPath = path.posix.join("ausentismos", String(idUsuario), filename);
+	const absPath = resolverRutaArchivoSegura(relPath);
+
+	await fsp.mkdir(path.dirname(absPath), { recursive: true });
+	await fsp.writeFile(absPath, buffer);
+
+	return {
+		ruta_archivo: relPath,
+		nombre_original: String(originalname || filename).slice(0, 255),
+		mime_type: "application/pdf",
+		tamano_bytes: buffer.length,
+	};
+}
+
 async function eliminarArchivoSiExiste(rutaRelativa) {
 	if (!rutaRelativa) return;
 	try {
@@ -98,8 +126,11 @@ module.exports = {
 	ALLOWED_MIME_TYPES,
 	getDocumentosBaseDir,
 	isAllowedFile,
+	isAllowedPdfFile,
+	hasPdfSignature,
 	getSafeExtension,
 	resolverRutaArchivoSegura,
 	guardarArchivoUsuario,
+	guardarArchivoAusentismo,
 	eliminarArchivoSiExiste,
 };

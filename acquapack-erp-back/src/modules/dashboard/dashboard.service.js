@@ -27,6 +27,22 @@ function restarDiasISO(fechaISO, dias) {
 	return date.toISOString().slice(0, 10);
 }
 
+function sumarDiasISO(fechaISO, dias) {
+	return restarDiasISO(fechaISO, -dias);
+}
+
+function listarDiasRangoISO(desdeISO, hastaISO) {
+	const dias = [];
+	let actual = desdeISO;
+	let guard = 0;
+	while (actual <= hastaISO && guard < 400) {
+		dias.push(actual);
+		actual = sumarDiasISO(actual, 1);
+		guard += 1;
+	}
+	return dias;
+}
+
 function obtenerInicioSiguienteMesISO(fechaISO) {
 	const [y, m] = fechaISO.split("-").map(Number);
 	const date = new Date(Date.UTC(y, m, 1));
@@ -87,18 +103,54 @@ class DashboardService {
 			? await produccionService.determinarTurnoPorHora().catch(() => null)
 			: null;
 		const fechaTurnoRealHoy = turnoActual?.fecha_turno || fechaCalendarioHoy;
-		const tieneFechaFiltro = esFechaISOValida(fechaFiltro);
-		const fechaTurnoHoy = tieneFechaFiltro ? fechaFiltro : fechaTurnoRealHoy;
+
+		// Normalizar filtro de fecha: null (hoy), string YYYY-MM-DD (día único) o { fechaDesde, fechaHasta } (rango o día único)
+		let rangoInicio = fechaTurnoRealHoy;
+		let rangoFin = fechaTurnoRealHoy;
+		let tieneFechaFiltro = false;
+
+		if (typeof fechaFiltro === "string" && esFechaISOValida(fechaFiltro)) {
+			rangoInicio = fechaFiltro;
+			rangoFin = fechaFiltro;
+			tieneFechaFiltro = true;
+		} else if (fechaFiltro && typeof fechaFiltro === "object") {
+			const fDesde = esFechaISOValida(fechaFiltro.fechaDesde)
+				? fechaFiltro.fechaDesde
+				: null;
+			const fHasta = esFechaISOValida(fechaFiltro.fechaHasta)
+				? fechaFiltro.fechaHasta
+				: null;
+			if (fDesde || fHasta) {
+				const d1 = fDesde || fHasta;
+				const d2 = fHasta || fDesde;
+				rangoInicio = d1 <= d2 ? d1 : d2;
+				rangoFin = d1 <= d2 ? d2 : d1;
+				tieneFechaFiltro = true;
+			}
+		}
+
+		const esRango = rangoInicio < rangoFin;
+		const fechaTurnoHoy = rangoFin;
 		const esFechaPersonalizada = Boolean(
-			tieneFechaFiltro && fechaFiltro !== fechaTurnoRealHoy
+			esRango || (tieneFechaFiltro && rangoFin !== fechaTurnoRealHoy)
 		);
-		const fechaParoDiaRef = esFechaPersonalizada ? fechaTurnoHoy : fechaCalendarioHoy;
+		const diasRango = listarDiasRangoISO(rangoInicio, rangoFin);
+		const fechaParoDiaInicio = esFechaPersonalizada ? rangoInicio : fechaCalendarioHoy;
+		const fechaParoDiaFin = esFechaPersonalizada ? rangoFin : fechaCalendarioHoy;
 		const ayerTurno = restarDiasISO(fechaTurnoHoy, 1);
 		const inicioMes = `${fechaTurnoHoy.slice(0, 7)}-01`;
 		const inicioSiguienteMes = obtenerInicioSiguienteMesISO(fechaTurnoHoy);
-		const hace6Dias = restarDiasISO(fechaTurnoHoy, 6);
-		const hace7Dias = restarDiasISO(fechaTurnoHoy, 7);
-		const fechaDesdeProd = ayerTurno < inicioMes ? ayerTurno : inicioMes;
+		const periodoInicio = esRango ? rangoInicio : inicioMes;
+		const periodoFinExclusivo = esRango ? sumarDiasISO(rangoFin, 1) : inicioSiguienteMes;
+		const graficaInicio = esRango ? rangoInicio : restarDiasISO(fechaTurnoHoy, 6);
+		const graficaFin = fechaTurnoHoy;
+		const detalleInicio = esRango ? rangoInicio : restarDiasISO(fechaTurnoHoy, 7);
+		const fechaDesdeProd =
+			!esRango && ayerTurno < periodoInicio ? ayerTurno : periodoInicio;
+		const parosQueryMin = restarDiasISO(
+			fechaDesdeProd < fechaParoDiaInicio ? fechaDesdeProd : fechaParoDiaInicio,
+			1
+		);
 		const emptyRes = Promise.resolve({ rows: [] });
 
 		const [
@@ -131,35 +183,35 @@ class DashboardService {
 						)
 						.catch(() => ({ rows: [] }))
 				: emptyRes,
-			// 1. Producción del día consultado (fecha_turno) y mes correspondiente
+			// 1. Producción del día/rango consultado (fecha_turno) y periodo correspondiente (mes o rango)
 			bloquesAutorizados.produccion
 				? pool.query(
 						`
 				SELECT
-					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 2), 0) AS metros_hoy,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date) AS registros_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 5), 0) AS kilos_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 2), 0) AS metros_hoy,
 					COUNT(DISTINCT p.id_produccion) AS registros_mes,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 5), 0) AS kilos_mes,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
 				FROM public.produccion p
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
-				WHERE p.fecha_turno >= $2::date AND p.fecha_turno < $3::date
+				WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $4::date
 				`,
-						[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+						[rangoInicio, rangoFin, periodoInicio, periodoFinExclusivo]
 					)
 				: emptyRes,
 
-			// 2. Producción por tipo de máquina (mes correspondiente y día consultado)
+			// 2. Producción por tipo de máquina (periodo correspondiente y día/rango consultado)
 			bloquesAutorizados.produccion
 				? pool.query(
 						`
 				SELECT
 					tm.id_tipo_maquina,
 					tm.nombre AS tipo_maquina,
-					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 2), 0) AS metros_hoy,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date) AS registros_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 5), 0) AS kilos_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 2), 0) AS metros_hoy,
 					COUNT(DISTINCT p.id_produccion) AS registros_mes,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 5), 0) AS kilos_mes,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
@@ -167,17 +219,17 @@ class DashboardService {
 				LEFT JOIN public.maquinas m ON m.id_tipo_maquina = tm.id_tipo_maquina
 				LEFT JOIN public.produccion p
 					ON p.id_maquina = m.id_maquina
-					AND p.fecha_turno >= $2::date
-					AND p.fecha_turno < $3::date
+					AND p.fecha_turno >= $3::date
+					AND p.fecha_turno < $4::date
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
 				GROUP BY tm.id_tipo_maquina, tm.nombre
 				ORDER BY kilos_mes DESC, metros_mes DESC, tm.nombre ASC
 				`,
-						[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+						[rangoInicio, rangoFin, periodoInicio, periodoFinExclusivo]
 					)
 				: emptyRes,
 
-			// 2b. Producción por máquina individual (mes correspondiente y día consultado)
+			// 2b. Producción por máquina individual (periodo correspondiente y día/rango consultado)
 			bloquesAutorizados.produccion
 				? pool.query(
 						`
@@ -186,9 +238,9 @@ class DashboardService {
 					m.nombre AS maquina,
 					m.id_tipo_maquina,
 					COALESCE(tm.nombre, 'Sin tipo') AS tipo_maquina,
-					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 2), 0) AS metros_hoy,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date) AS registros_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 5), 0) AS kilos_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 2), 0) AS metros_hoy,
 					COUNT(DISTINCT p.id_produccion) AS registros_mes,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 5), 0) AS kilos_mes,
 					COALESCE(SUM(pm.cantidad) FILTER (WHERE pm.id_medida = 2), 0) AS metros_mes
@@ -196,17 +248,17 @@ class DashboardService {
 				LEFT JOIN public.tipo_maquina tm ON m.id_tipo_maquina = tm.id_tipo_maquina
 				LEFT JOIN public.produccion p
 					ON p.id_maquina = m.id_maquina
-					AND p.fecha_turno >= $2::date
-					AND p.fecha_turno < $3::date
+					AND p.fecha_turno >= $3::date
+					AND p.fecha_turno < $4::date
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
 				GROUP BY m.id_maquina, m.nombre, m.id_tipo_maquina, tm.nombre
 				ORDER BY tm.nombre ASC NULLS LAST, m.nombre ASC
 				`,
-						[fechaTurnoHoy, inicioMes, inicioSiguienteMes]
+						[rangoInicio, rangoFin, periodoInicio, periodoFinExclusivo]
 					)
 				: emptyRes,
 
-			// 2c. Producción desglosada por turno y máquina (día consultado, día previo y mes)
+			// 2c. Producción desglosada por turno y máquina (día/rango consultado, día previo y periodo)
 			bloquesAutorizados.produccion
 				? pool.query(
 						`
@@ -214,26 +266,26 @@ class DashboardService {
 					p.id_turno,
 					p.id_maquina,
 					m.id_tipo_maquina,
-					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $1::date) AS registros_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 5), 0) AS kilos_hoy,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $1::date AND pm.id_medida = 2), 0) AS metros_hoy,
-					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $2::date) AS registros_ayer,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $2::date AND pm.id_medida = 5), 0) AS kilos_ayer,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $2::date AND pm.id_medida = 2), 0) AS metros_ayer,
-					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $5::date) AS registros_mes,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $5::date AND pm.id_medida = 5), 0) AS kilos_mes,
-					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $3::date AND p.fecha_turno < $5::date AND pm.id_medida = 2), 0) AS metros_mes
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date) AS registros_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 5), 0) AS kilos_hoy,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $1::date AND p.fecha_turno <= $2::date AND pm.id_medida = 2), 0) AS metros_hoy,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno = $3::date) AS registros_ayer,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $3::date AND pm.id_medida = 5), 0) AS kilos_ayer,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno = $3::date AND pm.id_medida = 2), 0) AS metros_ayer,
+					COUNT(DISTINCT p.id_produccion) FILTER (WHERE p.fecha_turno >= $4::date AND p.fecha_turno < $6::date) AS registros_mes,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $4::date AND p.fecha_turno < $6::date AND pm.id_medida = 5), 0) AS kilos_mes,
+					COALESCE(SUM(pm.cantidad) FILTER (WHERE p.fecha_turno >= $4::date AND p.fecha_turno < $6::date AND pm.id_medida = 2), 0) AS metros_mes
 				FROM public.produccion p
 				LEFT JOIN public.maquinas m ON p.id_maquina = m.id_maquina
 				LEFT JOIN public.produccion_medida pm ON pm.id_produccion = p.id_produccion
-				WHERE p.fecha_turno >= $4::date AND p.fecha_turno < $5::date
+				WHERE p.fecha_turno >= $5::date AND p.fecha_turno < $6::date
 				GROUP BY p.id_turno, m.id_tipo_maquina, p.id_maquina
 				`,
-						[fechaTurnoHoy, ayerTurno, inicioMes, fechaDesdeProd, inicioSiguienteMes]
+						[rangoInicio, rangoFin, ayerTurno, periodoInicio, fechaDesdeProd, periodoFinExclusivo]
 					)
 				: emptyRes,
 
-			// 3. Tendencia de producción últimos 7 días operativos
+			// 3. Tendencia de producción (últimos 7 días operativos o todos los días del rango)
 			bloquesAutorizados.produccion
 				? pool.query(
 						`
@@ -248,11 +300,11 @@ class DashboardService {
 				GROUP BY p.fecha_turno
 				ORDER BY p.fecha_turno ASC
 				`,
-						[hace6Dias, fechaTurnoHoy]
+						[graficaInicio, graficaFin]
 					)
 				: emptyRes,
 
-			// 3b. Detalle diario últimos días por turno, máquina y tipo de máquina
+			// 3b. Detalle diario por turno, máquina y tipo de máquina
 			bloquesAutorizados.produccion
 				? pool.query(
 						`
@@ -271,42 +323,53 @@ class DashboardService {
 				GROUP BY p.id_turno, p.id_maquina, m.id_tipo_maquina, p.fecha_turno
 				ORDER BY p.fecha_turno ASC, p.id_maquina ASC
 				`,
-						[hace7Dias, fechaTurnoHoy]
+						[detalleInicio, graficaFin]
 					)
 				: emptyRes,
 
-			// 4. Paros de máquina del día consultado, por turno (regla Colombia 06:15–18:14 / 18:15–06:14) y mes
+			// 4. Paros de máquina del día/rango consultado, por turno (regla Colombia 06:15–18:14 / 18:15–06:14) y periodo
 			bloquesAutorizados.paros
 				? pool
 						.query(
 							`
 				SELECT
-					COUNT(*) FILTER (WHERE fecha_paro = $1::date) AS paros_hoy,
-					COUNT(*) FILTER (WHERE fecha_paro >= $2::date AND fecha_paro < $6::date) AS paros_mes,
+					COUNT(*) FILTER (WHERE fecha_paro >= $1::date AND fecha_paro <= $2::date) AS paros_hoy,
+					COUNT(*) FILTER (WHERE fecha_paro >= $3::date AND fecha_paro < $8::date) AS paros_mes,
 					COUNT(*) FILTER (
-						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $4::date
+						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date >= $5::date
+						  AND ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date <= $6::date
 						  AND hora_paro >= '06:15:00'::time AND hora_paro < '18:15:00'::time
 					) AS paros_diurno_hoy,
 					COUNT(*) FILTER (
-						WHERE fecha_paro >= $2::date AND fecha_paro < $6::date
+						WHERE fecha_paro >= $3::date AND fecha_paro < $8::date
 						  AND hora_paro >= '06:15:00'::time AND hora_paro < '18:15:00'::time
 					) AS paros_diurno_mes,
 					COUNT(*) FILTER (
-						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $4::date
+						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date >= $5::date
+						  AND ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date <= $6::date
 						  AND (hora_paro >= '18:15:00'::time OR hora_paro < '06:15:00'::time)
 					) AS paros_nocturno_hoy,
 					COUNT(*) FILTER (
-						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $5::date
+						WHERE ((fecha_paro + hora_paro) - INTERVAL '6 hours 15 minutes')::date = $7::date
 						  AND (hora_paro >= '18:15:00'::time OR hora_paro < '06:15:00'::time)
 					) AS paros_nocturno_ayer,
 					COUNT(*) FILTER (
-						WHERE fecha_paro >= $2::date AND fecha_paro < $6::date
+						WHERE fecha_paro >= $3::date AND fecha_paro < $8::date
 						  AND (hora_paro >= '18:15:00'::time OR hora_paro < '06:15:00'::time)
 					) AS paros_nocturno_mes
 				FROM public.tbl_paros
-				WHERE fecha_paro >= $3::date AND fecha_paro <= ($6::date + INTERVAL '1 day')::date
+				WHERE fecha_paro >= $4::date AND fecha_paro <= ($8::date + INTERVAL '1 day')::date
 				`,
-							[fechaParoDiaRef, inicioMes, fechaDesdeProd, fechaTurnoHoy, ayerTurno, inicioSiguienteMes]
+							[
+								fechaParoDiaInicio,
+								fechaParoDiaFin,
+								periodoInicio,
+								parosQueryMin,
+								rangoInicio,
+								rangoFin,
+								ayerTurno,
+								periodoFinExclusivo,
+							]
 						)
 						.catch(() => ({ rows: [{ paros_hoy: 0, paros_mes: 0 }] }))
 				: emptyRes,
@@ -343,7 +406,7 @@ class DashboardService {
 					)
 				: emptyRes,
 
-			// 8. Nóminas del mes correspondiente
+			// 8. Nóminas del periodo (mes o rango seleccionado)
 			bloquesAutorizados.nomina
 				? pool.query(
 						`
@@ -353,11 +416,11 @@ class DashboardService {
 				FROM public.nomina
 				WHERE fecha_nomina >= $1::date AND fecha_nomina < $2::date
 				`,
-						[inicioMes, inicioSiguienteMes]
+						[periodoInicio, periodoFinExclusivo]
 					)
 				: emptyRes,
 
-			// 9. Ventas / salidas del mes correspondiente
+			// 9. Ventas / salidas del periodo (mes o rango seleccionado)
 			bloquesAutorizados.ventas
 				? pool.query(
 						`
@@ -367,11 +430,11 @@ class DashboardService {
 				FROM public.salidas
 				WHERE fecha_creacion >= $1::date AND fecha_creacion < $2::date
 				`,
-						[inicioMes, inicioSiguienteMes]
+						[periodoInicio, periodoFinExclusivo]
 					)
 				: emptyRes,
 
-			// 10. Compras / facturas del mes correspondiente
+			// 10. Compras / facturas del periodo (mes o rango seleccionado)
 			bloquesAutorizados.compras
 				? pool.query(
 						`
@@ -381,7 +444,7 @@ class DashboardService {
 				FROM public.facturas
 				WHERE fecha_creacion >= $1::date AND fecha_creacion < $2::date
 				`,
-						[inicioMes, inicioSiguienteMes]
+						[periodoInicio, periodoFinExclusivo]
 					)
 				: emptyRes,
 
@@ -417,7 +480,7 @@ class DashboardService {
 				: emptyRes,
 		]);
 
-		// Construir serie completa de los últimos 7 días (sin huecos en días sin producción)
+		// Construir serie completa de los días de la gráfica (7 días o rango seleccionado, sin huecos)
 		const mapa7Dias = new Map();
 		for (const row of prodUltimos7DiasRes.rows || []) {
 			mapa7Dias.set(row.fecha, {
@@ -428,18 +491,18 @@ class DashboardService {
 			});
 		}
 
-		const ultimos7Dias = [];
-		for (let i = 6; i >= 0; i--) {
-			const f = restarDiasISO(fechaTurnoHoy, i);
-			ultimos7Dias.push(
+		const fechasSerieGlobal = esRango
+			? diasRango
+			: listarDiasRangoISO(graficaInicio, graficaFin);
+		const ultimos7Dias = fechasSerieGlobal.map(
+			(f) =>
 				mapa7Dias.get(f) || {
 					fecha: f,
 					registros: 0,
 					kilos: 0,
 					metros: 0,
 				}
-			);
-		}
+		);
 
 		const prodRow = prodResumenRes.rows?.[0] || {};
 		const parosRow = parosRes.rows?.[0] || {};
@@ -656,12 +719,13 @@ class DashboardService {
 				};
 			});
 
-			const inicio7Turno = restarDiasISO(fechaJornadaTurno, 6);
+			const inicio7Turno = esRango ? rangoInicio : restarDiasISO(fechaJornadaTurno, 6);
+			const fin7Turno = esRango ? rangoFin : fechaJornadaTurno;
 			const detalles7Turno = todosDetallesDias.filter(
 				(d) =>
 					Number(d.id_turno) === idTurnoNum &&
 					d.fecha >= inicio7Turno &&
-					d.fecha <= fechaJornadaTurno
+					d.fecha <= fin7Turno
 			);
 
 			const mapa7Turno = new Map();
@@ -678,18 +742,18 @@ class DashboardService {
 				mapa7Turno.set(det.fecha, prevD);
 			}
 
-			const ultimos7Turno = [];
-			for (let i = 6; i >= 0; i--) {
-				const f = restarDiasISO(fechaJornadaTurno, i);
-				ultimos7Turno.push(
+			const fechasSerieTurno = esRango
+				? diasRango
+				: listarDiasRangoISO(inicio7Turno, fin7Turno);
+			const ultimos7Turno = fechasSerieTurno.map(
+				(f) =>
 					mapa7Turno.get(f) || {
 						fecha: f,
 						registros: 0,
 						kilos: 0,
 						metros: 0,
 					}
-				);
-			}
+			);
 
 			let parosHoyTurno = Number(parosRow.paros_hoy) || 0;
 			let parosMesTurno = Number(parosRow.paros_mes) || 0;
@@ -735,6 +799,10 @@ class DashboardService {
 			fecha_hoy: fechaCalendarioHoy,
 			fecha_turno_hoy: fechaTurnoRealHoy,
 			fecha_consultada: fechaTurnoHoy,
+			fecha_desde: rangoInicio,
+			fecha_hasta: rangoFin,
+			es_rango: esRango,
+			dias_rango: diasRango.length,
 			es_fecha_personalizada: esFechaPersonalizada,
 			inicio_mes: inicioMes,
 			bloques_autorizados: bloquesAutorizados,
@@ -779,7 +847,7 @@ class DashboardService {
 							ultimos_7_dias: bloquesAutorizados.produccion ? ultimos7Dias : [],
 							ultimos_7_dias_detalle: bloquesAutorizados.produccion
 								? todosDetallesDias.filter(
-										(d) => d.fecha >= hace6Dias && d.fecha <= fechaTurnoHoy
+										(d) => d.fecha >= graficaInicio && d.fecha <= graficaFin
 									)
 								: [],
 							por_turno: vistasPorTurno,

@@ -133,9 +133,36 @@ const PERMISOS_CATALOGO = [
 		codigo_padre: "gestion_humana",
 		nivel: 2,
 		nombre: "Ausentismo",
-		descripcion: "Control de incapacidades, permisos, licencias y ausencias (En construcción).",
+		descripcion: "Registro autogestionable de ausentismos, consulta histórica y configuración de motivos.",
 		ruta: "/dashboard/gestion-humana/ausentismo",
 		orden: 140,
+	},
+	{
+		codigo: "gestion_humana.ausentismo.registrar",
+		codigo_padre: "gestion_humana.ausentismo",
+		nivel: 3,
+		nombre: "Registrar Ausentismo",
+		descripcion: "Formulario autogestionable para reportar ausencias propias con fechas, motivo, observaciones y soportes PDF.",
+		ruta: "/dashboard/ausentismo/registrar",
+		orden: 141,
+	},
+	{
+		codigo: "gestion_humana.ausentismo.ver",
+		codigo_padre: "gestion_humana.ausentismo",
+		nivel: 3,
+		nombre: "Ver Ausentismos",
+		descripcion: "Consultar y filtrar registros de ausentismo del personal y descargar sus soportes PDF.",
+		ruta: "/dashboard/ausentismo/ver",
+		orden: 142,
+	},
+	{
+		codigo: "gestion_humana.ausentismo.configuracion",
+		codigo_padre: "gestion_humana.ausentismo",
+		nivel: 3,
+		nombre: "Configuración de Ausentismos",
+		descripcion: "Administrar el catálogo de motivos de ausentismo (agregar, editar y activar/desactivar).",
+		ruta: "/dashboard/ausentismo/configuracion",
+		orden: 143,
 	},
 	{
 		codigo: "gestion_humana.sst",
@@ -608,6 +635,9 @@ const PERMISOS_CATALOGO = [
 const TODOS_LOS_CODIGOS_PERMISOS = PERMISOS_CATALOGO.map((p) => p.codigo);
 
 const CODIGOS_PERMISOS_OPERARIO_DEFAULT = [
+	"gestion_humana",
+	"gestion_humana.ausentismo",
+	"gestion_humana.ausentismo.registrar",
 	"produccion",
 	"produccion.agregar",
 	"produccion.paro_maquina",
@@ -620,6 +650,8 @@ const CODIGOS_PERMISOS_OPERARIO_DEFAULT = [
 const CODIGOS_EXCLUSIVOS_SUPER_ADMIN_DEFAULT = new Set([
 	"gestion_humana.usuarios.editar",
 	"gestion_humana.niveles_acceso",
+	"gestion_humana.ausentismo.ver",
+	"gestion_humana.ausentismo.configuracion",
 ]);
 
 const CODIGOS_PERMISOS_ADMIN_DEFAULT = TODOS_LOS_CODIGOS_PERMISOS.filter(

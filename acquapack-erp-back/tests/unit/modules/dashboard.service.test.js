@@ -5,9 +5,11 @@ const { installPrismaMock } = require("../../helpers/prisma.mock");
 installPrismaMock();
 
 const dashboardService = require("../../../src/modules/dashboard/dashboard.service");
+const { obtenerKpis: obtenerKpisController } = require("../../../src/modules/dashboard/dashboard.controller");
 const produccionService = require("../../../src/modules/produccion/produccion.service");
 const usuariosService = require("../../../src/modules/usuarios/usuarios.service");
 const { mockPoolQuery } = require("../../helpers/db.mock");
+const { createMockReq, createMockRes } = require("../../helpers/http.mock");
 
 describe("DashboardService - obtenerKpis", () => {
 	it("consolida KPIs de producción, alertas de usuarios, tareas, nómina, comercial, cajas y stock", async (t) => {
@@ -400,5 +402,126 @@ describe("DashboardService - obtenerKpis", () => {
 		});
 		assert.equal(kpis.bloques_autorizados.cajas, true);
 		assert.equal(kpis.bloques_autorizados.nomina, false);
+	});
+
+	it("soporta rango de fechas (fechaDesde..fechaHasta) en producción, paros, ventas, compras, nómina y gráfica", async (t) => {
+		// Arrange
+		t.mock.method(produccionService, "determinarTurnoPorHora", async () => ({
+			id_turno: 1,
+			nombre: "Diurno",
+			horario: "06:15 - 18:14",
+			fecha_turno: "2026-12-31",
+		}));
+		t.mock.method(usuariosService, "obtenerAlertasUsuarios", async () => []);
+
+		const paramsPorTabla = {};
+		mockPoolQuery(t, async (sql, params) => {
+			if (sql.includes("FROM public.turno")) {
+				return {
+					rows: [
+						{ id_turno: 1, nombre: "Diurno", horario: "06:15 - 18:14" },
+						{ id_turno: 2, nombre: "Nocturno", horario: "18:15 - 06:14" },
+					],
+				};
+			}
+			if (sql.includes("FROM public.nomina")) {
+				paramsPorTabla.nomina = params;
+				return { rows: [{ cantidad_mes: "4", total_pagado_mes: "5000000" }] };
+			}
+			if (sql.includes("FROM public.salidas")) {
+				paramsPorTabla.ventas = params;
+				return { rows: [{ cantidad_mes: "6", total_mes: "12000000" }] };
+			}
+			if (sql.includes("FROM public.facturas")) {
+				paramsPorTabla.compras = params;
+				return { rows: [{ cantidad_mes: "3", total_mes: "7000000" }] };
+			}
+			if (sql.includes("GROUP BY p.fecha_turno")) {
+				paramsPorTabla.grafica = params;
+				return {
+					rows: [
+						{ fecha: "2026-12-10", registros: "3", kilos: "200", metros: "0" },
+						{ fecha: "2026-12-12", registros: "5", kilos: "350", metros: "800" },
+					],
+				};
+			}
+			if (sql.includes("GROUP BY p.id_turno, p.id_maquina, m.id_tipo_maquina, p.fecha_turno")) {
+				return {
+					rows: [
+						{
+							fecha: "2026-12-10",
+							id_turno: 1,
+							id_maquina: 3,
+							id_tipo_maquina: 1,
+							registros: "3",
+							kilos: "200",
+							metros: "0",
+						},
+					],
+				};
+			}
+			if (sql.includes("FROM public.produccion p")) {
+				paramsPorTabla.produccion = params;
+				return {
+					rows: [
+						{
+							registros_hoy: "8",
+							kilos_hoy: "550",
+							metros_hoy: "800",
+							registros_mes: "8",
+							kilos_mes: "550",
+							metros_mes: "800",
+						},
+					],
+				};
+			}
+			return { rows: [] };
+		});
+
+		// Act
+		const kpis = await dashboardService.obtenerKpis(1, {
+			fechaDesde: "2026-12-10",
+			fechaHasta: "2026-12-12",
+		});
+
+		// Assert
+		assert.equal(kpis.es_rango, true);
+		assert.equal(kpis.es_fecha_personalizada, true);
+		assert.equal(kpis.fecha_desde, "2026-12-10");
+		assert.equal(kpis.fecha_hasta, "2026-12-12");
+		assert.equal(kpis.dias_rango, 3);
+		assert.deepEqual(paramsPorTabla.ventas, ["2026-12-10", "2026-12-13"]);
+		assert.deepEqual(paramsPorTabla.compras, ["2026-12-10", "2026-12-13"]);
+		assert.deepEqual(paramsPorTabla.nomina, ["2026-12-10", "2026-12-13"]);
+		assert.deepEqual(paramsPorTabla.grafica, ["2026-12-10", "2026-12-12"]);
+		assert.deepEqual(
+			kpis.produccion.ultimos_7_dias.map((d) => d.fecha),
+			["2026-12-10", "2026-12-11", "2026-12-12"]
+		);
+		assert.equal(kpis.produccion.ultimos_7_dias[1].kilos, 0);
+		assert.equal(kpis.produccion.por_turno["1"].ultimos_7_dias.length, 3);
+		assert.equal(kpis.comercial.ventas_total_mes, 12000000);
+		assert.equal(kpis.nomina.total_pagado_mes, 5000000);
+	});
+
+	it("obtenerKpis controller rechaza con 400 rangos invertidos o mayores a 366 días", async () => {
+		// Arrange
+		const reqInvertido = createMockReq({
+			query: { fecha_desde: "2026-12-20", fecha_hasta: "2026-12-10" },
+		});
+		const resInvertido = createMockRes();
+
+		const reqExcesivo = createMockReq({
+			query: { fecha_desde: "2025-01-01", fecha_hasta: "2026-12-31" },
+		});
+		const resExcesivo = createMockRes();
+
+		// Act
+		await obtenerKpisController(reqInvertido, resInvertido);
+		await obtenerKpisController(reqExcesivo, resExcesivo);
+
+		// Assert
+		assert.equal(resInvertido.statusCode, 400);
+		assert.equal(resExcesivo.statusCode, 400);
 	});
 });
